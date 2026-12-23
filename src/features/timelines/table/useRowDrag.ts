@@ -16,11 +16,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
-import { announce } from '@/components/announce';
-import type { TlTree } from '@/engine/timelines';
-import { timelinesEvents } from '@/state/timelines';
-import type { CommandResult } from '@/state/timelines';
-import type { RowModel } from '../Board/rowModel';
+import { announce } from '@/lib/announce';
+import type { TlTree } from '@/features/timelines/engine';
+import { timelinesEvents } from '@/features/timelines/state';
+import type { CommandResult } from '@/features/timelines/state';
+import type { RowModel } from '../board/rowModel';
 import { dropZone, resolveDrop } from './dropZone';
 import type { DropResolution } from './dropZone';
 

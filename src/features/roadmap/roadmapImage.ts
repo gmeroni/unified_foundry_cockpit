@@ -16,7 +16,7 @@
 //
 // LIGHT PALETTE, HARDCODED, ON PURPOSE. Canvas takes colour strings and cannot
 // read a custom property, and the sibling exporter
-// (src/views/Demand/projectsSummaryImage.ts) made the same call for the same
+// (src/features/demand/projectsSummaryImage.ts) made the same call for the same
 // reason: a slide is light whatever theme its author is in. The literals below
 // mirror tokens.css's `:root` block and nothing resolves them at run time —
 // `fundingColorLiteral` is the one place that does, and it is used here for

@@ -30,8 +30,8 @@ const SIMPLE = 'sk-simple';
 const PREMIUM = 'sk-premium';
 
 describe('seed gap — fundingSplit is non-null (engine must stay blind to it)', () => {
-  // fundingSplit only drives the funding-attribution panels (views/Contract/
-  // FundingBreakdown, views/Demand/FundingSplitBreakdown). No engine number may
+  // fundingSplit only drives the funding-attribution panels (features/contract/
+  // FundingBreakdown, features/demand/FundingSplitBreakdown). No engine number may
   // depend on it. A refactor that starts splitting COST by funding source breaks
   // this test, which is the intent.
   const base = fxState({

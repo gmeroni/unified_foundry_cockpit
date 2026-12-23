@@ -53,7 +53,7 @@ import {
   type GanttSeg,
 } from './workOrderGanttModel';
 
-/** The Financials settings panel that holds the Work Order dates (views/Data, `Panel id="wo"`). */
+/** The Financials settings panel that holds the Work Order dates (features/data, `Panel id="wo"`). */
 export const WO_SETTINGS_HREF = '/data#wo';
 
 export interface WorkOrderGanttProps {

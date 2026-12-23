@@ -3,7 +3,7 @@
 // The roster — the weekly-capacity view of the Team page, without its hero.
 //
 // THIS WAS A PAGE (Team Capacity, `/capacity`) AND IS NOT ONE ANY MORE. `/` is
-// the Team page (views/Team/index.tsx), which owns the hero, the view switch and
+// the Team page (features/team/index.tsx), which owns the hero, the view switch and
 // the URL; this file is what it renders in the "Weekly roster" view, and
 // `/capacity` redirects to `/?view=roster`. Everything below the hero is
 // unchanged in behaviour: the Add form (whose landmark e2e/fixtures.ts waits on),
@@ -17,7 +17,7 @@
 // skill roll-up is the rail rather than a soft band between the hero and the
 // grids, so the first cell you can type in is no longer a screen below the fold
 // and the table is read beside the roster it is worked out from. DESIGN.md is the
-// law where the two disagree, and views/Cockpit/ is the pattern this follows — a
+// law where the two disagree, and features/team/gap/ is the pattern this follows — a
 // model file computes every figure and every sentence in one pass, so the hero,
 // the grids and the rail cannot disagree with each other.
 //

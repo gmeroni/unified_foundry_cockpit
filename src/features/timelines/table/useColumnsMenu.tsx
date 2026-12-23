@@ -9,7 +9,7 @@
 
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { ColumnKey } from '@/state/timelines';
+import type { ColumnKey } from '@/features/timelines/state';
 import type { PopupAnchor } from '../ui/Popup';
 import { ColumnsMenu } from './ColumnsMenu';
 

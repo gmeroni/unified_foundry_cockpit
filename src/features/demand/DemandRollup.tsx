@@ -2,7 +2,7 @@
 // from every non-Descoped project's T4 estimates (see engine/demand.ts).
 //
 // IT IS THE CLOSING INSTRUMENT OF THE ESTIMATES PAGE NOW, AND IT USED TO BE A
-// CLOSED DRAWER. views/Cockpit/index.tsx dropped that screen's gap/demand
+// CLOSED DRAWER. features/team/gap/index.tsx dropped that screen's gap/demand
 // toggle on the stated grounds that "the sequential demand heatmap still lives
 // in Demand where it answers that screen's question" — and it did not, in any
 // useful sense: it lived inside a `SummaryDrawer` whose body starts `inert`
@@ -38,7 +38,7 @@ import {
 } from '@/components/DataGrid';
 import { useOrderedSkills } from '@/state/hooks';
 import { useSelectedQuarter } from '@/state/quarter';
-import { sequentialTintStyle } from '@/lib/tint';
+import { sequentialTintStyle } from '@/features/demand/tint';
 import { indexFteBySkillMonth, skillMonthKey } from '@/engine/rollup';
 import { averageOverMonths } from '@/engine/rollup';
 import { bandGroups } from '@/components/bandGroups';

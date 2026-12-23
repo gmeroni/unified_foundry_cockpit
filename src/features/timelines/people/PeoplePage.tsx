@@ -60,9 +60,9 @@ import {
   Select,
   Toggle,
 } from '@/components/ui';
-import { ITERATION_PATTERN_TOKENS } from '@/engine/timelines';
-import { useWorkspace, useWorkspaceApi } from '@/state/timelines';
-import { useJsonResource } from '../Activity/useJsonResource';
+import { ITERATION_PATTERN_TOKENS } from '@/features/timelines/engine';
+import { useWorkspace, useWorkspaceApi } from '@/features/timelines/state';
+import { useJsonResource } from '../activity/useJsonResource';
 import { usePersonEmails } from './usePersonEmails';
 import { PersonPicker } from '../ui/PersonPicker';
 import { Avatar } from '../ui/Avatar';
@@ -730,7 +730,7 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
   );
 }
 
-/** Where the Sprint column's Iteration Path comes from (src/engine/timelines/sprint.ts). */
+/** Where the Sprint column's Iteration Path comes from (src/features/timelines/engine/sprint.ts). */
 const ITERATION_PATTERN_HELP =
   "Fills the Iteration Path from each row's start date. Use {yyyy} for the fiscal year, {pp} for the period (P05) and {sprint} for the sprint (P05.W1W2), for example Programme\\{yyyy}\\{pp}\\{sprint}. Leave it empty to show sprints without a path.";
 

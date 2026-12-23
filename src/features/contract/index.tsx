@@ -32,7 +32,7 @@
 // page was not. The banner now puts them on one scale, and every block says
 // which basis it is in.
 //
-// NOTHING IS DERIVED IN THIS FILE, for the reason views/Cockpit/index.tsx gives:
+// NOTHING IS DERIVED IN THIS FILE, for the reason features/team/gap/index.tsx gives:
 // one model pass means the banner's claim, the bands' figures, the table and the
 // rail cannot disagree with each other. The one thing read from the environment
 // is TODAY, once, and handed to the model — which Work Orders are archived is a

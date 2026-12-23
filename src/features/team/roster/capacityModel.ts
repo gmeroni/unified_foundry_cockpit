@@ -43,7 +43,7 @@ import { areaSections, sectionPeople } from '@/derive/areaSections';
 // Small shared helpers.
 //
 // `countWord`, `cap` and `plural` WERE DECLARED HERE under a note saying
-// "copied rather than imported because views/Cockpit/** is a sibling view and
+// "copied rather than imported because features/team/gap/** is a sibling view and
 // not a shared module. When the extraction lands they collapse into one."
 // That landed: they are `@/lib/words`, imported at the top, and this file's
 // twelve-word list is the one the shared copy took.

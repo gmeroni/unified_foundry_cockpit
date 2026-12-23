@@ -19,7 +19,7 @@ import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronIcon } from '@/components/ui';
-import type { ColumnKey, SortState } from '@/state/timelines';
+import type { ColumnKey, SortState } from '@/features/timelines/state';
 import { COLUMN_BY_KEY, MAX_COLUMN_W } from './columns';
 import type { NavCol } from './gridTypes';
 

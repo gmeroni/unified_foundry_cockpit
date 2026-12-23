@@ -8,7 +8,7 @@
 // `clearable` lets an empty field commit null (e.g. clear an override).
 
 import { useRef, useState, type KeyboardEvent } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { formatMoney } from '@/lib/format';
 import { parseNumber, toDraftText } from '@/lib/parseNumber';
 

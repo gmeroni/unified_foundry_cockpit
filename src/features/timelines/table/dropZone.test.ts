@@ -2,8 +2,8 @@
 // and refusals.
 
 import { describe, expect, it } from 'vitest';
-import { buildTree } from '@/engine/timelines';
-import { leaf, row } from '@/engine/timelines/testkit';
+import { buildTree } from '@/features/timelines/engine';
+import { leaf, row } from '@/features/timelines/engine/testkit';
 import { DEPTH_REFUSAL, dropZone, resolveDrop } from './dropZone';
 
 function tree() {

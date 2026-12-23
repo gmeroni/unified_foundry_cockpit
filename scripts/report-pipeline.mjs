@@ -186,7 +186,7 @@ try {
   //    string.
   //  - the quarter must be PRICED. A horizon reaching into Q1.27 with no
   //    fte > 0 cell there is "Not yet priced" in the app
-  //    (src/views/Demand/projectSections.ts:74-83), not pipeline.
+  //    (src/features/demand/projectSections.ts:74-83), not pipeline.
   const rows = [];
   for (const project of data.projects.toSorted((a, b) => a.order - b.order)) {
     if (project.archived || project.descoped) continue;

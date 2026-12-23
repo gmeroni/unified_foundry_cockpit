@@ -14,10 +14,10 @@ import {
   createBoardStore,
   createWorkspaceStore,
   timelinesEvents,
-} from '@/state/timelines';
-import { TimelinesApiError } from '@/state/timelines/api';
-import { leaf, loadedStore, row, WRITE } from '@/state/timelines/testkit';
-import type { Harness } from '@/state/timelines/testkit';
+} from '@/features/timelines/state';
+import { TimelinesApiError } from '@/features/timelines/state/api';
+import { leaf, loadedStore, row, WRITE } from '@/features/timelines/state/testkit';
+import type { Harness } from '@/features/timelines/state/testkit';
 import { TimelinesAccessContext } from '../hooks/accessContext';
 import { TlToasts } from '../ui/TlToasts';
 import { BoardFrame } from './BoardPage';
@@ -45,7 +45,7 @@ interface PaneProps {
   canEdit: boolean;
   setPrefs?(patch: Record<string, unknown>): void;
 }
-vi.mock('../Table/TablePane', () => ({
+vi.mock('../table/TablePane', () => ({
   TablePane: (p: PaneProps) => (
     <div
       data-testid="table"
@@ -63,14 +63,14 @@ vi.mock('../Table/TablePane', () => ({
     </div>
   ),
 }));
-vi.mock('../Gantt/GanttPane', () => ({
+vi.mock('../gantt/GanttPane', () => ({
   GanttPane: (p: PaneProps) => <div data-testid="gantt" data-can-edit={String(p.canEdit)} />,
 }));
-vi.mock('../Panel/ItemDrawer', () => ({
+vi.mock('../panel/ItemDrawer', () => ({
   ItemDrawer: (p: { rowId: string | null }) =>
     p.rowId ? <div data-testid="drawer">{p.rowId}</div> : null,
 }));
-vi.mock('../Commercial/CommercialStrip', () => ({
+vi.mock('../commercial/CommercialStrip', () => ({
   CommercialStrip: (p: { boardId: string; canLink: boolean }) => (
     <div data-testid="strip" data-can-link={String(p.canLink)}>
       {p.boardId}

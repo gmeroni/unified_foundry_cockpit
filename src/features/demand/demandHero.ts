@@ -1,6 +1,6 @@
 // The hero's four figures, built from the model and nothing else.
 //
-// A SEPARATE FILE FOR THE SAME REASON views/Contract/contractHero.ts IS ONE:
+// A SEPARATE FILE FOR THE SAME REASON features/contract/contractHero.ts IS ONE:
 // the figure strip is a long literal, it is the part a reviewer most wants to
 // read against the mockup, and burying it in the view's JSX is how a fifth
 // figure gets added and the 2×2 grid quietly becomes a ragged 2+2+1.
@@ -23,7 +23,7 @@
 // the page spends a whole instrument on it.
 //
 // NO HATCH IN THE HERO, and the reason is Contract's rather than a new one —
-// views/Contract/contractHero.ts has it in full. `HeroFigure.meter` is a
+// features/contract/contractHero.ts has it in full. `HeroFigure.meter` is a
 // single-segment `.meter` with a semantic tone and cannot draw the two-segment
 // hatched split; inventing a second bar shape in a shared component for one
 // screen is worse than losing the mark where the reader meets it beside the

@@ -13,7 +13,7 @@
  * today (design.md §7).
  *
  * DAY NUMBERS, NOT DATES. Everything runs on the engine's UTC day numbers
- * (src/engine/timelines/calendar.ts), so a date means the same x on every
+ * (src/features/timelines/engine/calendar.ts), so a date means the same x on every
  * machine and across a DST change; header labels read the UTC calendar.
  *
  * THE AXIS STARTS ON A MONDAY. The week ticks then fall on whole multiples of
@@ -27,9 +27,9 @@
  */
 
 import type { IsoDate } from '@/domain/timelines';
-import { isWorkingDay, snapBack, snapForward, toDay } from '@/engine/timelines';
-import type { DayNum } from '@/engine/timelines';
-import type { TimeScale, ViewMode } from '@/state/timelines';
+import { isWorkingDay, snapBack, snapForward, toDay } from '@/features/timelines/engine';
+import type { DayNum } from '@/features/timelines/engine';
+import type { TimeScale, ViewMode } from '@/features/timelines/state';
 
 export const SCALES: readonly TimeScale[] = ['day', 'week', 'month', 'quarter', 'year'];
 

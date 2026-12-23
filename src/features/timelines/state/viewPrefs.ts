@@ -34,8 +34,8 @@
 // has stored prefs for keeps its own set.
 
 import { TL_STATUSES } from '@/domain/timelines';
-import { isColourMode } from '@/engine/timelines';
-import type { DateFormat, TlFilter } from '@/engine/timelines';
+import { isColourMode } from '@/features/timelines/engine';
+import type { DateFormat, TlFilter } from '@/features/timelines/engine';
 import type { ColumnKey, SortState, TimeScale, UserPrefs, ViewMode, ViewPrefs } from './types';
 
 export const COLUMN_KEYS: readonly ColumnKey[] = [

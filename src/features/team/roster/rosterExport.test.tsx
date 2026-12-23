@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
-import { Team } from '@/views/Team';
+import { Team } from '@/features/team';
 import {
   EMAILS_OMITTED_TOAST,
   EXPORT_FAILED_TOAST,

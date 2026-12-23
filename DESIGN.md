@@ -455,7 +455,7 @@ defeats the point.
 **An editable Gantt takes the width.** The Project Planning board keeps its left
 edge on the frame (so `wordmark.left === h1.left` still holds) and bleeds to the
 viewport's right gutter: ~1616px at 1920, ~2930px at 3440, against the shell's
-1480/1800. It is CSS only, in `src/views/Timelines/timelines.css`, at the (0,4,0)
+1480/1800. It is CSS only, in `src/features/timelines/timelines.css`, at the (0,4,0)
 specificity `scripts/specificity.test.mjs` records. Every other page keeps the
 cap.
 

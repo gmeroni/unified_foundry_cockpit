@@ -7,7 +7,7 @@
 // (`shownLevel` in Board/levels.ts, null when the rows are mixed and no button is
 // pressed) and what a press writes.
 
-import type { ShownLevel } from '../Board/levels';
+import type { ShownLevel } from '../board/levels';
 
 export function LevelButtons({
   level,

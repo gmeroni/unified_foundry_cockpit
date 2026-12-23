@@ -19,7 +19,7 @@ import type { KeyboardEvent } from 'react';
 import { DateInput } from '../ui/DateInput';
 import { PersonPicker } from '../ui/PersonPicker';
 import { StatusMenu } from '../ui/StatusMenu';
-import type { RowEntry } from '../Board/rowModel';
+import type { RowEntry } from '../board/rowModel';
 import {
   effortOptions,
   MAX_TAGS,
@@ -29,8 +29,8 @@ import {
   snapPct,
   stepPct,
 } from './columns';
-import type { ColumnKey } from '@/state/timelines';
-import { REFUSAL } from '@/state/timelines/ops';
+import type { ColumnKey } from '@/features/timelines/state';
+import { REFUSAL } from '@/features/timelines/state/ops';
 import type { EditOutcome, GridCtx } from './gridTypes';
 
 export interface EditorProps {

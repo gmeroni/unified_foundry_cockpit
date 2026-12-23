@@ -46,7 +46,7 @@ import type { PointerEvent as ReactPointerEvent } from 'react';
 import { SearchIcon } from '@/components/ui';
 import type { ID } from '@/domain/types';
 import type { QuotedProject } from '@/domain/monitor';
-import { projectNameKey } from '@/derive/projectNames';
+import { projectNameKey } from '@/domain/projectNames';
 import { ConfirmBar, UndoBar } from './MappingBar';
 import { MapLines } from './MappingLines';
 import { MappingMenu } from './MappingMenu';

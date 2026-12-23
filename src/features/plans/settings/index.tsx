@@ -12,14 +12,14 @@
 // reader who may open only this one, whose row is not rendered.
 //
 // THIS VIEW IS THE FRAME, NOT THE CONTENTS. The route passes the tabs
-// (views/PlanningSettings/SettingsTabs.tsx) and the panel
-// (views/Data/DevopsConversionPanel.tsx) as children, because a view may not
+// (components/topnav/SettingsTabs.tsx) and the panel
+// (features/data/DevopsConversionPanel.tsx) as children, because a view may not
 // reach into another view (eslint.config.js, import/no-restricted-paths). The
 // panel reads and writes `deliveryConfig.mdPerSp` through Delivery Monitor's feed,
 // which app/(monitor)/monitor-root.tsx provides to both Monitor pages.
 //
 // `.meas` AND `.data-col` FOR THE COLUMN, the Data page's own measure and stack:
-// the panel is a `.dpanel` styled by views/Data/data.css, and a one-field form
+// the panel is a `.dpanel` styled by features/data/data.css, and a one-field form
 // stretched to the container would put its help line a long way from its input.
 // `.meas` is what the hero-to-block rhythm rule (components/ui/page.css) keys on.
 

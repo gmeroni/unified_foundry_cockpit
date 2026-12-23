@@ -36,7 +36,7 @@
  *   `:is(.hero,.band) + …` rhythm                     — components/ui/page.css
  *   `.layout` `.layout__rail` `.card` `.num`          — styles/app.css
  *   `.meter` `.meter--deficit` `.seg-switch` `.c-hatch`  — styles/recipes.css
- *   `.rail*`                                          — views/Cockpit/cockpit.css
+ *   `.rail*`                                          — features/team/gap/cockpit.css
  *   `.ui-btn` `.focus-ring`                           — components/ui/ui.css
  * Every selector this view adds is prefixed `rm-`.
  */
@@ -1085,7 +1085,7 @@
 }
 
 /* THE ONE BAR ON THIS PAGE THAT CAN REACH 100%, AND IT NEEDS A KEYLINE TO DO
-   IT. views/Contract/ExposureRail.tsx records the finding: the deficit fill on
+   IT. features/contract/ExposureRail.tsx records the finding: the deficit fill on
    the inverse surface "has no margin" and only reads as a MEASUREMENT while
    the track behind it is still visible — a full-width bar in that pink is
    where this direction breaks. That rail avoids it by never scaling a figure

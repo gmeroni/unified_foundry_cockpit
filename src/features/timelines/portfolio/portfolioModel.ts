@@ -27,10 +27,10 @@
 // every line shares one x scale and the sticky header never moves a bar.
 
 import type { IsoDate, TlRow, TlStatus } from '@/domain/timelines';
-import { buildTree, deriveAll, fromDay, isViolated, toDay } from '@/engine/timelines';
-import type { TlDerived } from '@/engine/timelines';
-import { colorIndex } from '../Gantt/paneModel';
-import type { LevelTree } from '../Board/levels';
+import { buildTree, deriveAll, fromDay, isViolated, toDay } from '@/features/timelines/engine';
+import type { TlDerived } from '@/features/timelines/engine';
+import { colorIndex } from '../gantt/paneModel';
+import type { LevelTree } from '../board/levels';
 
 export interface PBoard {
   id: string;

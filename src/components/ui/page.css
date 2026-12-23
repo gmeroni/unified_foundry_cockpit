@@ -4,7 +4,7 @@
  * and the sparkline.
  *
  * WHERE THIS CAME FROM, AND WHY IT MOVED. All of it was written in
- * views/Cockpit/cockpit.css, under a comment that named the condition for the
+ * features/team/gap/cockpit.css, under a comment that named the condition for the
  * move: "they live in a VIEW sheet anyway, because the Cockpit is the first
  * screen to need them and inventing a shared sheet for one consumer is how a
  * system grows rules nobody has rendered. The second screen to want a hero is
@@ -645,7 +645,7 @@
    is the shared `.meter` track and on navy it resolves to a wash of the BODY
    ink, which in dark is near-white and in light is near-black. One of them
    invisible, the other a stripe, and a contrast gate sees neither because a
-   track is not text. The rail already learned this (views/Cockpit/cockpit.css)
+   track is not text. The rail already learned this (features/team/gap/cockpit.css)
    and a view agent should not have to learn it twice.
 
    COMPOUND, ONE CLASS DEEPER THAN THE SHARED RULE, for the reason recipes.css

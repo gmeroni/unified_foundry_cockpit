@@ -99,7 +99,7 @@ import {
   woFor,
   woLabeller,
 } from '@/derive/project';
-import { projectWoSummary } from '@/derive/projectWo';
+import { projectWoSummary } from '@/features/demand/projectWo';
 
 export interface ProjectCardProps {
   project: Project;

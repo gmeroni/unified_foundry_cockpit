@@ -28,10 +28,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { IsoDate } from '@/domain/timelines';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { CalendarIcon } from '@/components/ui';
-import { formatDate, isWorkingDay, parseDateInput, toDay } from '@/engine/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import { formatDate, isWorkingDay, parseDateInput, toDay } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
 import {
   addDays,
   addMonths,

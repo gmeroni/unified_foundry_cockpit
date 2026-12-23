@@ -4,7 +4,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TlRow } from '@/domain/timelines';
-import { addWork, fromDay, toDay } from '@/engine/timelines';
+import { addWork, fromDay, toDay } from '@/features/timelines/engine';
 import { TimelinesApiError } from './api';
 import { createBoardStore } from './boardStore';
 import { createEventBus } from './events';

@@ -10,8 +10,8 @@
  * can produce, so the test checks each one is styled, not only today's.
  */
 
-import { legendFor } from '@/engine/timelines';
-import type { ColourMode, HueKey, LegendGroup } from '@/engine/timelines';
+import { legendFor } from '@/features/timelines/engine';
+import type { ColourMode, HueKey, LegendGroup } from '@/features/timelines/engine';
 
 export type LegendSwatch =
   | 'todo'

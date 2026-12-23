@@ -8,7 +8,7 @@
 // here is a project-quarter the field drew, counted a second way.
 //
 // EVERY COLUMN FOOTS AND THE CAPTION SAYS SO, which is the discipline
-// views/Contract landed and the reason that screen is checkable: a reader who
+// features/contract landed and the reason that screen is checkable: a reader who
 // can verify one arithmetic claim stops auditing the rest. The four state rows
 // sum to the quarter's project count, the Total column sums to the horizon's,
 // and `statesCap` names both.

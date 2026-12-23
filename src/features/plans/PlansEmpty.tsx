@@ -8,7 +8,7 @@
 
 import type { NameRef, TagRule } from '@/domain/plan';
 import { PageHero, SectionHead } from '@/components/ui';
-import type { PlanSourcesState } from '@/state/planSources';
+import type { PlanSourcesState } from '@/features/plans/state/planSources';
 import { ImportDrop } from './ImportDrop';
 import { IMPORT_COPY } from './importModel';
 

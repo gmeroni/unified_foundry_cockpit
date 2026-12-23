@@ -4,8 +4,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TlCommercial } from '@/domain/timelines';
-import { BoardProvider } from '@/state/timelines';
-import { WRITE, leaf, loadedStore, row } from '@/state/timelines/testkit';
+import { BoardProvider } from '@/features/timelines/state';
+import { WRITE, leaf, loadedStore, row } from '@/features/timelines/state/testkit';
 import { CommercialStrip } from './CommercialStrip';
 
 afterEach(() => {

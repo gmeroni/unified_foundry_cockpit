@@ -5,7 +5,7 @@
 // A RESULT, NEVER A THROW. The callers turn `{ok:false}` into one sentence, so the
 // server's own `error` text (or a plain "did not reach the server") is the message.
 
-import { codeFor, messageOf } from '@/state/timelines/api';
+import { codeFor, messageOf } from '@/features/timelines/state/api';
 
 export type MutationResult<T = undefined> = { ok: true; value: T } | { ok: false; message: string };
 

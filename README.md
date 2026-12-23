@@ -808,7 +808,7 @@ under `data/`, which is gitignored — they are build output, not source.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
   `gap`, `cost`, `rollup`. No React, raw floats, rounding is the view's problem.
   `cost.ts`'s header is the money model's specification (AGENTS.md says so).
-- **`src/plans/`** — the DevOps CSV import parser:
+- **`src/importers/`** — the DevOps CSV import parser:
   file text in, a whitelisted payload out, typed refusals. The matching and
   burn arithmetic over them is `src/engine/devopsMatch.ts` and `burn.ts`.
 - **`src/derive/`** — derivations shared by more than one view
@@ -856,7 +856,7 @@ cascade would erase the links. The commercial endpoint
 synthetic plan for every linked board, and runs the cockpit's own
 `deliveryGroups` and `groupTotals` unchanged, so Timelines burn and the Delivery
 page cannot disagree. All of that coupling sits in one adapter,
-`src/engine/timelines/commercial.ts`.
+`src/features/timelines/engine/commercial.ts`.
 
 See [`docs/timelines/`](docs/timelines/README.md) for the module's routes, API,
 design contract and production import.
@@ -868,7 +868,7 @@ person per quarter, so `data.resources` is everyone the engagement has ever had
 and the Capacity view is about who is on the team _this_ quarter. Reading the
 global list on that page is what once made Headcount identical in every quarter
 and made a person added while viewing Q4 appear in Q3 as well;
-`src/views/Capacity/index.tsx`'s header names the one deliberate exception.
+`src/features/team/roster/index.tsx`'s header names the one deliberate exception.
 `CopyRosterControl` carries a team forward rather than re-adding people, because
 `addResource` always mints a new id and would fork someone into two.
 

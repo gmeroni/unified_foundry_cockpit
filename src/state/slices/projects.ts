@@ -247,7 +247,7 @@ export const createProjectsSlice: Slice<ProjectsSlice> = (set) => ({
         // The SAME name, not "<name> (copy)": a standard name carries no
         // tranche suffix, so two projects with one name is the intended state
         // and the quarters, the WO and the funding tell them apart
-        // (src/derive/projectNames.ts). A suffix here would put every copy
+        // (src/domain/projectNames.ts). A suffix here would put every copy
         // off the list the moment it was made.
         name: source.name,
         description: source.description,

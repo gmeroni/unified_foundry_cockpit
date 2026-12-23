@@ -20,9 +20,9 @@ import {
   iterationPath,
   rowSprintDate,
   sprintLabel,
-} from '@/engine/timelines';
-import type { ColumnKey } from '@/state/timelines';
-import type { RowEntry } from '../Board/rowModel';
+} from '@/features/timelines/engine';
+import type { ColumnKey } from '@/features/timelines/state';
+import type { RowEntry } from '../board/rowModel';
 import { Avatar } from '../ui/Avatar';
 import { FlagIcon, StatusBadge } from '../ui/StatusBadge';
 import {

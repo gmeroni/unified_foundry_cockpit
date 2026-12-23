@@ -85,7 +85,7 @@ const barOf = (page: Page, id: string): Locator => page.locator(`[data-bar-id="$
 /**
  * The fiscal sprint label of a date, worked out here from the ISO week on its own
  * rather than imported from the engine, so the e2e is a second opinion on
- * src/engine/timelines/sprint.ts: 13 periods of 4 ISO weeks, P13 takes week 53.
+ * src/features/timelines/engine/sprint.ts: 13 periods of 4 ISO weeks, P13 takes week 53.
  */
 function expectedSprint(iso: string): string {
   const day = new Date(`${iso}T00:00:00Z`);

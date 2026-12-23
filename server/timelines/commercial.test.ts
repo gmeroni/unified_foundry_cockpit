@@ -1,13 +1,13 @@
 // The Timelines commercial mapping against a real (PGlite) database, and the
 // EQUIVALENCE that is the point of it: for the same quotations, boards and DevOps
 // extracts, the burn figures of /commercial are the Delivery page's. The
-// reference is `buildPlansModel` itself (src/views/Plans/plansModel.ts). It reads
+// reference is `buildPlansModel` itself (src/features/plans/plansModel.ts). It reads
 // no plan, so only the 11 burn fields are compared; the board's own schedule
 // fields (planEnd, slipWeeks, planned, plannedToDateMd) have no counterpart there.
 //
 // Invented names only (check:seed): Harbour Intake (two tranches), Lumen Gateway.
 //
-// KNOWN, INTENDED DIFFERENCES (src/engine/timelines/commercial.ts header): burn is
+// KNOWN, INTENDED DIFFERENCES (src/features/timelines/engine/commercial.ts header): burn is
 // null with no extract or no live quotation, and a group that sums to 0 MD is
 // "not priced" (null), neither of which the equivalence cases touch.
 
@@ -21,7 +21,7 @@ import type { TlRow } from '../../src/domain/timelines.ts';
 import { computeCost } from '../../src/engine/cost.ts';
 import { quotedMDByProject } from '../../src/derive/project.ts';
 import { seedState } from '../../src/state/seed.ts';
-import { buildPlansModel } from '../../src/views/Plans/plansModel.ts';
+import { buildPlansModel } from '../../src/features/plans/plansModel.ts';
 import { listQuotations, loadCommercial } from './commercial.ts';
 
 const NOW = new Date('2026-12-14T12:00:00.000Z');

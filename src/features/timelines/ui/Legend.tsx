@@ -25,10 +25,10 @@
 
 import { useId } from 'react';
 import type { CSSProperties } from 'react';
-import type { ColourMode, LegendGroup } from '@/engine/timelines';
-import { FlagGlyph } from '../Gantt/glyphs';
-import { COLOUR_HEADING, LEGEND_ITEMS, colourItems } from '../Gantt/legend';
-import type { LegendSwatch } from '../Gantt/legend';
+import type { ColourMode, LegendGroup } from '@/features/timelines/engine';
+import { FlagGlyph } from '../gantt/glyphs';
+import { COLOUR_HEADING, LEGEND_ITEMS, colourItems } from '../gantt/legend';
+import type { LegendSwatch } from '../gantt/legend';
 
 export interface LegendProps {
   /** The popover's id, for the trigger's `popoverTarget`. */

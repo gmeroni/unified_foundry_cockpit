@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TlBoardOp, TlRow } from '@/domain/timelines';
-import { buildTree } from '@/engine/timelines';
+import { buildTree } from '@/features/timelines/engine';
 import {
   buildAddDependency,
   buildAddRow,

@@ -11,12 +11,12 @@
 // a euro or a person, because none was sent. A tag ruling, an archive and a
 // restore are feed ops: shown at once, saved by POST /api/monitor one by one.
 //
-// VIEWS UNDER ONE HERO, the Team page's arrangement (src/views/Team):
+// VIEWS UNDER ONE HERO, the Team page's arrangement (src/features/team):
 //   burn      one row per project name, the selected one's burn-up chart
 //   mapping   which DevOps tag counts under which project name
 // The view is in the URL (`?view=`), written with `router.replace` and
 // `scroll: false`, with a local copy so the switch moves before the navigation
-// answers. src/views/Team/index.tsx carries the full argument; it holds here
+// answers. src/features/team/index.tsx carries the full argument; it holds here
 // unchanged.
 //
 // ONE MODEL, BUILT HERE (plansModel.ts). The hero's claim and the ledger read
@@ -32,7 +32,7 @@
 // stale falls back to the first row rather than to nothing.
 //
 // THE PAGE IS A FRAGMENT: hero, head, then the view's own blocks, all direct
-// children of <main>, for the reason src/views/Team/index.tsx gives (the
+// children of <main>, for the reason src/features/team/index.tsx gives (the
 // `.shell:has(.layout)` widening rule is a direct-child selector).
 //
 // `canEdit` IS A HINT, computed by the server page from the session's grants. It
@@ -45,7 +45,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Banner, Button, PageHero, SectionHead, SegSwitch } from '@/components/ui';
 import { todayIso } from '@/derive/workOrderTerm';
 import { useMonitorFeed } from '@/state/monitorFeedClient';
-import { usePlanSources } from '@/state/planSources';
+import { usePlanSources } from '@/features/plans/state/planSources';
 import { PlanBurn } from './PlanBurn';
 import { burnHead } from './burnModel';
 import { matchNames } from '@/engine/devopsMatch';

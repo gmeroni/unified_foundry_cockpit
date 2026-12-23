@@ -25,7 +25,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import type { ID, Project } from '@/domain/types';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { ProjectCard, type CardReorder } from './ProjectCard';
 import { edgeAt, stepTarget, type DropEdge } from './manualOrder';
 

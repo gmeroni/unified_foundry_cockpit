@@ -70,7 +70,7 @@ export interface ProjectsSummaryParams {
 // (#8a8da0), #F4F5F8 for --c-bg (#f3f4f8), #E4E6EC for --c-border (#e1e2ea).
 // Tailwind greys, left over from before this project had tokens, close enough
 // that nobody spotted them and far enough that an exported slide did not match
-// the app it came from. src/views/Roadmap/roadmapImage.ts already used the
+// the app it came from. src/features/roadmap/roadmapImage.ts already used the
 // correct values; this file now agrees with it.
 //
 // Hardcoded on purpose — see src/lib/canvasImage.ts for why an exporter must

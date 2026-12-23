@@ -26,7 +26,7 @@
 
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { supportsAnchorPositioning } from '../Gantt/dom';
+import { supportsAnchorPositioning } from '../gantt/dom';
 
 export interface TooltipProps {
   anchor: HTMLElement | null;

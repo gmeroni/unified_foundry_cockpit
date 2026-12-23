@@ -5,8 +5,8 @@
 // ---------------------------------------------------------------------------
 //
 // This repository already had two contrast checks and both are token
-// arithmetic over CSS read as text: src/components/saveStatusContrast.test.ts
-// and src/components/ui/primitiveContrast.test.ts. Neither renders anything,
+// arithmetic over CSS read as text: src/components/saveStatusContrast.node.test.ts
+// and src/components/ui/primitiveContrast.node.test.ts. Neither renders anything,
 // and both say so in their own headers — the second one's is explicit that "it
 // cannot see a gradient, it cannot see what a given page actually puts behind
 // a control".
@@ -99,7 +99,7 @@
 //   * TEXT DRAWN RATHER THAN LAID OUT. Canvas and SVG `fill` are not `color`;
 //     an SVG `<text>` reports whatever `color` it inherited, which is not
 //     necessarily the ink on screen.
-//   * WHETHER THE SCREEN IS ANY GOOD. src/components/ui/primitiveContrast.test.ts
+//   * WHETHER THE SCREEN IS ANY GOOD. src/components/ui/primitiveContrast.node.test.ts
 //     makes this point and it is worth repeating: a contrast gate catches one
 //     class of error completely and is silent on the class that makes a design
 //     unusable. Look at the page. Then scroll it.

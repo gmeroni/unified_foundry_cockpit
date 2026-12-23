@@ -5,7 +5,7 @@
 // store's own load is already fetching.
 
 import type { Metadata } from 'next';
-import { BoardPage } from '@/views/Timelines/Board/BoardPage';
+import { BoardPage } from '@/features/timelines/board/BoardPage';
 import { refuseUnless } from '../../guard-page';
 
 export const metadata: Metadata = { title: 'Project Planning' };

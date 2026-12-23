@@ -20,7 +20,7 @@
 // between this render and the click.
 
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import {

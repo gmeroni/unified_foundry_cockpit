@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import type { NameRef, TagRule } from '@/domain/plan';
 import { Button, Modal } from '@/components/ui';
-import type { PlanSourcesState } from '@/state/planSources';
+import type { PlanSourcesState } from '@/features/plans/state/planSources';
 import { ImportDrop } from './ImportDrop';
 
 export interface ImportMenuProps {

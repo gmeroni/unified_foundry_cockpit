@@ -30,8 +30,8 @@
 // app/(cockpit)/layout.tsx (which already computes `permits(access, 'editor')`
 // one line away from the `isAdmin` it does thread) through app/providers.tsx,
 // app/app-tree.tsx and src/components/AppShell.tsx, and then READ by every
-// grid and every cell -- src/components/cells/, src/views/Capacity,
-// src/views/Demand, src/views/Data. That is six other agents' files in one
+// grid and every cell -- src/components/cells/, src/features/team/roster,
+// src/features/demand, src/features/data. That is six other agents' files in one
 // change, so it is not in this one.
 //
 // What this does instead is make the refusal persistent, legible and in the

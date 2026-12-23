@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { BurnRate, DevopsItem, PlanProject, PlanTask, WeekPoint } from '@/domain/plan';
-import { parseDevopsCsv } from '@/plans/parseDevopsCsv';
+import { parseDevopsCsv } from '@/importers/parseDevopsCsv';
 import {
   burnByEstimate,
   burnRate,
@@ -317,7 +317,7 @@ describe('deliveryGroups', () => {
 
 describe('the full pipeline on the closed-date fixture', () => {
   const text = readFileSync(
-    fileURLToPath(new URL('../plans/__fixtures__/devops-extract-closed.csv', import.meta.url)),
+    fileURLToPath(new URL('../importers/__fixtures__/devops-extract-closed.csv', import.meta.url)),
     'utf8',
   );
   const { items } = parseDevopsCsv(text);

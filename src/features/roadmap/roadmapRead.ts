@@ -8,7 +8,7 @@
 // the redesign needs is a second, thinner layer: the four hero figures, the
 // cover strip, the project-quarter state table, the rail's ask, and every
 // sentence on the page. All of that is a READ over `RoadmapModel`, so it lives
-// here, the way views/Contract splits contractModel.ts from contractHero.ts.
+// here, the way features/contract splits contractModel.ts from contractHero.ts.
 //
 // NOTHING IS DERIVED IN A COMPONENT, which is the rule the Cockpit and Contract
 // rebuilds both landed under: one model pass means the hero's claim, the

@@ -7,7 +7,7 @@
  * (level 3 rows are leaves).
  */
 
-import type { TlTree } from '@/engine/timelines';
+import type { TlTree } from '@/features/timelines/engine';
 
 export function collapsedForLevel(tree: TlTree, level: 1 | 2 | 3): string[] {
   const ids: string[] = [];

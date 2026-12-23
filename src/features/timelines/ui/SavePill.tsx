@@ -11,7 +11,7 @@
 // persistence events; Timelines has its own queue. The ink and fill pairs are set
 // here through the same custom properties `.savestate` already reads.
 
-import type { SaveState } from '@/state/timelines';
+import type { SaveState } from '@/features/timelines/state';
 
 export interface SavePillProps {
   save: { state: SaveState; pending: number; lastSavedAt: string | null };

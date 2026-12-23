@@ -14,8 +14,8 @@
 // to show from NavPerms, which TimelinesShell provides.
 
 import type { Metadata } from 'next';
-import { PeoplePage } from '@/views/Timelines/People/PeoplePage';
-import { SettingsTabs } from '@/views/PlanningSettings/SettingsTabs';
+import { PeoplePage } from '@/features/timelines/people/PeoplePage';
+import { SettingsTabs } from '@/components/topnav/SettingsTabs';
 import { refuseUnless } from '../../guard-page';
 
 export const metadata: Metadata = { title: 'Planning settings' };

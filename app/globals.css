@@ -62,7 +62,7 @@
 
 /* THE PAGE FURNITURE, AFTER THE SHELL AND BEFORE EVERY VIEW. ui/page.css holds
    the hero, the figures strip, the soft band, the section head and the
-   sparkline — all of it lifted out of views/Cockpit/cockpit.css now that four
+   sparkline — all of it lifted out of features/team/gap/cockpit.css now that four
    more screens want it.
 
    THE POSITION IS LOAD-BEARING IN BOTH DIRECTIONS. It must come after
@@ -92,39 +92,39 @@
    became the cell. The ramp's argument moved with it rather than being
    summarised. cockpit.css stays last of the two, so the page structure can
    override the instrument and not the other way round. */
-@import '../src/views/Cockpit/GapHeatmap.css';
-@import '../src/views/Cockpit/cockpit.css';
+@import '../src/features/team/gap/GapHeatmap.css';
+@import '../src/features/team/gap/cockpit.css';
 
 /* ---- Capacity, and the grid primitives it pulls in first ---- */
 @import '../src/components/DataGrid.css';
 @import '../src/components/cells/cells.css';
-@import '../src/views/Capacity/capacity.css';
+@import '../src/features/team/roster/capacity.css';
 
 /* ---- Demand ---- */
-@import '../src/views/Demand/ProjectAttributeBar.css';
-@import '../src/views/Demand/ProjectHorizonBar.css';
-@import '../src/views/Demand/ProjectEstimateGrid.css';
-@import '../src/views/Demand/FundingSplitBreakdown.css';
-@import '../src/views/Demand/DuplicateProjectDialog.css';
-@import '../src/views/Demand/ShiftProjectDialog.css';
-@import '../src/views/Demand/ProjectDescriptionDialog.css';
-@import '../src/views/Demand/ProjectCard.css';
-@import '../src/views/Demand/DemandRollup.css';
-@import '../src/views/Demand/CombinedTeamModal.css';
-@import '../src/views/Demand/ProjectsSummaryDialog.css';
-@import '../src/views/Demand/projectSections.css';
-@import '../src/views/Demand/demand.css';
+@import '../src/features/demand/ProjectAttributeBar.css';
+@import '../src/features/demand/ProjectHorizonBar.css';
+@import '../src/features/demand/ProjectEstimateGrid.css';
+@import '../src/features/demand/FundingSplitBreakdown.css';
+@import '../src/features/demand/DuplicateProjectDialog.css';
+@import '../src/features/demand/ShiftProjectDialog.css';
+@import '../src/features/demand/ProjectDescriptionDialog.css';
+@import '../src/features/demand/ProjectCard.css';
+@import '../src/features/demand/DemandRollup.css';
+@import '../src/features/demand/CombinedTeamModal.css';
+@import '../src/features/demand/ProjectsSummaryDialog.css';
+@import '../src/features/demand/projectSections.css';
+@import '../src/features/demand/demand.css';
 
 /* ---- Roadmap ---- */
-@import '../src/views/Roadmap/roadmap.css';
+@import '../src/features/roadmap/roadmap.css';
 
 /* ---- Delivery plans ----
  * plans.css is the shell's frame; the three view sheets after it are
  * interchangeable and none overrides another. */
-@import '../src/views/Plans/plans.css';
-@import '../src/views/Plans/plansBurn.css';
-@import '../src/views/Plans/plansImport.css';
-@import '../src/views/Plans/plansMapping.css';
+@import '../src/features/plans/plans.css';
+@import '../src/features/plans/plansBurn.css';
+@import '../src/features/plans/plansImport.css';
+@import '../src/features/plans/plansMapping.css';
 
 /* ---- Contract ----
  *
@@ -139,23 +139,23 @@
  * (ContractSummary / PipelineBreakdown / SowTable / ContractDetailPanel /
  * FundingBreakdown) and onto what the screen calls the regions they style.
  * Pure move: no rule, no selector and no order changed with the names. */
-@import '../src/views/Contract/contract.css';
-@import '../src/views/Contract/band.css';
-@import '../src/views/Contract/portfolioLedger.css';
-@import '../src/views/Contract/workOrderLedger.css';
-@import '../src/views/Contract/workOrderGantt.css';
-@import '../src/views/Contract/exposureRail.css';
-@import '../src/views/Contract/fundingLedger.css';
+@import '../src/features/contract/contract.css';
+@import '../src/features/contract/band.css';
+@import '../src/features/contract/portfolioLedger.css';
+@import '../src/features/contract/workOrderLedger.css';
+@import '../src/features/contract/workOrderGantt.css';
+@import '../src/features/contract/exposureRail.css';
+@import '../src/features/contract/fundingLedger.css';
 
 /* ---- Data & Settings ---- */
-@import '../src/views/Data/data.css';
+@import '../src/features/data/data.css';
 
 /* ---- Timelines ----
    Last, because every selector is scoped under .tl-root and nothing earlier
    leans on beating it. Frame and shared primitives first, then the surfaces
    (drawer, commercial, people, activity, portfolio), then the
    table, then the Gantt (whose bars sit over table-row grounds in split view). */
-@import '../src/views/Timelines/timelines.css';
-@import '../src/views/Timelines/surfaces.css';
-@import '../src/views/Timelines/Table/table.css';
-@import '../src/views/Timelines/Gantt/gantt.css';
+@import '../src/features/timelines/timelines.css';
+@import '../src/features/timelines/surfaces.css';
+@import '../src/features/timelines/table/table.css';
+@import '../src/features/timelines/gantt/gantt.css';

@@ -8,7 +8,7 @@
 // locale (Europe/Rome). Cells holding `;`, `"` or a line break are quoted.
 //
 // SPRINT AND ITERATION PATH ARE DERIVED, as on the board (RQ-0005): the sprint
-// the row starts in, else ends in (src/engine/timelines/sprint.ts), and the
+// the row starts in, else ends in (src/features/timelines/engine/sprint.ts), and the
 // path from the workspace pattern, blank while none is set. The JSON carries
 // neither, because a derived value is not part of what round-trips. This CSV
 // is not an Azure DevOps import file (no Work Item Type, no Title hierarchy).
@@ -40,7 +40,7 @@ import {
   iterationPath,
   rowSprintDate,
   sprintLabel,
-} from '../../src/engine/timelines/index.ts';
+} from '../../src/features/timelines/engine/index.ts';
 
 export const CSV_HEADER = [
   'ID',

@@ -6,7 +6,7 @@
 // like chrome. It is not. "Nine skills and five day rates price all eight
 // projects" is a claim about the store, and the mockup it comes from carried
 // four claims that are FALSE of this app's real data — the whole list is at the
-// bottom of this comment. So nothing in views/Data/*.tsx derives anything: the
+// bottom of this comment. So nothing in features/data/*.tsx derives anything: the
 // hero's headline, the band's claim, every panel footnote, the save-cost strip's
 // figures and each control's disabled reason come out of `buildDataModel` in one
 // pass over one snapshot, and they cannot disagree with each other.
@@ -53,7 +53,7 @@ import type { CostBreakdown } from '@/engine';
 import { businessDaysInMonth, monthLabel, quarterKeyOf } from '@/engine';
 import { RATE_CUTOFF_ISO, rateCard } from '@/domain/rates';
 import { describeSowReferences, sowReferences } from '@/derive/sowReferences';
-import { projectNameKey, projectNameReport } from '@/derive/projectNames';
+import { projectNameKey, projectNameReport } from '@/domain/projectNames';
 import { formatMoney } from '@/lib/format';
 import { countWord, plural } from '@/lib/words';
 
@@ -551,7 +551,7 @@ export function buildDataModel(input: BuildDataModelInput): DataModel {
   const contractedProjects = live.filter((p) => Object.keys(p.woByQuarter).length > 0).length;
 
   // ---- project names ------------------------------------------------------
-  // src/derive/projectNames.ts owns the match (normalised, then exact and
+  // src/domain/projectNames.ts owns the match (normalised, then exact and
   // case-sensitive) and the rule that an empty list flags nothing. This block
   // only words it.
   const names = projectNameReport(projects, projectNames);

@@ -18,7 +18,7 @@ import type { CSSProperties } from 'react';
  * cell on screen, which makes a quarter where everything is nearly fine look
  * exactly like a quarter where everything is on fire — the ramp always spends
  * its full range. The Cockpit's rebuild replaced it with an ABSOLUTE ramp
- * keyed to the tolerance band (views/Cockpit/GapHeatmap.css), so a cell's
+ * keyed to the tolerance band (features/team/gap/GapHeatmap.css), so a cell's
  * colour means the same thing in every quarter. Verified by grep before
  * deleting: no consumer, no test, no CSS reading `--tint`.
  *

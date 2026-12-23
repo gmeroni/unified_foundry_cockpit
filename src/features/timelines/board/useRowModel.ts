@@ -8,8 +8,8 @@
  */
 
 import { useMemo } from 'react';
-import { useBoard, useWorkspace } from '@/state/timelines';
-import type { ViewPrefs } from '@/state/timelines';
+import { useBoard, useWorkspace } from '@/features/timelines/state';
+import type { ViewPrefs } from '@/features/timelines/state';
 import { buildRowModel } from './rowModel';
 import type { RowModel } from './rowModel';
 

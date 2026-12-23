@@ -31,7 +31,7 @@ import {
 } from '@/components/DataGrid';
 import { FteCell } from '@/components/cells/FteCell';
 import { Button, CloseIcon, GripIcon, Select } from '@/components/ui';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { edgeAt, moveInOrder, stepTarget, type DropEdge } from './manualOrder';
 import { useCost, useData, useOrderedSkills } from '@/state/hooks';
 import { useStore } from '@/state/store';

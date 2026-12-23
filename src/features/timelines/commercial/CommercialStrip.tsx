@@ -19,7 +19,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui';
-import { useBoard, useUserPrefs } from '@/state/timelines';
+import { useBoard, useUserPrefs } from '@/features/timelines/state';
 import { CommercialPanel } from './CommercialPanel';
 import { DASH, chips, figures, headline } from './commercialModel';
 import { useCommercial } from './useCommercial';

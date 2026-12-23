@@ -6,8 +6,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TlAccess, TlBoardVersionMeta, TlRestoreResult } from '@/domain/timelines';
-import { WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
-import { fakeServer, leaf, payloadOf, row, WRITE } from '@/state/timelines/testkit';
+import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { fakeServer, leaf, payloadOf, row, WRITE } from '@/features/timelines/state/testkit';
 import { TimelinesAccessContext } from '../hooks/accessContext';
 import { TlToasts } from '../ui/TlToasts';
 import { TimeMachinePage } from './TimeMachinePage';

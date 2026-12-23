@@ -1,6 +1,6 @@
 /**
  * The Timelines client store's contract: the state a board view reads and the
- * commands it calls. src/state/timelines/* implements it; src/views/Timelines/*
+ * commands it calls. src/features/timelines/state/* implements it; src/features/timelines/*
  * consumes it and nothing below it.
  *
  * COMMANDS, NOT OPS. A view never builds a TlBoardOp. It calls a command
@@ -36,9 +36,15 @@ import type {
   TlRowEditable,
   TlWorkspaceSettings,
 } from '@/domain/timelines';
-import type { ColourMode, DateFormat, TlDerived, TlFilter, TlTree } from '@/engine/timelines';
+import type {
+  ColourMode,
+  DateFormat,
+  TlDerived,
+  TlFilter,
+  TlTree,
+} from '@/features/timelines/engine';
 
-/** Why a request failed, as src/state/planSources.ts classifies it. */
+/** Why a request failed, as src/features/plans/state/planSources.ts classifies it. */
 export type TimelinesFailureCode =
   | 'unauthenticated'
   | 'forbidden'

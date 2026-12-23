@@ -2,7 +2,7 @@
 // and fit. Dates are invented; 2026-03-02 is a Monday.
 
 import { describe, expect, it } from 'vitest';
-import { fromDay, toDay } from '@/engine/timelines';
+import { fromDay, toDay } from '@/features/timelines/engine';
 import {
   barSpan,
   buildAxis,

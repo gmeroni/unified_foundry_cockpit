@@ -16,9 +16,9 @@ import type {
   TlVersionRowRef,
   TlVersionSummary,
 } from '@/domain/timelines';
-import { formatDate } from '@/engine/timelines';
-import type { DateFormat } from '@/engine/timelines';
-import { dayHeading, dayOf, timeOf } from '../Activity/activityModel';
+import { formatDate } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
+import { dayHeading, dayOf, timeOf } from '../activity/activityModel';
 
 export interface VersionDay {
   day: string;

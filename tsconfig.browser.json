@@ -38,14 +38,14 @@
   },
   "include": ["src"],
   "exclude": [
-    "src/test/cssColor.ts",
-    "src/components/saveStatusContrast.test.ts",
-    "src/components/ui/primitiveContrast.test.ts",
-    "src/views/Roadmap/roadmapLabelContrast.test.ts",
+    "src/test/cssColor.node.ts",
+    "src/components/saveStatusContrast.node.test.ts",
+    "src/components/ui/primitiveContrast.node.test.ts",
+    "src/features/roadmap/roadmapLabelContrast.node.test.ts",
     // The plan importers' tests, which read their fixtures off disk the same way.
-    "src/plans/parseDevopsCsv.test.ts",
-    "src/engine/devopsMatch.test.ts",
-    "src/engine/burn.test.ts",
-    "src/views/Timelines/Gantt/legend.test.ts"
+    "src/importers/parseDevopsCsv.node.test.ts",
+    "src/engine/devopsMatch.node.test.ts",
+    "src/engine/burn.node.test.ts",
+    "src/features/timelines/gantt/legend.node.test.ts"
   ]
 }

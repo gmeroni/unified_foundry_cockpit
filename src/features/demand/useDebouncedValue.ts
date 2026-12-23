@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
  * card list. Driving those off every keystroke makes the quarter's money a
  * typing artifact -- €618,480, €40,000, €618,480 as you type and backspace --
  * and fires a live-region announcement per character, which is precisely what
- * views/Demand/announcement.test.tsx exists to forbid.
+ * features/demand/announcement.test.tsx exists to forbid.
  *
  * The state update lives in a TIMER CALLBACK, not in the effect body: the effect
  * only schedules. That is also why it does not trip `set-state-in-effect`, which

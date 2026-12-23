@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { onAnnounce } from './announce';
+import { onAnnounce } from '../lib/announce';
 
 /**
  * The app's polite live region. Renders one visually hidden line of text.

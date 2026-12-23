@@ -22,7 +22,7 @@ import { useStore } from '@/state/store';
 import { useSelectedQuarter } from '@/state/quarter';
 import { projectMonths, woLabeller } from '@/derive/project';
 import { useData } from '@/state/hooks';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 
 export interface ShiftProjectDialogProps {
   project: Project;

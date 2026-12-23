@@ -40,7 +40,7 @@
 
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { Ref, RefObject } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import {
   Button,
   ConfirmDialog,
@@ -53,16 +53,21 @@ import {
 import type { MenuItem } from '@/components/ui';
 import { CalendarIcon, SearchIcon } from '@/components/ui';
 import type { IsoDate, TlBaselineMeta, TlStatus } from '@/domain/timelines';
-import { COLOUR_MODES, COLOUR_MODE_LABEL, formatDate, legendGroups } from '@/engine/timelines';
-import type { ColourMode, DateFormat, TlTree } from '@/engine/timelines';
-import { useBoard, useBoardApi } from '@/state/timelines';
-import type { TimeScale, ViewMode, ViewPrefs } from '@/state/timelines';
+import {
+  COLOUR_MODES,
+  COLOUR_MODE_LABEL,
+  formatDate,
+  legendGroups,
+} from '@/features/timelines/engine';
+import type { ColourMode, DateFormat, TlTree } from '@/features/timelines/engine';
+import { useBoard, useBoardApi } from '@/features/timelines/state';
+import type { TimeScale, ViewMode, ViewPrefs } from '@/features/timelines/state';
 import { useElementWidth } from '../hooks/useElementWidth';
 import { Legend } from '../ui/Legend';
 import { LevelButtons } from '../ui/LevelButtons';
 import { DateInput } from '../ui/DateInput';
 import { PeopleFilter } from '../ui/PersonPicker';
-import type { GanttApi } from '../Gantt/ganttApi';
+import type { GanttApi } from '../gantt/ganttApi';
 import { BaselineSaveDialog } from './BaselineSaveDialog';
 import {
   ColumnsIcon,
@@ -78,7 +83,7 @@ import { filterFacetCount } from './boardLogic';
 import { collapsedForLevel, shownLevel } from './levels';
 import type { ShownLevel } from './levels';
 import { ToolPopover } from './ToolPopover';
-import { COLUMN_BY_KEY } from '../Table/columns';
+import { COLUMN_BY_KEY } from '../table/columns';
 
 export interface ToolbarHandle {
   focusSearch(): void;

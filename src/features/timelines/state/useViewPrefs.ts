@@ -22,7 +22,7 @@
 // (`UserPrefs.lastColumns`, viewPrefs.ts), read once when the board's cell is made.
 
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import type { TlFilter } from '@/engine/timelines';
+import type { TlFilter } from '@/features/timelines/engine';
 import type { UserPrefs, ViewPrefs } from './types';
 import {
   defaultUserPrefs,

@@ -1,8 +1,8 @@
 // Quotations — every figure and every sentence this screen renders, in
 // one pass.
 //
-// NOTHING IS DERIVED IN A COMPONENT, for the reason views/Contract/index.tsx
-// and views/Cockpit/index.tsx both give: one model pass means the hero's claim,
+// NOTHING IS DERIVED IN A COMPONENT, for the reason features/contract/index.tsx
+// and features/team/gap/index.tsx both give: one model pass means the hero's claim,
 // the band's ledger, the rail's ranking and the heatmap's caption cannot
 // disagree with each other. The view this replaces derived in eight places and
 // two of them had already drifted — the header said "N of M" over the

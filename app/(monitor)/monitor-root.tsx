@@ -8,7 +8,7 @@
 // the settings page is the factor the burn uses when you go back.
 //
 // A TOAST REGION OF ITS OWN. The cockpit's lives in app/app-tree.tsx, which this
-// group does not mount, and the DevOps import (views/Plans/ImportDrop.tsx)
+// group does not mount, and the DevOps import (features/plans/ImportDrop.tsx)
 // reports through `useToast`. Outermost, as in the cockpit, so the bar and both
 // pages share one region.
 

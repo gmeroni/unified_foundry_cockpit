@@ -29,9 +29,9 @@
 import type { ReactNode } from 'react';
 import { PageHero, type HeroFigure } from '@/components/ui';
 import { formatFte, formatSignedFte } from '@/lib/format';
-import type { CapacityModel } from '@/views/Capacity/capacityModel';
-import type { CockpitModel } from '@/views/Cockpit/cockpitModel';
-import { TOLERANCE, monthName } from '@/views/Cockpit/cockpitModel';
+import type { CapacityModel } from '@/features/team/roster/capacityModel';
+import type { CockpitModel } from '@/features/team/gap/cockpitModel';
+import { TOLERANCE, monthName } from '@/features/team/gap/cockpitModel';
 import type { TeamView } from './teamView';
 
 export interface TeamHeroProps {

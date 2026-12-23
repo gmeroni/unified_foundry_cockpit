@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import type { DevopsCleaning, NameRef } from '@/domain/plan';
-import { PlanImportError } from '@/plans/errors';
-import { cleanDevopsCsv } from '@/plans/parseDevopsCsv';
-import { PlanSourcesFailure } from '@/state/planSources';
+import { PlanImportError } from '@/importers/errors';
+import { cleanDevopsCsv } from '@/importers/parseDevopsCsv';
+import { PlanSourcesFailure } from '@/features/plans/state/planSources';
 import { IMPORT_COPY, devopsReview, importErrorMessage, importFile } from './importModel';
 
 const NAMES: NameRef[] = [

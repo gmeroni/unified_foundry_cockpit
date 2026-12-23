@@ -2,9 +2,9 @@
 // load-failure sentences, shift requests and the working-week mask.
 
 import { describe, expect, it } from 'vitest';
-import { buildTree } from '@/engine/timelines';
-import { leaf, row } from '@/engine/timelines/testkit';
-import type { TimelinesFailureCode } from '@/state/timelines';
+import { buildTree } from '@/features/timelines/engine';
+import { leaf, row } from '@/features/timelines/engine/testkit';
+import type { TimelinesFailureCode } from '@/features/timelines/state';
 import {
   daysFromMask,
   filterFacetCount,

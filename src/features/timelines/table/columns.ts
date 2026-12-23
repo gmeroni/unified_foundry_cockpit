@@ -23,9 +23,9 @@
 
 import { EFFORT_TENTHS_SCALE, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlDepType, TlPerson, TlRow } from '@/domain/timelines';
-import { formatDate, sprintLabel } from '@/engine/timelines';
-import type { DateFormat, TlDerived } from '@/engine/timelines';
-import type { ColumnKey } from '@/state/timelines';
+import { formatDate, sprintLabel } from '@/features/timelines/engine';
+import type { DateFormat, TlDerived } from '@/features/timelines/engine';
+import type { ColumnKey } from '@/features/timelines/state';
 
 export interface ColumnDef {
   key: ColumnKey;

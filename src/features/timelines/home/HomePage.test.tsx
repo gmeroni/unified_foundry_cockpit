@@ -7,8 +7,8 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TlAccess, TlBoardSummary } from '@/domain/timelines';
-import { WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
-import { fakeServer, payloadOf, WRITE } from '@/state/timelines/testkit';
+import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { fakeServer, payloadOf, WRITE } from '@/features/timelines/state/testkit';
 import { TimelinesAccessContext } from '../hooks/accessContext';
 import { HomePage } from './HomePage';
 
@@ -27,7 +27,7 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-vi.mock('../Portfolio/PortfolioView', () => ({
+vi.mock('../portfolio/PortfolioView', () => ({
   PortfolioView: () => <div data-testid="portfolio">portfolio</div>,
 }));
 

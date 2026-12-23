@@ -22,8 +22,8 @@ import {
   type PersonEmailPut,
   type PersonEmailsResponse,
 } from '@/domain/personEmail';
-import { messageOf } from '@/state/timelines/api';
-import { useJsonResource, type ResourceStatus } from '../Activity/useJsonResource';
+import { messageOf } from '@/features/timelines/state/api';
+import { useJsonResource, type ResourceStatus } from '../activity/useJsonResource';
 
 export const PERSON_EMAILS_URL = '/api/timelines/people/emails';
 

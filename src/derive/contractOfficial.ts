@@ -1,5 +1,5 @@
 // Official-value roll-up for the Contract view. DISPLAY-ONLY — never feeds the
-// cost engine (mirrors views/Demand/estimateSplit). The engine works in
+// cost engine (mirrors features/demand/estimateSplit). The engine works in
 // computed "Actual" cost; the contract view shows the OFFICIAL figures:
 //   • A Work Order's value = Σ client ESTIMATE of its contracted project-quarters
 //     (NOT the internal FTE×rate Actual). A descoped CREDIT reduces this
@@ -80,7 +80,7 @@ const officialCache = new WeakMap<
 
 /**
  * The official-value derivation as a PURE function — no React, so it can be
- * exercised directly. `views/Contract/useOfficialContract.ts` is the thin memo wrapper over it.
+ * exercised directly. `features/contract/useOfficialContract.ts` is the thin memo wrapper over it.
  */
 export function deriveOfficialContract(
   data: OfficialContractData,

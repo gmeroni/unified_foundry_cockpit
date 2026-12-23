@@ -22,7 +22,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import type { NameRef, TagRule } from '@/domain/plan';
 import { Button, useToast } from '@/components/ui';
-import type { PlanSourcesState } from '@/state/planSources';
+import type { PlanSourcesState } from '@/features/plans/state/planSources';
 import {
   IMPORT_COPY,
   prepareImport,

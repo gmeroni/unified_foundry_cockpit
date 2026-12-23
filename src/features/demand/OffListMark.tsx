@@ -3,7 +3,7 @@
 // expanded header's `.attr-bar__title`.
 //
 // A CAUTION, NOT AN ERROR, so the warn ink and never the deficit one: an
-// off-list name is allowed and saves like any other (src/derive/projectNames.ts
+// off-list name is allowed and saves like any other (src/domain/projectNames.ts
 // -- the list suggests and flags, it never refuses). The visible word is the
 // second channel, because colour is never the only one (DESIGN.md), and it is
 // short on purpose: the full sentence is the tooltip and the screen-reader

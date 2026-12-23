@@ -10,7 +10,7 @@
 // Delivery page's, by construction. The equivalence test
 // (server/timelines/commercial.test.ts) pins that against `buildPlansModel`.
 //
-// RE-COMPOSED FROM src/views/Plans/plansModel.ts (a view cannot be imported: D23).
+// RE-COMPOSED FROM src/features/plans/plansModel.ts (a view cannot be imported: D23).
 // The steps, in the same order and with the same inputs:
 //   1. story points -> man-days once, before matching (`toManDays`, copied below),
 //   2. `matchNames` / `matchStories` with today's tag rules, `effortByName`,
@@ -36,7 +36,7 @@
 //
 // THE PLAN SIDE IS UF'S FORMULAS (plan §4.3), not the burn engine's: planned MD =
 // sum of leaf effort; earned MD = sum of effort x effective % / 100
-// (`effortOf`, src/engine/timelines/effort.ts). Both are labelled as such by the
+// (`effortOf`, src/features/timelines/engine/effort.ts). Both are labelled as such by the
 // view and never merged with quoted or burned MD.
 //
 // MONEY COPY: "not priced yet" is null (the view prints an em dash), never 0.
@@ -55,7 +55,7 @@ import type { AppState, ID, Project } from '@/domain/types';
 import type { TlCommercial, TlDependency, TlQuotation, TlRow } from '@/domain/timelines';
 import { deliveryGroups, effortByName, groupTotals, storyProgress } from '@/engine/burn';
 import { matchNames, matchStories } from '@/engine/devopsMatch';
-import { buildTree, deriveAll, effortOf } from '@/engine/timelines';
+import { buildTree, deriveAll, effortOf } from '@/features/timelines/engine';
 
 /** The synthetic plan id for a board: what a synthetic `PlanLink` points at. */
 export const boardPlanId = (boardId: string): string => `tl:${boardId}`;
@@ -163,7 +163,7 @@ const isoDay = (timestamp: string): IsoDate => timestamp.slice(0, 10);
 
 /**
  * Effort in man-days: story points x the factor. COPIED from
- * src/views/Plans/plansModel.ts `toManDays` (the one conversion point there);
+ * src/features/plans/plansModel.ts `toManDays` (the one conversion point there);
  * keep the two identical.
  */
 export function toManDays(items: DevopsItem[], mdPerSp: number): DevopsItem[] {

@@ -18,7 +18,7 @@
 // Both are direct children of <main>, as the shell requires.
 
 import { PageHero } from '@/components/ui';
-import type { PlanSourcesState } from '@/state/planSources';
+import type { PlanSourcesState } from '@/features/plans/state/planSources';
 import { heroClaim, heroEyebrow, heroFigures, heroLede, importLines } from './heroModel';
 import { ImportMenu } from './ImportMenu';
 import type { PlansModel } from './plansModel';

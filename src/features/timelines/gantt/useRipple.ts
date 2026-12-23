@@ -24,7 +24,7 @@
  */
 
 import type { RefObject } from 'react';
-import { useTimelinesEvents } from '@/state/timelines';
+import { useTimelinesEvents } from '@/features/timelines/state';
 import { barSelector, prefersReducedMotion } from './dom';
 import { markGeometry } from './geometry';
 import type { PaneCtx } from './paneModel';

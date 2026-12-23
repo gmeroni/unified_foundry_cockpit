@@ -28,9 +28,9 @@ import {
   isFilterActive,
   leafMatches,
   rowSprintDate,
-} from '@/engine/timelines';
-import type { TlDerived, TlFilter, TlTree } from '@/engine/timelines';
-import type { ColumnKey, SortState } from '@/state/timelines';
+} from '@/features/timelines/engine';
+import type { TlDerived, TlFilter, TlTree } from '@/features/timelines/engine';
+import type { ColumnKey, SortState } from '@/features/timelines/state';
 
 export const ROW_H = 32;
 export const GROUP_H = 36;

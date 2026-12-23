@@ -355,14 +355,14 @@
 /* ---------------------------------------------------------------------- */
 /* The Team page's head                                                    */
 /* ---------------------------------------------------------------------- */
-/* THESE RULES LIVE HERE AND NOT IN views/Team/team.css, which is not a file.
+/* THESE RULES LIVE HERE AND NOT IN features/team/team.css, which is not a file.
    scripts/css-parity.mjs holds app/globals.css as the only stylesheet any module
    imports, and this sheet is already in its list; a new sheet would need a line
    in a file the Team page does not own. Move them when it can.
 
    THE HEAD IS ONE ROW: the section head, then the view switch beside it,
    wrapping under it when the note is long. It is a direct child of
-   <main> (views/Team/index.tsx says why) and takes the hero's left edge from
+   <main> (features/team/index.tsx says why) and takes the hero's left edge from
    `.page-inset`. Its bottom margin is the `.sect` margin it replaces, so the
    instrument sits where it always sat under its own head.
 

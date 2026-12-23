@@ -5,7 +5,7 @@
 
 import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { onAnnounce } from '@/components/announce';
+import { onAnnounce } from '@/lib/announce';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { ProjectEstimateGrid } from './ProjectEstimateGrid';

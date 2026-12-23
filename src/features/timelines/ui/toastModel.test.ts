@@ -2,7 +2,7 @@
 // queue's rules (dedupe by key, error throttle, three visible) hold.
 
 import { describe, expect, it, vi } from 'vitest';
-import type { TimelinesEvent } from '@/state/timelines';
+import type { TimelinesEvent } from '@/features/timelines/state';
 import {
   DEFAULT_ERROR_MESSAGE,
   EMPTY_TOAST_QUEUE,

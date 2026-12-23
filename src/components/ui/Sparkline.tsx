@@ -1,5 +1,5 @@
 // Sparkline — a short series as a shape, with its tolerance band drawn behind
-// it. Extracted from views/Cockpit/Sparkline.tsx; the reasoning is that
+// it. Extracted from features/team/gap/Sparkline.tsx; the reasoning is that
 // component's, carried rather than summarised.
 //
 // THE GREY STRIP IS THE TOLERANCE BAND, and that is the whole reason a trend

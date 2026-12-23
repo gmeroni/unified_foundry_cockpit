@@ -10,7 +10,7 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Field, Modal } from '@/components/ui';
-import type { CommandResult } from '@/state/timelines';
+import type { CommandResult } from '@/features/timelines/state';
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 
 export interface BaselineSaveDialogProps {

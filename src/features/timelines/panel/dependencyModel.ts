@@ -5,8 +5,8 @@
 // React. The data keeps pred/succ and FS/SS/FF/SF; only the words are plain.
 
 import type { TlDependency, TlDepStrictness, TlDepType, TlRow } from '@/domain/timelines';
-import { canDepend } from '@/engine/timelines';
-import type { TlTree } from '@/engine/timelines';
+import { canDepend } from '@/features/timelines/engine';
+import type { TlTree } from '@/features/timelines/engine';
 
 export const LAG_MAX = 365;
 

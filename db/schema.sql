@@ -269,7 +269,7 @@ CREATE TABLE business_day_override (
 -- The project-name masterdata: the names a project is SUPPOSED to be called by.
 -- Names only -- no aliases -- and deliberately NO foreign key from
 -- `project.name`: an off-list name is allowed, marked and listed
--- (src/derive/projectNames.ts), never refused. Trimmed, non-empty and unique
+-- (src/domain/projectNames.ts), never refused. Trimmed, non-empty and unique
 -- ignoring case; the app refuses all three first, these are the backstops.
 -- db/migrations/0007_project_name.sql carries the argument.
 CREATE TABLE project_name (

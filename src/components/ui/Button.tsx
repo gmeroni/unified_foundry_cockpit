@@ -8,7 +8,7 @@
 //
 // THE OLD NAMES ARE ALIASES, IN ONE TABLE, AND THAT IS A STAGED RENAME RATHER
 // THAN A SYNONYM. `subtle`, `danger` and `danger-ghost` were the names before
-// this port. Twenty of the twenty-six call sites live under src/views/Demand/,
+// this port. Twenty of the twenty-six call sites live under src/features/demand/,
 // which an unmerged branch owns, so renaming them at the call site would be a
 // merge conflict in a directory this change was told not to enter. The table
 // below is the only place the old names exist — the CSS knows nothing about

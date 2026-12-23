@@ -7,7 +7,7 @@
 // not cleared by Data -> Import: they are fetched from `/api/plans` and held in
 // this hook's own state, and `refresh()` fetches them again.
 //
-// THE HOOK TAKES A PARSED PAYLOAD. Reading a file is src/plans/parse*.ts's job;
+// THE HOOK TAKES A PARSED PAYLOAD. Reading a file is src/importers/parse*.ts's job;
 // `importSource` receives the `PlanExport` / `DevopsExport` it produced, which is
 // what the route validates.
 //

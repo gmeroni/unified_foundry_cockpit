@@ -10,7 +10,7 @@
  * SHAPE CARRIES STATUS, THE HUE FOLLOWS THE COLOUR-BY MODE. To start is an
  * outline, In progress a track filled to %, Completed solid, On hold the fill
  * plus a hatch; every one wears `--tl-bar`. The row box sets it from `hue`
- * (engine/timelines/colourBy.ts): a group hue keeps the `data-group` attribute
+ * (features/timelines/engine/colourBy.ts): a group hue keeps the `data-group` attribute
  * the board always had, a status hue is `data-hue="status-…"` (RQ-0006). Late
  * is a flag and the end date in deficit ink after the bar, never a bar colour.
  *
@@ -24,8 +24,8 @@
 import { memo } from 'react';
 import type { CSSProperties } from 'react';
 import type { IsoDate, TlLevel, TlStatus } from '@/domain/timelines';
-import { toDay, workdays } from '@/engine/timelines';
-import type { HueKey } from '@/engine/timelines';
+import { toDay, workdays } from '@/features/timelines/engine';
+import type { HueKey } from '@/features/timelines/engine';
 import { describeBar, formatDay } from './describe';
 import { hitZones } from './drag';
 import { baselineGeometry, markGeometry } from './geometry';

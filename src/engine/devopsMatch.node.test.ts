@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { DevopsItem, NameRef, TagRule } from '@/domain/plan';
-import { parseDevopsCsv } from '@/plans/parseDevopsCsv';
+import { parseDevopsCsv } from '@/importers/parseDevopsCsv';
 import { matchNames, matchStories } from './devopsMatch';
 
 const NAMES: NameRef[] = ['Alpha', 'Beta Portal', 'Gamma', 'Epsilon'].map((name) => ({
@@ -198,7 +198,7 @@ describe('matchStories: scope and safety', () => {
 
 describe('matchStories: the report on the fixture', () => {
   const text = readFileSync(
-    fileURLToPath(new URL('../plans/__fixtures__/devops-extract.csv', import.meta.url)),
+    fileURLToPath(new URL('../importers/__fixtures__/devops-extract.csv', import.meta.url)),
     'utf8',
   );
   const { items } = parseDevopsCsv(text);

@@ -38,7 +38,7 @@
  * panels was `textAlign: center`. Centred prose in a 38rem card is the consumer
  * idiom -- an apology with a shrug -- and it is also measurably worse to read,
  * because a ragged left edge costs the eye the return sweep on every line.
- * src/views/Cockpit/UnstaffedQuarter.tsx is the one explanatory state that has
+ * src/features/team/gap/UnstaffedQuarter.tsx is the one explanatory state that has
  * already shipped in this direction and it is left-aligned; these match it. The
  * PANEL is still centred in the viewport. Only its text is not.
  *

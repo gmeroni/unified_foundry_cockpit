@@ -5,8 +5,8 @@
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
-import { fakeServer, payloadOf } from '@/state/timelines/testkit';
+import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { fakeServer, payloadOf } from '@/features/timelines/state/testkit';
 import { PeoplePage } from './PeoplePage';
 
 afterEach(() => {

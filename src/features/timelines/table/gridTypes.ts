@@ -3,8 +3,8 @@
  */
 
 import type { TlPerson, TlRowEditable } from '@/domain/timelines';
-import type { ColourMode, DateFormat } from '@/engine/timelines';
-import type { ColumnKey, CommandResult } from '@/state/timelines';
+import type { ColourMode, DateFormat } from '@/features/timelines/engine';
+import type { ColumnKey, CommandResult } from '@/features/timelines/state';
 import type { PredecessorItem } from './columns';
 
 /** What a roving-tabindex stop can be: the gutter, a data column, or a header's filter button. */

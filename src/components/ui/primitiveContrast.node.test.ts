@@ -47,22 +47,22 @@ import {
   tokensFor,
   type Rgb,
   type Theme,
-} from '@/test/cssColor';
+} from '@/test/cssColor.node';
 
 const UI = readFileSync(new URL('./ui.css', import.meta.url), 'utf8');
 const APP = readFileSync(new URL('../../styles/app.css', import.meta.url), 'utf8');
 const RECIPES = readFileSync(new URL('../../styles/recipes.css', import.meta.url), 'utf8');
 const SHELL = readFileSync(new URL('../AppShell.css', import.meta.url), 'utf8');
 const CAPACITY = readFileSync(
-  new URL('../../views/Capacity/capacity.css', import.meta.url),
+  new URL('../../features/team/roster/capacity.css', import.meta.url),
   'utf8',
 );
 const FUNDING = readFileSync(
-  new URL('../../views/Contract/fundingLedger.css', import.meta.url),
+  new URL('../../features/contract/fundingLedger.css', import.meta.url),
   'utf8',
 );
 const WORK_ORDERS = readFileSync(
-  new URL('../../views/Contract/workOrderLedger.css', import.meta.url),
+  new URL('../../features/contract/workOrderLedger.css', import.meta.url),
   'utf8',
 );
 
@@ -569,7 +569,7 @@ describe('Capacity and Contract: read text set in faint ink', () => {
     // same contract this file already has with the sheets.
     expect(WORK_ORDERS.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/focus-visible/);
     const tsx = readFileSync(
-      new URL('../../views/Contract/WorkOrderLedger.tsx', import.meta.url),
+      new URL('../../features/contract/WorkOrderLedger.tsx', import.meta.url),
       'utf8',
     );
     expect(tsx).toMatch(/className="ct-wo__toggle focus-ring"/);

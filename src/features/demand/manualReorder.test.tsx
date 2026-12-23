@@ -25,7 +25,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { onAnnounce } from '@/components/announce';
+import { onAnnounce } from '@/lib/announce';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
 import { Demand } from './index';

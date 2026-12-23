@@ -1,5 +1,5 @@
 // The one definition of "an email address" both ends of an import use: the
-// parser (src/plans/parseDevopsCsv.ts) scrubs a file in the browser, and the
+// parser (src/importers/parseDevopsCsv.ts) scrubs a file in the browser, and the
 // server (db/sources.ts) scrubs whatever payload arrives, so a payload built
 // anywhere else cannot store an address either.
 //

@@ -56,7 +56,7 @@
  * theme does not mention has one value in both (the ladder, the spacing, the
  * `-weak` color-mix() companions, which re-derive from their solid and surface).
  *
- * scripts/tokens.test.mjs and src/test/cssColor.ts read the arms of `light-dark()`
+ * scripts/tokens.test.mjs and src/test/cssColor.node.ts read the arms of `light-dark()`
  * out of this file; keep each token on ONE LINE and its two arms literal-or-var().
  *
  * LITERALS WHERE THE EXPORTERS PIN THEM. Seventeen of the --c-* tokens are

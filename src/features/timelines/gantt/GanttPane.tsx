@@ -59,10 +59,10 @@ import {
 import type { CSSProperties, RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { MON_TO_FRI } from '@/domain/timelines';
-import { effectiveStrictness, fromDay, hueFor } from '@/engine/timelines';
-import { useBoard, useBoardApi, useWorkspace } from '@/state/timelines';
-import type { TimeScale, ViewPrefs } from '@/state/timelines';
-import type { RowModel } from '../Board/rowModel';
+import { effectiveStrictness, fromDay, hueFor } from '@/features/timelines/engine';
+import { useBoard, useBoardApi, useWorkspace } from '@/features/timelines/state';
+import type { TimeScale, ViewPrefs } from '@/features/timelines/state';
+import type { RowModel } from '../board/rowModel';
 import { layoutArrows } from './arrows';
 import type { ArrowGeom } from './arrows';
 import {

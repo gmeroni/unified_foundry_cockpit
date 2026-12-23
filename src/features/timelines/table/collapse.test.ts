@@ -1,8 +1,8 @@
 // Levels 1/2/3: which containers to collapse so only the first N levels show.
 
 import { describe, expect, it } from 'vitest';
-import { buildTree } from '@/engine/timelines';
-import { leaf, row } from '@/engine/timelines/testkit';
+import { buildTree } from '@/features/timelines/engine';
+import { leaf, row } from '@/features/timelines/engine/testkit';
 import { collapsedForLevel, toggleAllGroups } from './collapse';
 
 function tree() {

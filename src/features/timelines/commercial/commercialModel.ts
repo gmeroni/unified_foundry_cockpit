@@ -16,8 +16,8 @@
 // depend on it.
 
 import type { TlCommercial } from '@/domain/timelines';
-import { formatDate, toDay } from '@/engine/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import { formatDate, toDay } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
 import { formatMD, formatSignedMD } from '@/lib/format';
 
 export const DASH = '—';

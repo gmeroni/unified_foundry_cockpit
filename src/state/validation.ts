@@ -5,7 +5,7 @@
 import type { FundingSource } from '@/domain/types';
 import { FUNDING_SOURCES } from '@/domain/period';
 import { APP_STATE_COLLECTIONS, RATE_NUMERIC_KEYS } from '@/domain/generated';
-import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
+import { normaliseProjectName, projectNameKey } from '@/domain/projectNames';
 import { isIsoDate, isTermOrdered, isValidOwner, SOW_OWNER_MAX_LENGTH } from '@/domain/sowFields';
 
 export function isRecord(v: unknown): v is Record<string, unknown> {

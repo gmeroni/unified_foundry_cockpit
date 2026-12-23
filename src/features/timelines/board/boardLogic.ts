@@ -2,8 +2,8 @@
 // unique board names, how many filters are on, where "New item" goes, which
 // sentence a failed load gets, how a Shift-dates request becomes a store call.
 
-import type { TlFilter, TlTree } from '@/engine/timelines';
-import type { TimelinesFailure } from '@/state/timelines';
+import type { TlFilter, TlTree } from '@/features/timelines/engine';
+import type { TimelinesFailure } from '@/features/timelines/state';
 import { plural } from '../ui/toastModel';
 
 /** A board's new name made unique among the others: a duplicate gets " (2)", then " (3)". */

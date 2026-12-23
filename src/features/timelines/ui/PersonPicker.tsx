@@ -15,7 +15,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { TlArea, TlPerson } from '@/domain/timelines';
 import { Button } from '@/components/ui';
-import { useWorkspace, useWorkspaceApi } from '@/state/timelines';
+import { useWorkspace, useWorkspaceApi } from '@/features/timelines/state';
 import { Avatar } from './Avatar';
 import { areaState, groupPeople, toggleArea } from './personGroups';
 import type { PersonGroup } from './personGroups';

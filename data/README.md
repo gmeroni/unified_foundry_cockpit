@@ -373,7 +373,7 @@ POST /api/plans   201 { import }        the body is a PlanSourceUpload          
                   403 / 401             role / session, before the body is read
 ```
 
-**The file is parsed in the browser**, by `src/plans/parseDevopsCsv.ts`, and
+**The file is parsed in the browser**, by `src/importers/parseDevopsCsv.ts`, and
 only its whitelisted fields travel: each work item's id, type,
 title, effort, state, parent, tags and the two dates. E-mail
 addresses and Assigned To are dropped
@@ -381,7 +381,7 @@ before the upload. `db/sources.ts` then validates the body and **rebuilds** it
 field by field, so nothing undeclared is stored even if a client sends it, and
 owner and lead are stored as `''` whatever arrives. It also strips e-mail
 addresses from titles and names and drops any tag that carries one
-(`src/plans/privacy.ts`), so a field the parser missed still stores none.
+(`src/importers/privacy.ts`), so a field the parser missed still stores none.
 
 **An import is reviewed before it is stored.** The drop zone reads, cleans and
 matches the file and shows what happened: items and live stories read, how

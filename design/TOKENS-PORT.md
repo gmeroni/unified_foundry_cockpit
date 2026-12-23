@@ -15,20 +15,20 @@ never had to.
    the sync test has already caught one real drift.
 2. **`scripts/tokens.test.mjs`, again** — it parses the canvas exporters and
    asserts every literal equals its `:root` token: 4 in `src/domain/funding.ts`,
-   8 in `src/views/Demand/projectsSummaryImage.ts`, 13 in
-   `src/views/Roadmap/roadmapImage.ts`. **When the palette changes the suite
+   8 in `src/features/demand/projectsSummaryImage.ts`, 13 in
+   `src/features/roadmap/roadmapImage.ts`. **When the palette changes the suite
    names exactly which literals to update and fails until you do.** Do not add
    a runtime token→canvas bridge: that existed, shipped a real bug (a
    dark-theme user exported a light deck slide with dark-palette bars) and was
    deleted. `src/lib/canvasImage.ts` records it. An export is a deck slide and
    a slide is light whatever theme its author is in.
-3. **`src/components/saveStatusContrast.test.ts`** — reads `tokens.css` AND
+3. **`src/components/saveStatusContrast.node.test.ts`** — reads `tokens.css` AND
    `AppShell.css` as text, looks rules up by literal selector, and throws
    `no rule for ${selector}`. It pins `--fs-xs: 11px`, asserts light and dark
    `--c-surface` differ, and **composites `--glass-bg` over `--c-bg`**. Killing
    the frost therefore breaks this test by construction; update it in the same
    change. Keep its contrast assertions — they have caught five real failures.
-4. **`src/views/Roadmap/roadmapLabelContrast.test.ts`** — `.rm-bar__label--dark`
+4. **`src/features/roadmap/roadmapLabelContrast.node.test.ts`** — `.rm-bar__label--dark`
    and `--light` must take `color` and `--rm-halo` from `var(--…)` tokens
    (`expect(value).toMatch(/var\(--/)`) and clear **4.5:1 against the fill and
    against the halo, in both themes**. This is the hardest single constraint on

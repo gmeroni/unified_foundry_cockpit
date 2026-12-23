@@ -21,8 +21,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CloseIcon } from '@/components/ui';
-import { useTimelinesEvents } from '@/state/timelines';
-import type { TimelinesEvent } from '@/state/timelines';
+import { useTimelinesEvents } from '@/features/timelines/state';
+import type { TimelinesEvent } from '@/features/timelines/state';
 import { TlToastContext } from './toastContext';
 import type { TlToastApi } from './toastContext';
 import {

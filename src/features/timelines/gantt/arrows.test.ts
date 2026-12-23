@@ -2,7 +2,7 @@
 // come from, and the collapse / filter resolution contract of layoutArrows.
 
 import { describe, expect, it } from 'vitest';
-import { toDay } from '@/engine/timelines';
+import { toDay } from '@/features/timelines/engine';
 import { HEAD_LEN, layoutArrows, route, toPath, toPolygon } from './arrows';
 import type { Anchor } from './arrows';
 import { baselineGeometry, markGeometry } from './geometry';

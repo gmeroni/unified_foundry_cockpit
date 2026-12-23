@@ -1,6 +1,6 @@
 // Server side of the Timelines commercial mapping: what a board is worth, what
 // it has burned and which quotations it covers. Loads, then calls the pure
-// adapter (src/engine/timelines/commercial.ts); decides no number itself.
+// adapter (src/features/timelines/engine/commercial.ts); decides no number itself.
 //
 // WHAT IS READ, PER REQUEST (nothing cached, so a link or an import shows at once):
 //   * the AppState snapshot, with `assembleSnapshot` -- the same read StateStore
@@ -33,7 +33,7 @@ import {
   buildCommercial,
   toQuotation,
   type CommercialBoard,
-} from '../../src/engine/timelines/commercial.ts';
+} from '../../src/features/timelines/engine/commercial.ts';
 
 export interface CommercialOptions {
   /** Defaults to the snapshot in `db`. Tests that need no snapshot inject one. */

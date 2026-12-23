@@ -13,7 +13,7 @@
 // that no quarter chip beside it can account for.
 
 import type { Project } from '@/domain/types';
-import { woFor } from './project';
+import { woFor } from '../../derive/project';
 
 export interface ProjectWoSummary {
   /** Distinct WO codes in first-seen quarter order. Empty = all pipeline. */

@@ -1,7 +1,7 @@
 // View-preference validation and the URL form of a filter.
 
 import { describe, expect, it } from 'vitest';
-import type { TlFilter } from '@/engine/timelines';
+import type { TlFilter } from '@/features/timelines/engine';
 import {
   COLUMNS_VERSION,
   DEFAULT_HIDDEN_COLUMNS,

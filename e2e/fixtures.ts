@@ -398,7 +398,7 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   cockpit: { role: 'tablist', name: 'Team view' },
   // THE ROSTER VIEW: the Add form, which is still the landmark every capacity
   // assertion waits on and which stays mounted in every state of that view
-  // (src/views/Capacity/index.tsx). The tablist is present on this view too, so
+  // (src/features/team/roster/index.tsx). The tablist is present on this view too, so
   // it could not tell the two views apart.
   roster: { role: 'form', name: 'Add resource' },
   demand: { role: 'heading', name: 'Quotations' },

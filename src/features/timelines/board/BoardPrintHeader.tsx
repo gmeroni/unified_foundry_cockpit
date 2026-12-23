@@ -19,8 +19,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { TlPerson } from '@/domain/timelines';
-import { legendGroups, type DateFormat, type TlTree } from '@/engine/timelines';
-import type { ViewMode, ViewPrefs } from '@/state/timelines';
+import { legendGroups, type DateFormat, type TlTree } from '@/features/timelines/engine';
+import type { ViewMode, ViewPrefs } from '@/features/timelines/state';
 import { Legend } from '../ui/Legend';
 import { printSummary } from './printModel';
 

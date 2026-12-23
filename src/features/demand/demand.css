@@ -9,7 +9,7 @@
  * block it belongs to.
  *
  * EVERY CLASS HERE IS `dm-` PREFIXED AND VIEW-LOCAL. Two things on this page
- * are deliberately NOT: `.rail` / `.rank*` (views/Cockpit/cockpit.css) and
+ * are deliberately NOT: `.rail` / `.rank*` (features/team/gap/cockpit.css) and
  * `.meter` / `--c-hatch` (styles/recipes.css). The rail is the same object the
  * Cockpit and Contract already draw — a ranked list on the inverse surface —
  * and PROGRESS.md has it queued for extraction; a third hand-rolled copy would
@@ -104,7 +104,7 @@
 /* The two-basis ledger in the band                                        */
 /* ---------------------------------------------------------------------- */
 
-/* A SECOND COPY OF views/Contract/contract.css's `.ct-led` RECIPE, AND IT
+/* A SECOND COPY OF features/contract/contract.css's `.ct-led` RECIPE, AND IT
    SHOULD NOT STAY ONE. Contract draws four tables with it and this draws a
    fifth, with identical padding, identical alignment, an identical
    caption-is-not-display-flex fix and an identical "a footer is a rule, not a

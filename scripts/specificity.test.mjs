@@ -213,7 +213,7 @@ describe('the Timelines board out-weighs the shell’s ultrawide cap', () => {
     expect(board).toEqual([0, 4, 0]);
     expect(board[1]).toBeGreaterThan(cap[1]);
 
-    const css = readFileSync(join(ROOT, 'src/views/Timelines/timelines.css'), 'utf8');
+    const css = readFileSync(join(ROOT, 'src/features/timelines/timelines.css'), 'utf8');
     expect(css).toContain('.tl-root .tl-main > .tl-page:has(> .tl-board)');
     expect(css).toContain('(0,4,0)');
   });

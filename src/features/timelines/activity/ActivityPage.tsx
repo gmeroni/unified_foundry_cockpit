@@ -18,11 +18,11 @@
 import { useMemo, useState } from 'react';
 import type { TlBoardPayload } from '@/domain/timelines';
 import type { TlAccess } from '@/domain/timelines';
-import { todayIso } from '@/engine/timelines';
+import { todayIso } from '@/features/timelines/engine';
 import { Banner, Button, EmptyState, Select } from '@/components/ui';
-import { useUserPrefs, useWorkspace } from '@/state/timelines';
-import { boardHref, parseHomeOrigin } from '../Home/homeModel';
-import type { HomeOrigin } from '../Home/homeModel';
+import { useUserPrefs, useWorkspace } from '@/features/timelines/state';
+import { boardHref, parseHomeOrigin } from '../home/homeModel';
+import type { HomeOrigin } from '../home/homeModel';
 import { ActivityList } from './ActivityList';
 import { RANGE_LABEL, buildLines, dayOf, rangeStart } from './activityModel';
 import type { ActivityContext, ActivityRange } from './activityModel';

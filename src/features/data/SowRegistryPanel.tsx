@@ -41,7 +41,7 @@
 // store, db/wire.ts and the schema refuse it too (src/domain/sowFields.ts).
 
 import { useEffect, useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { Button, ChevronIcon, ConfirmDialog, Field, TrashIcon, useToast } from '@/components/ui';

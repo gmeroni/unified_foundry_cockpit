@@ -20,8 +20,8 @@
  */
 
 import type { IsoDate } from '@/domain/timelines';
-import { addWork, fromDay, isWorkingDay, toDay, workdayCount } from '@/engine/timelines';
-import type { DayNum } from '@/engine/timelines';
+import { addWork, fromDay, isWorkingDay, toDay, workdayCount } from '@/features/timelines/engine';
+import type { DayNum } from '@/features/timelines/engine';
 import { snapDay } from './axis';
 
 export type DragMode = 'move' | 'start' | 'end';

@@ -34,7 +34,7 @@
 //
 // 4.5:1 FLOOR FOR ANYTHING AND 7:1 FOR THE GUTTER. `.rm-name__text` is --fs-md
 // and the readout beneath it --fs-sm (12px), both under the 18.66px-bold
-// large-text exemption. Same reasoning as src/components/saveStatusContrast.test.ts,
+// large-text exemption. Same reasoning as src/components/saveStatusContrast.node.test.ts,
 // whose machinery this shares.
 
 import { readFileSync } from 'node:fs';
@@ -46,7 +46,7 @@ import {
   tokensFor,
   type Rgb,
   type Theme,
-} from '@/test/cssColor';
+} from '@/test/cssColor.node';
 
 const CSS = readFileSync(new URL('./roadmap.css', import.meta.url), 'utf8');
 

@@ -10,11 +10,11 @@
 
 import { useState } from 'react';
 import type { TlCommercial } from '@/domain/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import type { DateFormat } from '@/features/timelines/engine';
 import { Button } from '@/components/ui';
-import { useBoardApi } from '@/state/timelines';
+import { useBoardApi } from '@/features/timelines/state';
 import { Drawer } from '../ui/Drawer';
-import { useJsonResource } from '../Activity/useJsonResource';
+import { useJsonResource } from '../activity/useJsonResource';
 import { BurnUpChart } from './BurnUpChart';
 import {
   DASH,

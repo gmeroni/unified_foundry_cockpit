@@ -5,8 +5,8 @@
 // is "this person or board has no commercial view", not an error.
 
 import type { TlCommercial } from '@/domain/timelines';
-import { useJsonResource } from '../Activity/useJsonResource';
-import type { JsonResource } from '../Activity/useJsonResource';
+import { useJsonResource } from '../activity/useJsonResource';
+import type { JsonResource } from '../activity/useJsonResource';
 
 export const commercialUrl = (boardId: string): string =>
   `/api/timelines/boards/${encodeURIComponent(boardId)}/commercial`;

@@ -8,8 +8,8 @@
 // Each page re-checks on the server, so a flipped prop gets a refusal, not data.
 
 import type { ReactNode } from 'react';
-import { ShellFrame } from './topnav/ShellFrame';
-import type { NavPerms } from './topnav/workspaces';
+import { ShellFrame } from '../../components/topnav/ShellFrame';
+import type { NavPerms } from '../../components/topnav/workspaces';
 import type { PageGrants } from '@/domain/pages';
 
 export interface TimelinesShellProps {

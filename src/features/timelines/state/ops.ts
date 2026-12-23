@@ -4,7 +4,7 @@
 // the batch: `ops`, the `inverse` that undoes them, how many rows the dependency
 // cascade moved and how many dependencies were cleaned away.
 //
-// RULES, NOT PLUMBING. The engine (src/engine/timelines) owns the calendar, the
+// RULES, NOT PLUMBING. The engine (src/features/timelines/engine) owns the calendar, the
 // cascade, the dependency checks and the numbering; this file only decides WHEN
 // to call them and what a field edit couples to what. Nothing here re-derives a
 // working-day count or a topological order.
@@ -59,8 +59,8 @@ import {
   toDay,
   workdayCount,
   workdays,
-} from '@/engine/timelines';
-import type { TlTree } from '@/engine/timelines';
+} from '@/features/timelines/engine';
+import type { TlTree } from '@/features/timelines/engine';
 import { applyOp, flattenInverses, liveNums, placementOf, subtreeOf } from './apply';
 import type { Entities } from './apply';
 

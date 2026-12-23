@@ -5,8 +5,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { TlDependencyMode } from '@/domain/timelines';
-import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
-import { leaf, loadedStore, row } from '@/state/timelines/testkit';
+import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { leaf, loadedStore, row } from '@/features/timelines/state/testkit';
 import { BoardSettingsDialog } from './BoardSettingsDialog';
 
 afterEach(cleanup);

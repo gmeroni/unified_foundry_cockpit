@@ -8,8 +8,8 @@
 // how far" without a click.
 
 import type { IsoDate, TlPerson } from '@/domain/timelines';
-import { formatDate } from '@/engine/timelines';
-import type { DateFormat, TlDerived, TlTree } from '@/engine/timelines';
+import { formatDate } from '@/features/timelines/engine';
+import type { DateFormat, TlDerived, TlTree } from '@/features/timelines/engine';
 import { plural } from '../ui/toastModel';
 
 export interface ClaimInput {

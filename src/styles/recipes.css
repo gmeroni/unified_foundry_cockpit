@@ -224,7 +224,7 @@
 }
 
 /* THE LINK FORM: the same pill when each option is a PAGE, not a panel
-   (views/PlanningSettings/SettingsTabs.tsx, a <nav> of <a aria-current>). Two
+   (components/topnav/SettingsTabs.tsx, a <nav> of <a aria-current>). Two
    differences and no more. A link underlines by default, and the pill is the
    affordance. And it is a block that sizes to its options, because it sits in a
    flex column on one page (Delivery Monitor's settings, where
@@ -419,7 +419,7 @@ tfoot .dg__foot.dg__cell--sticky,
  *
  * The variable is `--meter-h` now, with the primitive's rename, and three of
  * the four sheets that set it were updated with it. THE FOURTH WAS NOT:
- * views/Demand/FundingSplitBreakdown.css still says `--segbar-h: 8px`, which
+ * features/demand/FundingSplitBreakdown.css still says `--segbar-h: 8px`, which
  * is inert and harmless — 8px is this rule's own default, so `.fund-split__bar`
  * renders at exactly the height it did. It is left alone because an unmerged
  * branch owns that directory and a one-token edit there is a merge conflict for
@@ -501,7 +501,7 @@ tfoot .dg__foot.dg__cell--sticky,
 
 /* ---- The unsigned hatch ----------------------------------------------------
  *
- * MOVED UP FROM views/Contract/contract.css, where it was `--ct-hatch-*`, and
+ * MOVED UP FROM features/contract/contract.css, where it was `--ct-hatch-*`, and
  * the move is the point rather than the tidying. DESIGN.md's "colour is never
  * the only channel" table gives pipeline / uncontracted NO HUE AT ALL and puts
  * the whole meaning on a 45° hatch, and PROGRESS.md carried "pipeline's hatch
@@ -545,8 +545,8 @@ tfoot .dg__foot.dg__cell--sticky,
  * THAT. In this sheet the gradient stays ONE declaration whose selector names
  * every re-pointing surface (`:root, .rail` below), so there is still no copy
  * to drift. A view-sheet surface restates it with the house pitch variables
- * (`--c-hatch-a`, `--c-hatch-b`): `.ct-hb` in views/Contract/contract.css,
- * and `.tl-bar` / `.tl-ms` in views/Timelines/Gantt/gantt.css, which got this
+ * (`--c-hatch-a`, `--c-hatch-b`): `.ct-hb` in features/contract/contract.css,
+ * and `.tl-bar` / `.tl-ms` in features/timelines/gantt/gantt.css, which got this
  * right first. A wearer still says `background: var(--c-hatch)` and nothing
  * else.
  *

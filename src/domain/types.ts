@@ -147,7 +147,7 @@ export interface Project {
   /**
    * Where a person placed this project in the Quotations list, by hand.
    * `null` = never placed. Read ONLY by that page's Manual sort
-   * (src/views/Demand/manualOrder.ts), which lists unranked projects first,
+   * (src/features/demand/manualOrder.ts), which lists unranked projects first,
    * newest first, then ranked ones ascending.
    *
    * NOT `order`, and the difference is money: `order` is the walk
@@ -257,7 +257,7 @@ export interface BusinessDayOverride {
  * the funding tell two tranches apart, not the name).
  *
  * NAMES ONLY, and nothing points at one: `Project.name` stays free text and is
- * compared to this list by value (src/derive/projectNames.ts). A project whose
+ * compared to this list by value (src/domain/projectNames.ts). A project whose
  * name is not on it is allowed, and marked. Trimmed, non-empty and unique
  * ignoring case — src/state/validation.ts, the slice and the schema all say so.
  */

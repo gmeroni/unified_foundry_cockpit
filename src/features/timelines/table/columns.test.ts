@@ -2,10 +2,10 @@
 // any column), the effort scale, and the small parsers the editors use.
 
 import { describe, expect, it } from 'vitest';
-import type { TlDerived } from '@/engine/timelines';
-import { person, row } from '@/engine/timelines/testkit';
-import { COLUMN_KEYS, DEFAULT_HIDDEN_COLUMNS } from '@/state/timelines/viewPrefs';
-import type { ColumnKey } from '@/state/timelines';
+import type { TlDerived } from '@/features/timelines/engine';
+import { person, row } from '@/features/timelines/engine/testkit';
+import { COLUMN_KEYS, DEFAULT_HIDDEN_COLUMNS } from '@/features/timelines/state/viewPrefs';
+import type { ColumnKey } from '@/features/timelines/state';
 import {
   adoUrl,
   COLUMN_BY_KEY,

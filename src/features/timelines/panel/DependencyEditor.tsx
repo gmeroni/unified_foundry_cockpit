@@ -28,9 +28,9 @@ import type { KeyboardEvent } from 'react';
 import { TL_DEP_TYPES } from '@/domain/timelines';
 import type { TlDepStrictness, TlDependencyMode, TlDepType } from '@/domain/timelines';
 import { Button, Select } from '@/components/ui';
-import { effectiveStrictness } from '@/engine/timelines';
-import { useBoard, useBoardApi } from '@/state/timelines';
-import type { CommandResult } from '@/state/timelines';
+import { effectiveStrictness } from '@/features/timelines/engine';
+import { useBoard, useBoardApi } from '@/features/timelines/state';
+import type { CommandResult } from '@/features/timelines/state';
 import {
   DEP_TYPE_NAME,
   LAG_MAX,

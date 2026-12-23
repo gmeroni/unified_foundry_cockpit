@@ -6,18 +6,18 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useMemo, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { onAnnounce } from '@/components/announce';
+import { onAnnounce } from '@/lib/announce';
 import type { TlAccess } from '@/domain/timelines';
 import {
   BoardProvider,
   WorkspaceProvider,
   createWorkspaceStore,
   defaultViewPrefs,
-} from '@/state/timelines';
-import type { ViewPrefs } from '@/state/timelines';
-import { dep, leaf, loadedStore, row, wd } from '@/state/timelines/testkit';
-import type { Harness } from '@/state/timelines/testkit';
-import { useRowModel } from '../Board/useRowModel';
+} from '@/features/timelines/state';
+import type { ViewPrefs } from '@/features/timelines/state';
+import { dep, leaf, loadedStore, row, wd } from '@/features/timelines/state/testkit';
+import type { Harness } from '@/features/timelines/state/testkit';
+import { useRowModel } from '../board/useRowModel';
 import type { GanttApi } from './ganttApi';
 import { GanttPane } from './GanttPane';
 

@@ -9,7 +9,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BoardNameDialog } from '../Home/BoardNameDialog';
+import { BoardNameDialog } from '../home/BoardNameDialog';
 import { newOpId, postJson } from '../hooks/postJson';
 import type { TlBoard } from '@/domain/timelines';
 

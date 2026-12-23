@@ -57,11 +57,11 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { QuarterScope } from '@/components/QuarterScope';
 import { SectionHead, SegSwitch } from '@/components/ui';
-import { CapacityRosterBody } from '@/views/Capacity';
-import { useCapacityModel } from '@/views/Capacity/useCapacityModel';
-import { CockpitGapBody } from '@/views/Cockpit';
-import { useCockpitModel } from '@/views/Cockpit/useCockpitModel';
-import { TOLERANCE } from '@/views/Cockpit/cockpitModel';
+import { CapacityRosterBody } from '@/features/team/roster';
+import { useCapacityModel } from '@/features/team/roster/useCapacityModel';
+import { CockpitGapBody } from '@/features/team/gap';
+import { useCockpitModel } from '@/features/team/gap/useCockpitModel';
+import { TOLERANCE } from '@/features/team/gap/cockpitModel';
 import { TeamHero } from './TeamHero';
 import { TEAM_VIEWS, parseTeamView, type TeamView } from './teamView';
 

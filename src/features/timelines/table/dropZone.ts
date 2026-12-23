@@ -11,7 +11,7 @@
  */
 
 import type { TlLevel, TlRow } from '@/domain/timelines';
-import type { TlTree } from '@/engine/timelines';
+import type { TlTree } from '@/features/timelines/engine';
 
 export type DropZone = 'above' | 'inside' | 'below';
 

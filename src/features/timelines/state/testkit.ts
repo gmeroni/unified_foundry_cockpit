@@ -16,8 +16,8 @@ import type {
   TlWorkspaceOp,
   TlWorkspacePayload,
 } from '@/domain/timelines';
-import { buildTree } from '@/engine/timelines';
-import { dep, leaf, row, wd } from '@/engine/timelines/testkit';
+import { buildTree } from '@/features/timelines/engine';
+import { dep, leaf, row, wd } from '@/features/timelines/engine/testkit';
 import type { TimelinesApi } from './api';
 import { emptyEntities } from './apply';
 import { createBoardStore } from './boardStore';

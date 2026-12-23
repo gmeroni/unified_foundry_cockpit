@@ -1,7 +1,7 @@
 /**
  * Timelines: the planning and Gantt module's domain and wire types. Every layer
- * of the module (db/timelines*.ts, app/api/timelines, src/engine/timelines,
- * src/state/timelines, src/views/Timelines) speaks these shapes and no other.
+ * of the module (db/timelines*.ts, app/api/timelines, src/features/timelines/engine,
+ * src/features/timelines/state, src/features/timelines) speaks these shapes and no other.
  *
  * OUTSIDE AppState. Nothing here is part of the cockpit snapshot: a board is
  * read and written row by row through /api/timelines (db/migrations/
@@ -11,7 +11,7 @@
  * ONE ROW TYPE FOR THREE LEVELS. `TlRow.level` 1 is a group (a phase), 2 an
  * item, 3 a sub-item, exactly as the planning tool this replaces stores a plan.
  * A row with children is a CONTAINER: its dates, %, effort and auto status are
- * derived from its leaf descendants by src/engine/timelines/derive.ts, and the
+ * derived from its leaf descendants by src/features/timelines/engine/derive.ts, and the
  * stored values are ignored. `statusOverride` is the one container field a
  * person sets.
  *
@@ -196,7 +196,7 @@ export interface TlWorkspaceSettings {
   adoBaseUrl: string | null;
   /**
    * The Azure DevOps Iteration Path with tokens {yyyy}, {pp} and {sprint}
-   * (src/engine/timelines/sprint.ts iterationPath). Null: no path is shown.
+   * (src/features/timelines/engine/sprint.ts iterationPath). Null: no path is shown.
    */
   adoIterationPattern: string | null;
 }

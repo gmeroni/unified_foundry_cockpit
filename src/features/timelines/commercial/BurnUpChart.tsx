@@ -3,7 +3,7 @@
 // The board's burn-up: actual cumulative man-days against the DevOps backlog and
 // the quote, with today, the plan end and the forecast finish marked.
 //
-// COPIED FROM src/views/Plans/BurnUpChart.tsx (a view cannot import a view) with
+// COPIED FROM src/features/plans/BurnUpChart.tsx (a view cannot import a view) with
 // the same encoding: actual solid heavy and stepped (a story closes in a lump)
 // with a filled end dot, planned muted and dotted, Backlog and Quoted as labelled
 // hairline rules, Today and Plan end as vertical rules labelled in the top
@@ -16,8 +16,8 @@
 // points as a visually hidden table.
 
 import { useEffect, useRef, useState } from 'react';
-import { formatDate } from '@/engine/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import { formatDate } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
 import { formatMD } from '@/lib/format';
 import { burnSeries, chartSummary, monthTicks, niceTicks } from './commercialModel';
 import type { Burn, XY } from './commercialModel';

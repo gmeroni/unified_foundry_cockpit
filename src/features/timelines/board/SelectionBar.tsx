@@ -18,7 +18,7 @@ import type { ReactNode } from 'react';
 import { CloseIcon, CopyIcon, TrashIcon } from '@/components/ui';
 import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlPerson, TlStatus } from '@/domain/timelines';
-import { useBoardApi, useWorkspace } from '@/state/timelines';
+import { useBoardApi, useWorkspace } from '@/features/timelines/state';
 import { useTlToasts } from '../ui/toastContext';
 import { plural } from '../ui/toastModel';
 import { shiftMessage, shiftRequest } from './boardLogic';

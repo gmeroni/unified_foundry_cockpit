@@ -8,8 +8,8 @@
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { useBoard, useWorkspace } from '@/state/timelines';
-import type { RowModel } from '../Board/rowModel';
+import { useBoard, useWorkspace } from '@/features/timelines/state';
+import type { RowModel } from '../board/rowModel';
 import { Tooltip } from '../ui/Tooltip';
 import { tooltipLines } from './describe';
 import type { Cell, TipTarget } from './ganttApi';

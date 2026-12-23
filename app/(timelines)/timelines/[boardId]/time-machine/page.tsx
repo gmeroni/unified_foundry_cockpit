@@ -3,7 +3,7 @@
 // page hides and the restore route enforces.
 
 import type { Metadata } from 'next';
-import { TimeMachinePage } from '@/views/Timelines/TimeMachine/TimeMachinePage';
+import { TimeMachinePage } from '@/features/timelines/time-machine/TimeMachinePage';
 import { refuseUnless } from '../../../guard-page';
 
 export const metadata: Metadata = { title: 'Project Planning time machine' };

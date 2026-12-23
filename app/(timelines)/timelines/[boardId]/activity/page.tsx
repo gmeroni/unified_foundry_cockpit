@@ -1,7 +1,7 @@
 // /timelines/[boardId]/activity: the board's change history.
 
 import type { Metadata } from 'next';
-import { ActivityPage } from '@/views/Timelines/Activity/ActivityPage';
+import { ActivityPage } from '@/features/timelines/activity/ActivityPage';
 import { refuseUnless } from '../../../guard-page';
 
 export const metadata: Metadata = { title: 'Project Planning activity' };

@@ -20,7 +20,7 @@
 // project names (BurnLedger.tsx has the buttons; `canEdit` gates them).
 //
 // THE PAGE IS A FRAGMENT-LEVEL BLOCK: `.layout` is a direct child of <main>
-// (the `.shell:has(.layout)` rule in src/views/Team/index.tsx's comment).
+// (the `.shell:has(.layout)` rule in src/features/team/index.tsx's comment).
 
 import { BurnLedger } from './BurnLedger';
 import { BurnStories } from './BurnStories';

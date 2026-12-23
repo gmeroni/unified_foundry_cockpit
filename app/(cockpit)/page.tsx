@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 // Team — the roster and the gap it leaves, one page with a view switch
-// (`?view=gap|roster`; see src/views/Team/index.tsx). It was the Cockpit, and
+// (`?view=gap|roster`; see src/features/team/index.tsx). It was the Cockpit, and
 // `/capacity` now redirects here.
 //
 // This shape is every cockpit route segment: a view wrapped in one page check
@@ -20,7 +20,7 @@ import type { Metadata } from 'next';
 // The view is unchanged and carries 'use client' itself, so a page still adds
 // no behaviour of its own.
 import { GuardedPage } from '../guarded-page';
-import Team from '@/views/Team';
+import Team from '@/features/team';
 
 export const metadata: Metadata = { title: 'Team' };
 

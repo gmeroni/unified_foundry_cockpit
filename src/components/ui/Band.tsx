@@ -1,7 +1,7 @@
 // Band — the soft seam between a hero and the instrument below it: the claim
 // on the left, the figures that make it checkable on the right.
 //
-// Extracted from views/Cockpit/QuarterRead.tsx. The reasoning is that
+// Extracted from features/team/gap/QuarterRead.tsx. The reasoning is that
 // component's, carried rather than summarised.
 //
 // PRODUCT LANGUAGE, THE MOMENT A FIGURE APPEARS. The claim and the prose on

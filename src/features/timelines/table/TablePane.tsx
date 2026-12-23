@@ -56,19 +56,19 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
 } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { Button, ConfirmDialog, EmptyState } from '@/components/ui';
-import { effectiveStrictness, isFilterActive } from '@/engine/timelines';
-import type { TlFilter } from '@/engine/timelines';
+import { effectiveStrictness, isFilterActive } from '@/features/timelines/engine';
+import type { TlFilter } from '@/features/timelines/engine';
 import {
   timelinesEvents,
   useBoard,
   useBoardApi,
   useUserPrefs,
   useWorkspace,
-} from '@/state/timelines';
-import type { ColumnKey, CommandResult, ViewMode, ViewPrefs } from '@/state/timelines';
-import type { RowEntry, RowModel } from '../Board/rowModel';
+} from '@/features/timelines/state';
+import type { ColumnKey, CommandResult, ViewMode, ViewPrefs } from '@/features/timelines/state';
+import type { RowEntry, RowModel } from '../board/rowModel';
 import { ColumnFilterMenu } from '../ui/ColumnFilterMenu';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { ContextMenuItem } from '../ui/ContextMenu';

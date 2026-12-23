@@ -14,8 +14,8 @@
 // 403 here is the same `forbidden` the board store reports.
 
 import { useCallback, useEffect, useState } from 'react';
-import { codeFor, messageOf } from '@/state/timelines/api';
-import type { TimelinesFailure } from '@/state/timelines';
+import { codeFor, messageOf } from '@/features/timelines/state/api';
+import type { TimelinesFailure } from '@/features/timelines/state';
 
 export type ResourceStatus = 'idle' | 'loading' | 'ready' | 'error';
 

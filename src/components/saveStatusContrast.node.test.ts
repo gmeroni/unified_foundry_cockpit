@@ -36,7 +36,7 @@
 //    wrong is how a contrast check passes and the screen still fails — applied
 //    to a nav that is no longer see-through.
 //
-// 2. THE MACHINERY IS THE SHARED ONE. `@/test/cssColor` was LIFTED OUT OF THIS
+// 2. THE MACHINERY IS THE SHARED ONE. `@/test/cssColor.node` was LIFTED OUT OF THIS
 //    FILE when the roadmap's bar label needed the same arithmetic, and this
 //    file kept its own copies of `tokensFor`, `parseHex`, `over`, `luminance`,
 //    `contrast` and a local `resolve`. Two copies of one intent is the drift
@@ -63,7 +63,7 @@ import {
   tokensFor,
   type Rgb,
   type Theme,
-} from '@/test/cssColor';
+} from '@/test/cssColor.node';
 
 const SHELL = readFileSync(new URL('./AppShell.css', import.meta.url), 'utf8');
 

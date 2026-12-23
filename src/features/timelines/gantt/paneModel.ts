@@ -1,6 +1,6 @@
 /**
  * The Gantt pane's derivations that are not geometry: the status class a mark
- * wears (its hue comes from engine/timelines/colourBy.ts), where each visible mark anchors its arrows, how a hidden endpoint
+ * wears (its hue comes from features/timelines/engine/colourBy.ts), where each visible mark anchors its arrows, how a hidden endpoint
  * resolves, and the facts the tooltip shows. Pure functions over the row model
  * and the store state, so GanttPane.tsx stays a renderer.
  *
@@ -12,9 +12,9 @@
 
 import type { IsoDate, TlPerson, TlStatus } from '@/domain/timelines';
 import { MON_TO_FRI } from '@/domain/timelines';
-import { depLimit, toDay, variance, workdays } from '@/engine/timelines';
-import type { BoardState, ViewPrefs } from '@/state/timelines';
-import type { RowEntry, RowModel } from '../Board/rowModel';
+import { depLimit, toDay, variance, workdays } from '@/features/timelines/engine';
+import type { BoardState, ViewPrefs } from '@/features/timelines/state';
+import type { RowEntry, RowModel } from '../board/rowModel';
 import type { Anchor } from './arrows';
 import type { Axis } from './axis';
 import type { TooltipFacts } from './describe';
@@ -40,7 +40,7 @@ export const STATUS_CLASS: Readonly<Record<TlStatus, string>> = {
 };
 
 /** Moved to the engine (colourBy.ts) so the colour modes share it; re-exported for old imports. */
-export { colorIndex } from '@/engine/timelines';
+export { colorIndex } from '@/features/timelines/engine';
 
 export function rowEntry(model: RowModel, rowId: string): RowEntry | null {
   const i = model.indexOf.get(rowId);

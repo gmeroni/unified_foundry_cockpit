@@ -42,8 +42,8 @@ import type {
   TlDepType,
   TlRowEditable,
 } from '@/domain/timelines';
-import { buildTree, criticalPath, deriveAll, isViolated } from '@/engine/timelines';
-import type { TlDerived, TlTree } from '@/engine/timelines';
+import { buildTree, criticalPath, deriveAll, isViolated } from '@/features/timelines/engine';
+import type { TlDerived, TlTree } from '@/features/timelines/engine';
 import { newId as nanoId } from '@/lib/ids';
 import {
   applyChanges,

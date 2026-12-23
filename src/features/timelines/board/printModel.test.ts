@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TlPerson } from '@/domain/timelines';
-import { buildTree } from '@/engine/timelines';
-import { leaf, row } from '@/engine/timelines/testkit';
+import { buildTree } from '@/features/timelines/engine';
+import { leaf, row } from '@/features/timelines/engine/testkit';
 import { collapsedForLevel } from './levels';
 import type { PrintInput } from './printModel';
 import { printSummary, safeFileStem, zonedParts } from './printModel';

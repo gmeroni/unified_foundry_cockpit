@@ -48,7 +48,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { Banner, Button, ConfirmDialog } from '@/components/ui';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import {
   BoardProvider,
   filterToSearchParams,
@@ -58,27 +58,27 @@ import {
   useUserPrefs,
   useViewPrefs,
   useWorkspace,
-} from '@/state/timelines';
-import { COLUMNS_VERSION } from '@/state/timelines';
-import type { ColumnKey, ViewMode, ViewPrefs } from '@/state/timelines';
+} from '@/features/timelines/state';
+import { COLUMNS_VERSION } from '@/features/timelines/state';
+import type { ColumnKey, ViewMode, ViewPrefs } from '@/features/timelines/state';
 import type { TlQuotation } from '@/domain/timelines';
 import { plural } from '../ui/toastModel';
-import { CommercialStrip } from '../Commercial/CommercialStrip';
-import { GanttPane } from '../Gantt/GanttPane';
-import type { GanttApi } from '../Gantt/ganttApi';
+import { CommercialStrip } from '../commercial/CommercialStrip';
+import { GanttPane } from '../gantt/GanttPane';
+import type { GanttApi } from '../gantt/ganttApi';
 import { useTimelinesAccess } from '../hooks/accessContext';
 import { useBoardShortcuts } from '../hooks/useBoardShortcuts';
 import { useElementWidth } from '../hooks/useElementWidth';
 import { useJsonGet } from '../hooks/useJsonGet';
 import { useViewportWidth } from '../hooks/useViewportWidth';
-import { ItemDrawer } from '../Panel/ItemDrawer';
-import { useColumnsMenu } from '../Table/useColumnsMenu';
-import { TablePane } from '../Table/TablePane';
+import { ItemDrawer } from '../panel/ItemDrawer';
+import { useColumnsMenu } from '../table/useColumnsMenu';
+import { TablePane } from '../table/TablePane';
 import { ShortcutsDialog } from '../ui/ShortcutsDialog';
 import { Splitter } from '../ui/Splitter';
 import { SPLIT_FLOOR, effectiveSplit, splitCeiling, splitDefault } from '../ui/splitterModel';
 import { useTlToasts } from '../ui/toastContext';
-import { homeBackLabel, homeHref, parseHomeOrigin } from '../Home/homeModel';
+import { homeBackLabel, homeHref, parseHomeOrigin } from '../home/homeModel';
 import { BoardDuplicateDialog } from './BoardDuplicateDialog';
 import { BoardHeader } from './BoardHeader';
 import { BoardPrintHeader } from './BoardPrintHeader';

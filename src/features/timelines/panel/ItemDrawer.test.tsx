@@ -5,8 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
-import { WRITE, dep, leaf, loadedStore, row } from '@/state/timelines/testkit';
+import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { WRITE, dep, leaf, loadedStore, row } from '@/features/timelines/state/testkit';
 import { ItemDrawer } from './ItemDrawer';
 
 afterEach(cleanup);

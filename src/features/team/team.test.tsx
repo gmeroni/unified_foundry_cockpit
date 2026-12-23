@@ -1,7 +1,7 @@
 // The Team page: one hero, a switch, and two views that are the old Cockpit and
 // the old Capacity bodies.
 //
-// `capacityAreas.test.tsx` and `skillRail.test.tsx` (views/Capacity) render this
+// `capacityAreas.test.tsx` and `skillRail.test.tsx` (features/team/roster) render this
 // page at `?view=roster` and pin the roster. This file pins the part those do
 // not: the switch, what each view puts under it, and the address.
 

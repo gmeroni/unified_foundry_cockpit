@@ -18,7 +18,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Field, Modal } from '@/components/ui';
 import type { TlBoard, TlDependencyMode } from '@/domain/timelines';
-import { useBoardApi, useWorkspace } from '@/state/timelines';
+import { useBoardApi, useWorkspace } from '@/features/timelines/state';
 import type { TlBoardEditable } from '@/domain/timelines';
 import { PersonPicker } from '../ui/PersonPicker';
 import { daysFromMask, maskFromDays, mdFromTenths, tenthsFromMd } from './boardLogic';

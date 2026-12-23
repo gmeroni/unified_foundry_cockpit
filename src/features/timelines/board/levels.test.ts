@@ -1,8 +1,8 @@
 // The Levels buttons and Ctrl+G, over a small tree with invented rows.
 
 import { describe, expect, it } from 'vitest';
-import { buildTree } from '@/engine/timelines';
-import { leaf, row } from '@/engine/timelines/testkit';
+import { buildTree } from '@/features/timelines/engine';
+import { leaf, row } from '@/features/timelines/engine/testkit';
 import { collapsedForLevel, shownLevel, toggleAllGroups } from './levels';
 
 // g1 > item a > sub a1 ; g1 > leaf b ; g2 (empty group, a leaf)

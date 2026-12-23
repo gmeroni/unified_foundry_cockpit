@@ -782,7 +782,7 @@
   margin: 0 0 var(--sp-3);
 }
 
-/* The Planning settings row (views/PlanningSettings/SettingsTabs.tsx) under the h1.
+/* The Planning settings row (components/topnav/SettingsTabs.tsx) under the h1.
    `:empty` because the route always passes the slot and the row renders nothing for
    a person who may open only this page; an empty wrapper must not leave a gap. */
 .tl-root .tl-people__tabs {

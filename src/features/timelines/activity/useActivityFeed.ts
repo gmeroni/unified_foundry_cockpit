@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import type { TlActivityEntry } from '@/domain/timelines';
-import type { TimelinesFailure } from '@/state/timelines';
+import type { TimelinesFailure } from '@/features/timelines/state';
 import { activityUrl, dayOf } from './activityModel';
 import { getJson } from './useJsonResource';
 

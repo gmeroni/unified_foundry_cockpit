@@ -563,7 +563,7 @@ function monthKeyOf(date: Date): MonthKey {
  * page that scrolled nowhere.
  *
  * Quarter keys do NOT sort lexically ('Q1.27' < 'Q4.26'). Compare on the
- * quarter's first month, the way src/views/Demand/index.tsx already does.
+ * quarter's first month, the way src/features/demand/index.tsx already does.
  */
 export function firstEstimatedQuarter(
   project: Pick<Project, 'estimateMonths'>,

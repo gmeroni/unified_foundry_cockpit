@@ -36,7 +36,7 @@
 // BURN is split: backlog, in flight, sized and headroom stay per name.
 //
 // THE MATCH RULES (src/engine/devopsMatch.ts `matchStories`), in order, over
-// names compared by `projectNameKey` (src/derive/projectNames.ts: trimmed,
+// names compared by `projectNameKey` (src/domain/projectNames.ts: trimmed,
 // whitespace collapsed, case folded -- DevOps writes "UPLOAD HUB"):
 //
 //   1. own-tag            exactly one of the story's own tags is a name.
@@ -89,7 +89,7 @@
 //
 // FUNCTIONS, by module (each one pure, each one tested):
 //
-//   src/plans/parseDevopsCsv.ts
+//   src/importers/parseDevopsCsv.ts
 //     parseDevopsCsv(text: string): DevopsExport         throws PlanImportError
 //   src/engine/devopsMatch.ts
 //     matchNames(projectNames: ProjectName[], projects: NamedProject[]): NameRef[]

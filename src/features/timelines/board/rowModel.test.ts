@@ -4,9 +4,9 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TlRow } from '@/domain/timelines';
-import { buildTree, deriveAll } from '@/engine/timelines';
-import type { TlFilter } from '@/engine/timelines';
-import { leaf, person, row, wd } from '@/engine/timelines/testkit';
+import { buildTree, deriveAll } from '@/features/timelines/engine';
+import type { TlFilter } from '@/features/timelines/engine';
+import { leaf, person, row, wd } from '@/features/timelines/engine/testkit';
 import { buildRowModel, GROUP_H, ROW_H } from './rowModel';
 import type { RowModelInput } from './rowModel';
 

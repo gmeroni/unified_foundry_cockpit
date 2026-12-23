@@ -10,7 +10,7 @@
 // screen. It was panel 03 of Data & Settings, which is Financials' page now, and
 // the factor is a delivery setting. The file stays beside Panel and data.css,
 // whose furniture and classes it is drawn with; the route composes it into
-// views/PlansSettings, because a view may not reach into another view. Its id is
+// features/plans/settings, because a view may not reach into another view. Its id is
 // not in PANELS, so it passes its own title and carries no number.
 //
 // ONE GLOBAL FACTOR. DevOps Effort is in story points; the quotations are in

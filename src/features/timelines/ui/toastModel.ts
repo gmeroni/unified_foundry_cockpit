@@ -11,7 +11,7 @@
 // KEYS DEDUPE. A toast pushed with the key of one already showing replaces it, so
 // one offline episode or one conflict burst is one toast, not a stack.
 
-import type { TimelinesEvent } from '@/state/timelines';
+import type { TimelinesEvent } from '@/features/timelines/state';
 
 export type ToastTone = 'info' | 'success' | 'error';
 

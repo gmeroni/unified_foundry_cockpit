@@ -1,13 +1,13 @@
 // importModel -- what the Import control does with a file, with no React in it.
 //
 // THE FILE IS PARSED IN THE BROWSER, and only the parsed payload is uploaded
-// (src/state/planSources.ts takes a `DevopsExport`). So an
+// (src/features/plans/state/planSources.ts takes a `DevopsExport`). So an
 // extract's staff names and free text never travel as a raw file, and the
 // 2 MB cap applies to the payload the server actually validates.
 //
 // EVERY FAILURE IS A SENTENCE THAT NAMES THE RECOVERY. A PlanImportError's
 // `code` and a PlanSourcesFailure's `code` are the whole decision; neither
-// carries a cell value (src/plans/errors.ts), so the message built here cannot
+// carries a cell value (src/importers/errors.ts), so the message built here cannot
 // leak one. The server's own `message` is deliberately not shown: it names
 // paths, which is a developer's sentence and not an editor's.
 //
@@ -31,13 +31,13 @@ import type {
   TagRule,
 } from '@/domain/plan';
 import { matchStories } from '@/engine/devopsMatch';
-import { cleanDevopsCsv, parseDevopsCsv } from '@/plans/parseDevopsCsv';
-import { isPlanImportError } from '@/plans/errors';
+import { cleanDevopsCsv, parseDevopsCsv } from '@/importers/parseDevopsCsv';
+import { isPlanImportError } from '@/importers/errors';
 import {
   PlanSourcesFailure,
   type PlanSourcesFailureCode,
   type PlanSourcesState,
-} from '@/state/planSources';
+} from '@/features/plans/state/planSources';
 
 export interface ImportKindCopy {
   title: string;

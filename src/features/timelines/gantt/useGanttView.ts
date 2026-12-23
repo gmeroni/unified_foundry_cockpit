@@ -26,10 +26,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import type { IsoDate } from '@/domain/timelines';
-import { toDay } from '@/engine/timelines';
-import type { ViewPrefs } from '@/state/timelines';
+import { toDay } from '@/features/timelines/engine';
+import type { ViewPrefs } from '@/features/timelines/state';
 import {
   LAND_FRACTION,
   SCALE_LABEL,

@@ -24,11 +24,11 @@ import Link from 'next/link';
 import { Menu, Banner, Button, EmptyState } from '@/components/ui';
 import type { MenuItem } from '@/components/ui';
 import type { TlBoardSummary, TlPerson } from '@/domain/timelines';
-import { formatDate } from '@/engine/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import { formatDate } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
 import { Avatar } from '../ui/Avatar';
 import { plural } from '../ui/toastModel';
-import { formatEffort } from '../Table/columns';
+import { formatEffort } from '../table/columns';
 import type { HomeSort, HomeSortKey } from './homeModel';
 import { boardHref } from './homeModel';
 

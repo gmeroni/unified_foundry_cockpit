@@ -173,7 +173,7 @@ function MoneyField({ field, value, symbol, error, onCommit }: MoneyFieldProps) 
         />
       </span>
       {/* The reason is announced once, by useCommittedDraft through
-          components/announce (a live region that is always in the DOM); this
+          lib/announce (a live region that is always in the DOM); this
           line is the visible copy and carries no live role of its own. */}
       <span id={msgId} className={`ui-field-help${shown ? ' ui-field-help--error' : ''}`}>
         {shown ?? field.help}

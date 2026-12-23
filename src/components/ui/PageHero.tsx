@@ -1,6 +1,6 @@
 // PageHero — the marketing language, above the fold, exactly once on a page.
 //
-// Extracted from views/Cockpit/CockpitHero.tsx, which was the first and for a
+// Extracted from features/team/gap/CockpitHero.tsx, which was the first and for a
 // while the only one. The reasoning below is that component's, carried rather
 // than summarised, because losing it to a rewrite is how this repo lost one
 // set of arguments already.

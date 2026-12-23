@@ -23,13 +23,13 @@
 // Renaming the projects instead is the estimates screen's job.
 //
 // NOTHING IS DERIVED HERE. Every count, sentence and disabled reason comes from
-// `buildDataModel` (dataModel.ts), which reads src/derive/projectNames.ts.
+// `buildDataModel` (dataModel.ts), which reads src/domain/projectNames.ts.
 
 import { useId, useState, type ChangeEvent, type KeyboardEvent } from 'react';
 import { useStore } from '@/state/store';
 import { useCommittedDraft } from '@/lib/useCommittedDraft';
 import { Button, ConfirmDialog, EmptyState, Field, TrashIcon, useToast } from '@/components/ui';
-import { normaliseProjectName, projectNameKey } from '@/derive/projectNames';
+import { normaliseProjectName, projectNameKey } from '@/domain/projectNames';
 import { countWord, plural } from '@/lib/words';
 import { Panel } from './Panel';
 import type { DataModel, OffListRowModel, ProjectNameRowModel } from './dataModel';

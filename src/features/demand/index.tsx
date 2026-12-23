@@ -40,7 +40,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Project } from '@/domain/types';
 import { estimatedQuartersByProject, quarterMonths } from '@/engine';
-import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import { useDebouncedValue } from '@/features/demand/useDebouncedValue';
 import {
   useCost,
   useData,
@@ -58,7 +58,7 @@ import {
   SectionHead,
   type SelectOption,
 } from '@/components/ui';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { QuarterScope } from '@/components/QuarterScope';
 import { partitionBySection } from './projectSections';
 import { moveInOrder, type DropEdge } from './manualOrder';
@@ -638,7 +638,7 @@ export function Demand() {
               its `list` here, so twenty cards share one set of options rather
               than rendering twenty copies under one id. The standard names, in
               list order; an empty list offers nothing, which is right while
-              nobody has standardised anything (src/derive/projectNames.ts). */}
+              nobody has standardised anything (src/domain/projectNames.ts). */}
           <datalist id={PROJECT_NAME_LIST_ID}>
             {data.projectNames.map((n) => (
               <option key={n.id} value={n.name} />

@@ -1,6 +1,6 @@
 // The Roadmap hero's four figures, as data.
 //
-// A FUNCTION AND NOT A COMPONENT, for the reason views/Contract/contractHero.ts
+// A FUNCTION AND NOT A COMPONENT, for the reason features/contract/contractHero.ts
 // gives: `PageHero` already is the component, and what belongs here is only the
 // decisions that are this screen's — which four figures, in which order, which
 // one leads, and what each note says.

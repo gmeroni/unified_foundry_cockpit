@@ -12,9 +12,9 @@
 
 import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlPerson, TlRow } from '@/domain/timelines';
-import { columnValues, formatDate } from '@/engine/timelines';
-import type { DateFormat, TlDerived, TlFilter, TlTree } from '@/engine/timelines';
-import type { ColumnKey } from '@/state/timelines';
+import { columnValues, formatDate } from '@/features/timelines/engine';
+import type { DateFormat, TlDerived, TlFilter, TlTree } from '@/features/timelines/engine';
+import type { ColumnKey } from '@/features/timelines/state';
 import type { FilterValue } from '../ui/filterMenu';
 import { COLUMNS, COLUMN_BY_KEY, formatEffort } from './columns';
 

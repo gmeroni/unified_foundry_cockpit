@@ -3,8 +3,8 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WorkspaceProvider, createWorkspaceStore } from '@/state/timelines';
-import { fakeServer, leaf, payloadOf, row } from '@/state/timelines/testkit';
+import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { fakeServer, leaf, payloadOf, row } from '@/features/timelines/state/testkit';
 import { ActivityPage } from './ActivityPage';
 
 afterEach(() => {

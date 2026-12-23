@@ -8,7 +8,7 @@
 // from the model, like everything else here.
 //
 // THE DEVOPS CONVERSION IS NOT HERE ANY MORE. It is Delivery Monitor's setting and
-// renders on /plans/settings (views/PlansSettings); its file stays in this folder
+// renders on /plans/settings (features/plans/settings); its file stays in this folder
 // because it is drawn with this screen's Panel and sheet. With it went the only
 // thing `canEdit` was for, so this view takes no props. No other panel ever read
 // it; PUT /api/state is the authority for all of them.

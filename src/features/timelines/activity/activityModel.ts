@@ -21,8 +21,8 @@
 
 import type { TlActivityEntry, TlPerson } from '@/domain/timelines';
 import { TL_STATUS_LABEL } from '@/domain/timelines';
-import { formatDate, toDay, workdays } from '@/engine/timelines';
-import type { DateFormat } from '@/engine/timelines';
+import { formatDate, toDay, workdays } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
 
 export const COALESCE_MS = 10 * 60 * 1000;
 /** Every change a time machine restore writes has an opId with this prefix (db/timelinesRestore.ts). */

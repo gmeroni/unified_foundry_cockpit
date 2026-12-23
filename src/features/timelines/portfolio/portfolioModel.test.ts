@@ -11,7 +11,7 @@ import {
   portfolioLevelTree,
 } from './portfolioModel';
 import type { PBoard, PRow, PortfolioData } from './portfolioModel';
-import { collapsedForLevel, shownLevel } from '../Board/levels';
+import { collapsedForLevel, shownLevel } from '../board/levels';
 
 const board = (id: string, name: string, position: number, over: Partial<PBoard> = {}): PBoard => ({
   id,

@@ -31,7 +31,7 @@
 //
 // PORTABLE: relative imports with extensions, so db/monitor.ts can load it.
 
-import { normaliseProjectName, projectNameKey } from '../derive/projectNames.ts';
+import { normaliseProjectName, projectNameKey } from './projectNames.ts';
 import type { BurnArchiveEntry, DeliveryConfig, PlanLink, TagRule } from './plan.ts';
 import type { AppState, ID, Project, ProjectName } from './types.ts';
 

@@ -61,7 +61,7 @@ import type {
 } from '@/domain/plan';
 import type { AppState, ID } from '@/domain/types';
 import type { QuotedProject } from '@/domain/monitor';
-import { projectNameKey } from '@/derive/projectNames';
+import { projectNameKey } from '@/domain/projectNames';
 import { burnByEstimate, deliveryGroups, effortByName, groupTotals } from '@/engine/burn';
 import { matchNames, matchStories } from '@/engine/devopsMatch';
 

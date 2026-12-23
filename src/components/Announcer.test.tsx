@@ -9,7 +9,7 @@
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Announcer } from './Announcer';
-import { announce, onAnnounce } from './announce';
+import { announce, onAnnounce } from '../lib/announce';
 
 describe('Announcer', () => {
   it('is in the DOM and idle BEFORE anything is announced', () => {

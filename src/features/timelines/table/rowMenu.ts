@@ -4,7 +4,7 @@
  * Open and Copy only, groups get the group menu, items and sub-items the row menu.
  */
 
-import type { RowEntry } from '../Board/rowModel';
+import type { RowEntry } from '../board/rowModel';
 import type { ContextMenuItem } from '../ui/ContextMenu';
 
 export interface RowMenuActions {

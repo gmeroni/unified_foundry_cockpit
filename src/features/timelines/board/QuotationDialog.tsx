@@ -12,7 +12,7 @@ import { useRef, useState } from 'react';
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { Field, Modal } from '@/components/ui';
 import type { TlQuotation } from '@/domain/timelines';
-import { useBoardApi } from '@/state/timelines';
+import { useBoardApi } from '@/features/timelines/state';
 import { useJsonGet } from '../hooks/useJsonGet';
 import { useTlToasts } from '../ui/toastContext';
 

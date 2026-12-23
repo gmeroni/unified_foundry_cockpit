@@ -14,7 +14,7 @@
 
 import { TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlStatus } from '@/domain/timelines';
-import type { StatusHueKey } from '@/engine/timelines';
+import type { StatusHueKey } from '@/features/timelines/engine';
 
 export function StatusIcon({ status, size = 14 }: { status: TlStatus; size?: number }) {
   const common = {

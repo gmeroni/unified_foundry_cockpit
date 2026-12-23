@@ -16,8 +16,8 @@
 
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { DEFAULT_HIDDEN_COLUMNS } from '@/state/timelines';
-import type { ColumnKey } from '@/state/timelines';
+import { DEFAULT_HIDDEN_COLUMNS } from '@/features/timelines/state';
+import type { ColumnKey } from '@/features/timelines/state';
 import { Popup } from '../ui/Popup';
 import type { PopupAnchor } from '../ui/Popup';
 import { toggleableColumns } from './columns';

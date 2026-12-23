@@ -1,6 +1,6 @@
 'use client';
 
-// Catches a throw from '@/views/Team' -- the `/` route -- and nothing above
+// Catches a throw from '@/features/team' -- the `/` route -- and nothing above
 // it. See app/route-error.tsx's header for the exact shape of the tree that
 // makes StateProvider and the Zustand store unreachable from this boundary's
 // reset().

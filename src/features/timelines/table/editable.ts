@@ -2,8 +2,8 @@
  * Which cells take an editor, and how a click opens it. Pure.
  */
 
-import type { ColumnKey } from '@/state/timelines';
-import type { RowEntry } from '../Board/rowModel';
+import type { ColumnKey } from '@/features/timelines/state';
+import type { RowEntry } from '../board/rowModel';
 
 /** Columns that can open an editor on a row, before the container and reader rules. */
 export const EDITABLE_COLUMNS: ReadonlySet<ColumnKey> = new Set<ColumnKey>([

@@ -16,8 +16,8 @@
  */
 
 import type { IsoDate, TlLevel } from '@/domain/timelines';
-import { toDay } from '@/engine/timelines';
-import type { DayNum } from '@/engine/timelines';
+import { toDay } from '@/features/timelines/engine';
+import type { DayNum } from '@/features/timelines/engine';
 import { barSpan, dayToX } from './axis';
 import type { Axis } from './axis';
 

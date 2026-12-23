@@ -48,7 +48,7 @@
 import type { DevopsItem, MatchReport, NameRef, StoryMatch, TagRule } from '@/domain/plan';
 import type { ID } from '@/domain/types';
 import type { QuotedProject } from '@/domain/monitor';
-import { projectNameKey } from '@/derive/projectNames';
+import { projectNameKey } from '@/domain/projectNames';
 import { matchStories } from '@/engine/devopsMatch';
 import type { PlansModel } from './plansModel';
 import type { ViewHead } from './plansView';

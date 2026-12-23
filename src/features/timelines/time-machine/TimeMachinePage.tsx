@@ -26,10 +26,10 @@ import type {
 } from '@/domain/timelines';
 import { Banner, Button, ConfirmDialog, EmptyState } from '@/components/ui';
 import { newId } from '@/lib/ids';
-import { codeFor, messageOf } from '@/state/timelines/api';
-import { useUserPrefs, useWorkspace } from '@/state/timelines';
+import { codeFor, messageOf } from '@/features/timelines/state/api';
+import { useUserPrefs, useWorkspace } from '@/features/timelines/state';
 import { useTimelinesAccess } from '../hooks/accessContext';
-import { useJsonResource } from '../Activity/useJsonResource';
+import { useJsonResource } from '../activity/useJsonResource';
 import { useTlToasts } from '../ui/toastContext';
 import {
   confirmMessage,

@@ -1,6 +1,6 @@
 'use client';
 
-// Catches a throw from '@/views/Contract' only. See app/route-error.tsx's
+// Catches a throw from '@/features/contract' only. See app/route-error.tsx's
 // header for why StateProvider and the Zustand store are ancestors of this
 // boundary and cannot be reached by its reset().
 

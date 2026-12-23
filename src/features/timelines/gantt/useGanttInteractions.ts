@@ -40,10 +40,10 @@
 
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { MON_TO_FRI } from '@/domain/timelines';
-import { canDepend, toDay, workdayCount } from '@/engine/timelines';
-import type { BoardStoreApi } from '@/state/timelines';
+import { canDepend, toDay, workdayCount } from '@/features/timelines/engine';
+import type { BoardStoreApi } from '@/features/timelines/state';
 import { chipText, movedText, resizedText } from './describe';
 import { prefersReducedMotion, barOf, isTextEntry, frameOf } from './dom';
 import { DRAG_THRESHOLD, dayDelta, dragDates, edgeScroll, nudgeDates, sameDates } from './drag';

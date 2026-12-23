@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/components/ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 import { useStore } from '@/state/store';
-import { Team } from '@/views/Team';
+import { Team } from '@/features/team';
 
 // The roster is a VIEW of the Team page now, reached by `?view=roster`, so these
 // render the page with that address. `next/navigation` has no App Router

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ALL_HUE_CLASSES, ALL_HUE_KEYS, LEGEND_ITEMS, colourItems } from './legend';
 
-const CSS = readFileSync(join(process.cwd(), 'src/views/Timelines/Gantt/gantt.css'), 'utf8')
+const CSS = readFileSync(join(process.cwd(), 'src/features/timelines/gantt/gantt.css'), 'utf8')
   // Comments mention class names in prose; only rules count.
   .replace(/\/\*[\s\S]*?\*\//g, '');
 

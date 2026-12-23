@@ -3,7 +3,7 @@
 // The Cockpit's body — the gap view of the Team page, without its hero.
 //
 // THIS WAS A PAGE AND IS NOT ONE ANY MORE. `/` is the Team page now
-// (views/Team/index.tsx), which owns the hero, the view switch and the URL; this
+// (features/team/index.tsx), which owns the hero, the view switch and the URL; this
 // file is what it renders in the "Gap by skill" view. The standalone page role —
 // a hero, a month-read band, then the instrument — is deleted, and so is the
 // hero (CockpitHero.tsx): the Team hero carries the same quarter claim and
@@ -29,7 +29,7 @@
 // FTE, shaded by intensity"; the reference screen has no switch because demand
 // is a COLUMN now (Need), beside Have and Cover, so both numbers are on screen
 // at once instead of one keystroke apart. The sequential demand heatmap itself
-// still exists where it belongs — views/Demand/DemandRollup.tsx draws skill ×
+// still exists where it belongs — features/demand/DemandRollup.tsx draws skill ×
 // month demand for the estimates view — so nothing was lost, and the Cockpit
 // stopped carrying a second grid that answered a question another screen owns.
 //

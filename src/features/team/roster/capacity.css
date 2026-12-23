@@ -6,7 +6,7 @@
  * `.page-inset` and the page rhythm (components/ui/page.css, behind the
  * `PageHero` and `SectionHead` primitives this view renders through), `.spark`
  * (the same sheet, sized here through --spark-w / --spark-h), `.rail`
- * (views/Cockpit/cockpit.css — page.css's header says a rail is a layout slot
+ * (features/team/gap/cockpit.css — page.css's header says a rail is a layout slot
  * and its CONTENT is a screen's own argument, so it stayed behind), `.layout`
  * and its sticky rail (styles/app.css), `.eyebrow` (styles/recipes.css),
  * `.ui-btn`, `.ui-banner`, `.card`, `.num`. Nothing below re-implements one.

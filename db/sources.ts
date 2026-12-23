@@ -8,7 +8,7 @@
 // and a stale tab cannot.
 //
 // THE UPLOAD IS ALREADY PARSED. The planning tool's HTML and the DevOps CSV are
-// read by src/plans/parse*.ts in the browser, and what arrives here is the
+// read by src/importers/parse*.ts in the browser, and what arrives here is the
 // `PlanExport` / `DevopsExport` they produced. This file never sees a raw file,
 // which is why it can afford to be strict about shape.
 //
@@ -52,7 +52,7 @@ import type {
   SourceImport,
   SourceKind,
 } from '../src/domain/plan.ts';
-import { hasEmail, stripEmails } from '../src/plans/privacy.ts';
+import { hasEmail, stripEmails } from '../src/importers/privacy.ts';
 
 /** How many messages a 400 carries; the same ceiling as db/wire.ts. */
 export const MAX_UPLOAD_ERRORS = 20;

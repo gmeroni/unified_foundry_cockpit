@@ -13,11 +13,11 @@ import {
   WorkspaceProvider,
   createWorkspaceStore,
   defaultViewPrefs,
-} from '@/state/timelines';
-import type { ViewMode, ViewPrefs } from '@/state/timelines';
-import { loadedStore, leaf, row, WRITE } from '@/state/timelines/testkit';
-import { dep, wd } from '@/engine/timelines/testkit';
-import { useRowModel } from '../Board/useRowModel';
+} from '@/features/timelines/state';
+import type { ViewMode, ViewPrefs } from '@/features/timelines/state';
+import { loadedStore, leaf, row, WRITE } from '@/features/timelines/state/testkit';
+import { dep, wd } from '@/features/timelines/engine/testkit';
+import { useRowModel } from '../board/useRowModel';
 import { useColumnsMenu } from './useColumnsMenu';
 import { TablePane } from './TablePane';
 

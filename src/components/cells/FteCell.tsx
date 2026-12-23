@@ -1,4 +1,4 @@
-import { announce } from '@/components/announce';
+import { announce } from '@/lib/announce';
 import { parseNumber, toDraftText } from '@/lib/parseNumber';
 import { memo, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
 

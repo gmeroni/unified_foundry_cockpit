@@ -14,9 +14,9 @@
 
 import Link from 'next/link';
 import { Banner, Button, EmptyState } from '@/components/ui';
-import type { TimelinesFailure } from '@/state/timelines';
-import { homeBackLabel, homeHref } from '../Home/homeModel';
-import type { HomeOrigin } from '../Home/homeModel';
+import type { TimelinesFailure } from '@/features/timelines/state';
+import { homeBackLabel, homeHref } from '../home/homeModel';
+import type { HomeOrigin } from '../home/homeModel';
 import { BoardBackLink } from './BoardHeader';
 import { loadFailureCopy } from './boardLogic';
 
