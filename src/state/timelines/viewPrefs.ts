@@ -71,12 +71,7 @@ export const COLUMNS_ADDED: readonly { version: number; key: ColumnKey }[] = [
 ];
 
 /** The factory hidden set: what a person with no stored choice does not see. */
-export const DEFAULT_HIDDEN_COLUMNS: readonly ColumnKey[] = [
-  'ado',
-  'sprint',
-  'devops',
-  'successors',
-];
+export const DEFAULT_HIDDEN_COLUMNS: readonly ColumnKey[] = ['ado', 'devops', 'successors'];
 
 export const ZOOM_MIN = 0.4;
 export const ZOOM_MAX = 8;

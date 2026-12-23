@@ -160,7 +160,7 @@ beforeEach(async () => {
   await db.script(`
     DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board;
     DELETE FROM tl_person; DELETE FROM tl_area; DELETE FROM tl_budget_group;
-    UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL;
+    UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL, ado_iteration_pattern = NULL;
   `);
   access.mockReset();
   store.mockReset();
@@ -234,6 +234,27 @@ describe('GET export', () => {
     expect(text).toContain("'=SUM(A1)");
     expect(text).not.toMatch(/(^|;)=SUM\(A1\)/m);
     expect(text).toContain('Berth survey');
+  });
+
+  it("ends with Sprint and Iteration Path, filled from the row's start and the workspace pattern", async () => {
+    await applyWs([
+      {
+        kind: 'settings.update',
+        fields: { adoIterationPattern: { from: null, to: 'Programme\\{yyyy}\\{pp}\\{sprint}' } },
+      },
+    ]);
+    const id = await newBoard();
+    await apply(id, [
+      group('group-g1', 1000, { name: 'Year end' }),
+      // Starts in ISO week 53 of 2026 and ends in 2027: the sprint it starts in.
+      item('item-aaa', 'group-g1', { name: 'Cutover', start: '2026-12-28', end: '2027-01-08' }),
+      item('item-bbb', 'group-g1', { name: 'Undated', position: 2000 }),
+    ]);
+    const text = (await (await call(id)).text()).replace(/^\uFEFF/, '');
+    const lines = text.split('\r\n').map((l) => l.split(';'));
+    expect(lines[0]!.slice(-2)).toEqual(['Sprint', 'Iteration Path']);
+    expect(lines[2]!.slice(-2)).toEqual(['P13.W5', 'Programme\\2026\\P13\\P13.W5']);
+    expect(lines[3]!.slice(-2)).toEqual(['', '']);
   });
 
   it('is the same CSV for format=csv', async () => {

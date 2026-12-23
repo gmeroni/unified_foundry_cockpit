@@ -1808,10 +1808,14 @@ async function settingsUpdate(
     adoBaseUrl: m.apply.adoBaseUrl
       ? (m.apply.adoBaseUrl.to as string | null)
       : state.settings.adoBaseUrl,
+    adoIterationPattern: m.apply.adoIterationPattern
+      ? (m.apply.adoIterationPattern.to as string | null)
+      : state.settings.adoIterationPattern,
   };
   await updateById(ctx.tx, 'tl_workspace', 'default', [
     ['timezone', next.timezone],
     ['ado_base_url', next.adoBaseUrl],
+    ['ado_iteration_pattern', next.adoIterationPattern],
     ['updated_at', ctx.now],
   ]);
   state.settings = next;

@@ -795,12 +795,12 @@ id so React moves rather than recreates them on sort (sortable-table.md).
 | `successors`   | Successors          | 136 / 96            | left  | "#9 FS, #12 SS +1": the rows that wait for this one, same marks as Dependencies; read-only, click opens the drawer on Dependencies; hidden by default (RQ-0007)                   |
 | `tags`         | Tags                | 160 / 96            | left  | quiet chips, then "+N"; tag editor                                                                                                                                                |
 | `ado`          | ADO                 | 88 / 72             | right | "4521" link with external icon when a base URL is set; numeric editor                                                                                                             |
-| `sprint`       | Sprint              | 104 / 88            | left  | "P05.W1W2", read-only; hidden by default                                                                                                                                          |
+| `sprint`       | Sprint              | 104 / 88            | left  | "P05.W1W2" from the row's start (else end), read-only; title is the Iteration Path once a pattern is set                                                                          |
 | `devops`       | DevOps              | 136 / 104           | left  | "Active · 3 MD", flag on mismatch; cockpit readers only, hidden by default                                                                                                        |
 | (menu)         |                     | 32 fixed            |       | "⋯" 24×24, shown on row hover and focus-within, always in the DOM                                                                                                                 |
 
 Default visible order: ID, Name, Owner, Status, Start, End, % done, Effort MD, Duration,
-Days left, Co-owner, Predecessors, Tags. Hidden: ADO, Sprint, DevOps, Successors. Widths drag from a
+Days left, Co-owner, Predecessors, Tags, Sprint. Hidden: ADO, DevOps, Successors. Widths drag from a
 24px hit zone at each header's right edge (1px line on hover), double-click resets;
 stored per user per board (D15). Column visibility via the "Columns" menu, a
 multi-select checkbox list that applies live, opened from three places that share one
@@ -817,6 +817,18 @@ added in a release starts hidden for anyone with a stored choice: `columnsVersio
 `COLUMNS_ADDED` in `viewPrefs.ts`. `columnText` (`Table/columns.ts`) is the plain text of
 any column, the base the PDF export uses for the visible set and order (widths stay
 screen-only).
+
+**Sprint (RQ-0005).** Derived, never stored, so a date change by cell, drawer or Gantt
+drag moves it at once. A row's sprint is the one its START falls in (else its end), so a
+row that spans periods, quarters or the year end gets the first sprint it touches; a
+container reads its derived start. The fiscal calendar is `src/engine/timelines/sprint.ts`:
+the ISO week-year, 13 periods of 4 ISO weeks (P13 takes week 53), sprints W1W2, W3W4, W5.
+When an admin sets the Azure DevOps iteration path pattern (Planning settings > Workspace
+settings; tokens `{yyyy}`, `{pp}`, `{sprint}`), the cell's title and the drawer's
+"Iteration path" show the filled path, e.g. `Programme\2027\P01\P01.W1W2`. The board CSV
+ends with `Sprint` and `Iteration Path` (blank with no pattern); it is still not an
+Azure DevOps import file. Sprint was hidden by default before RQ-0005: a saved layout
+keeps it hidden until it is turned on from the Columns menu.
 
 ### 5.3 Header cells
 

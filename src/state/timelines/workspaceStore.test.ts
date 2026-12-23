@@ -25,7 +25,7 @@ async function setup() {
     people: [person('p1', 'Person A'), person('p2', 'Person B')],
     areas: [{ id: 'a1', name: 'Delivery', position: 1000 }],
     budgetGroups: [{ id: 'g1', name: 'Core', plannedMdTenths: 100 }],
-    settings: { timezone: 'Europe/Rome', adoBaseUrl: null },
+    settings: { timezone: 'Europe/Rome', adoBaseUrl: null, adoIterationPattern: null },
     wrev: 5,
   };
   const bus = createEventBus();
@@ -109,6 +109,24 @@ describe('workspace store', () => {
     expect(now.budgetGroups[0].plannedMdTenths).toBe(200);
     expect(now.settings.adoBaseUrl).toBe('https://dev.example.test/org');
     await vi.waitFor(() => expect(t.server.wsPosted.length).toBe(5));
+  });
+
+  it('sends the iteration path pattern as a settings field patch', async () => {
+    const t = await setup();
+    t.store.getState().updateSettings({ adoIterationPattern: 'Programme\\{yyyy}\\{pp}\\{sprint}' });
+    expect(t.store.getState().settings.adoIterationPattern).toBe(
+      'Programme\\{yyyy}\\{pp}\\{sprint}',
+    );
+    await vi.waitFor(() => expect(t.server.wsPosted.length).toBe(1));
+    expect(JSON.stringify(t.server.wsPosted[0])).toContain('adoIterationPattern');
+    expect(t.server.wsPosted[0]).toMatchObject({
+      ops: [
+        {
+          kind: 'settings.update',
+          fields: { adoIterationPattern: { from: null, to: 'Programme\\{yyyy}\\{pp}\\{sprint}' } },
+        },
+      ],
+    });
   });
 
   it('adopts the server value on a field conflict', async () => {

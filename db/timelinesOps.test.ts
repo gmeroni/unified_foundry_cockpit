@@ -39,7 +39,7 @@ beforeEach(async () => {
   await db.script(`
     DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board_version; DELETE FROM tl_board;
     DELETE FROM tl_person; DELETE FROM tl_area; DELETE FROM tl_budget_group;
-    UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL;
+    UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL, ado_iteration_pattern = NULL;
   `);
 });
 
@@ -852,6 +852,38 @@ describe('workspace ops', () => {
     );
     expect(admin.applied).toEqual([0]);
     expect((await readWorkspace(db)).settings.timezone).toBe('Europe/London');
+  });
+
+  it('an admin sets the iteration path pattern; a non-admin is refused; a stale edit conflicts', async () => {
+    const PATTERN = 'Programme\\{yyyy}\\{pp}\\{sprint}';
+    const set = (from: string | null, to: string | null, isAdmin: boolean) =>
+      applyWs(
+        [{ kind: 'settings.update', fields: { adoIterationPattern: { from, to } } }],
+        isAdmin,
+      );
+
+    const reader = await set(null, PATTERN, false);
+    expect(reader.rejected.map((x) => x.reason)).toEqual([SAY.settingsAdminOnly]);
+    expect((await readWorkspace(db)).settings.adoIterationPattern).toBeNull();
+
+    const admin = await set(null, PATTERN, true);
+    expect(admin.applied).toEqual([0]);
+    const ws = await readWorkspace(db);
+    expect(ws.settings).toMatchObject({ adoIterationPattern: PATTERN, adoBaseUrl: null });
+    const feed = await readChanges(db, 'workspace', 'default', admin.rev - 1);
+    expect(feed!.changes).toEqual([expect.objectContaining({ entity: 'settings', op: 'update' })]);
+
+    // A second admin who still saw null and wants something else.
+    const stale = await set(null, 'Other\\{pp}\\{sprint}', true);
+    expect(stale.applied).toEqual([]);
+    expect(stale.conflicts).toEqual([
+      { opIndex: 0, field: 'adoIterationPattern', server: PATTERN, reason: 'changed' },
+    ]);
+    expect((await readWorkspace(db)).settings.adoIterationPattern).toBe(PATTERN);
+
+    const cleared = await set(PATTERN, null, true);
+    expect(cleared.applied).toEqual([0]);
+    expect((await readWorkspace(db)).settings.adoIterationPattern).toBeNull();
   });
 
   it('clears an area from its people and a budget group from its boards', async () => {

@@ -355,6 +355,27 @@ describe('workspace ops', () => {
         fields: { adoBaseUrl: { from: null, to: 'http://dev.example.test' } },
       },
     ],
+    [
+      'an iteration path pattern without {sprint}',
+      {
+        kind: 'settings.update',
+        fields: { adoIterationPattern: { from: null, to: 'Root\\{yyyy}\\{pp}' } },
+      },
+    ],
+    [
+      'an iteration path pattern without {pp}',
+      {
+        kind: 'settings.update',
+        fields: { adoIterationPattern: { from: null, to: 'Root\\{sprint}' } },
+      },
+    ],
+    [
+      'an iteration path pattern past 255',
+      {
+        kind: 'settings.update',
+        fields: { adoIterationPattern: { from: null, to: '{pp}{sprint}' + 'x'.repeat(250) } },
+      },
+    ],
     ['a board op', { kind: 'row.delete', id: ROW }],
   ];
   for (const [what, op] of REFUSED) {
@@ -362,6 +383,39 @@ describe('workspace ops', () => {
       expect(ws([op]).ok).toBe(false);
     });
   }
+
+  it('trims an iteration path pattern, and empty text becomes null', () => {
+    const r = ws([
+      {
+        kind: 'settings.update',
+        fields: {
+          adoIterationPattern: { from: '  ', to: ' Root\\{yyyy}\\{pp}\\{sprint} ' },
+        },
+      },
+      { kind: 'settings.update', fields: { adoIterationPattern: { from: null, to: '' } } },
+    ]);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.ops[0]).toMatchObject({
+      fields: { adoIterationPattern: { from: null, to: 'Root\\{yyyy}\\{pp}\\{sprint}' } },
+    });
+    expect(r.value.ops[1]).toMatchObject({
+      fields: { adoIterationPattern: { from: null, to: null } },
+    });
+  });
+
+  it('names the requirement for a bad pattern, never the value', () => {
+    const r = ws([
+      {
+        kind: 'settings.update',
+        fields: { adoIterationPattern: { from: null, to: 'Secret\\{yyyy}' } },
+      },
+    ]);
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.errors.join(' ')).toContain('containing {pp} and {sprint}');
+    expect(r.errors.join(' ')).not.toContain('Secret');
+  });
 });
 
 describe('parseBoardCreate', () => {

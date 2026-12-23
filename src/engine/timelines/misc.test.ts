@@ -4,7 +4,7 @@ import { deriveAll } from './derive';
 import { isFilterActive, leafMatches, visibleRows } from './filters';
 import { lowestFreeNum } from './num';
 import { POSITION_STEP, compareValues, positionBetween } from './order';
-import { sprintLabel } from './sprint';
+import { iterationPath, rowSprintDate, sprintLabel, sprintOf } from './sprint';
 import { buildTree } from './tree';
 import { leaf, person, row, wd } from './testkit';
 import type { TlFilter } from './filters';
@@ -83,6 +83,56 @@ describe('sprintLabel', () => {
     // 2025 has 52 weeks: week 52 starts 2025-12-22.
     expect(sprintLabel('2025-12-22')).toBe('P13.W3W4');
     expect(sprintLabel('2025-12-28')).toBe('P13.W3W4');
+  });
+});
+
+describe('sprintOf', () => {
+  it('carries the fiscal year, the period and the sprint', () => {
+    expect(sprintOf('2026-03-02')).toEqual({
+      year: 2026,
+      period: 3,
+      sprint: 'W1W2',
+      label: 'P03.W1W2',
+    });
+    expect(sprintOf(null)).toBeNull();
+  });
+  it('the fiscal year is the ISO week-year, not the calendar year', () => {
+    expect(sprintOf('2027-01-01')).toMatchObject({ year: 2026, period: 13, sprint: 'W5' });
+    expect(sprintOf('2025-12-29')).toMatchObject({ year: 2026, period: 1, sprint: 'W1W2' });
+  });
+});
+
+describe('rowSprintDate', () => {
+  it('anchors on the start, else the end', () => {
+    expect(rowSprintDate({ start: '2026-03-16', end: '2026-04-03' })).toBe('2026-03-16');
+    expect(rowSprintDate({ start: null, end: '2026-04-03' })).toBe('2026-04-03');
+    expect(rowSprintDate({ start: null, end: null })).toBeNull();
+  });
+  it('a row spanning P03 into P04 (a quarter boundary) gets P03', () => {
+    // Week 12 (P03.W3W4) starts 2026-03-16; week 13 (P04.W1W2) starts 2026-03-23.
+    const d = { start: '2026-03-16', end: '2026-04-03' };
+    expect(sprintLabel(d.end)).toBe('P04.W1W2');
+    expect(sprintLabel(rowSprintDate(d))).toBe('P03.W3W4');
+  });
+  it('a row spanning the year end gets the sprint of its start, in week 53', () => {
+    const d = { start: '2026-12-28', end: '2027-01-10' };
+    expect(iterationPath(rowSprintDate(d), '{yyyy}\\{pp}\\{sprint}')).toBe('2026\\P13\\P13.W5');
+  });
+});
+
+describe('iterationPath', () => {
+  const pattern = 'Root\\{yyyy}\\{pp}\\{sprint}';
+  it('fills every token', () => {
+    expect(iterationPath('2027-01-04', pattern)).toBe('Root\\2027\\P01\\P01.W1W2');
+    expect(iterationPath('2026-05-11', pattern)).toBe('Root\\2026\\P05\\P05.W3W4'); // week 20
+  });
+  it('fills a token used twice', () => {
+    expect(iterationPath('2026-03-02', '{pp}-{pp}\\{sprint}')).toBe('P03-P03\\P03.W1W2');
+  });
+  it('is null without a pattern or without a date', () => {
+    expect(iterationPath('2026-03-02', null)).toBeNull();
+    expect(iterationPath('2026-03-02', '  ')).toBeNull();
+    expect(iterationPath(null, pattern)).toBeNull();
   });
 });
 

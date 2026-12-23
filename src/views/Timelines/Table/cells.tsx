@@ -14,7 +14,13 @@
 
 import type { CSSProperties } from 'react';
 import { ChevronIcon } from '@/components/ui';
-import { STATUS_HUE, formatDate, sprintLabel } from '@/engine/timelines';
+import {
+  STATUS_HUE,
+  formatDate,
+  iterationPath,
+  rowSprintDate,
+  sprintLabel,
+} from '@/engine/timelines';
 import type { ColumnKey } from '@/state/timelines';
 import type { RowEntry } from '../Board/rowModel';
 import { Avatar } from '../ui/Avatar';
@@ -301,8 +307,15 @@ export function CellView({
         <span>{row.adoId}</span>
       );
     }
-    case 'sprint':
-      return <span>{sprintLabel(d.end ?? d.start) ?? ''}</span>;
+    case 'sprint': {
+      // The sprint the row STARTS in (RQ-0005); the title is the full ADO path once a pattern is set.
+      const at = rowSprintDate(d);
+      return (
+        <span title={iterationPath(at, ctx.iterationPattern) ?? undefined}>
+          {sprintLabel(at) ?? ''}
+        </span>
+      );
+    }
     case 'devops':
       return null;
   }
