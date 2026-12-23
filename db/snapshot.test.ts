@@ -33,7 +33,7 @@ afterAll(async () => {
 const store = (data: AppState, revision = 1): Promise<number> =>
   db.transact((tx) => writeSnapshot(tx, data, revision));
 
-/** A full copy: the Monitor's settings too (`push:live`, `gen:seed`). */
+/** A full copy: the Monitor's settings too (`gen:seed`). */
 const storeFull = (data: AppState, revision = 1): Promise<number> =>
   db.transact((tx) => writeSnapshot(tx, data, revision, { monitor: 'replace' }));
 

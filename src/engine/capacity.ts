@@ -158,7 +158,7 @@ export function supplyBySkillMonth(
  *
  * So the corruption gets its own name instead of being inferred from two
  * disagreeing numbers. Pure and cheap, so any caller can ask: the Capacity view
- * can warn, a test can assert zero, `npm run check:fidelity` can refuse.
+ * can warn, a test can assert zero.
  *
  * NOT the same question as "is the store's guard working". The guard
  * (src/state/slices/capacity.ts) prevents the app from CREATING one of these.

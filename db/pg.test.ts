@@ -6,7 +6,7 @@
 // way before anything looked wrong. These are the assumptions:
 //
 //   * `double precision` is stored in 8 bytes. This is THE dangerous line of the
-//     SQLite -> Postgres port: `real` is a 4-byte single, it accepts every value
+//     Postgres schema: `real` is a 4-byte single, it accepts every value
 //     `double precision` does, and it silently re-rounds all of them. The check
 //     below asks the server for the stored width instead of trusting the DDL.
 //   * `batch` returns one row array per statement, in order. The snapshot
@@ -156,12 +156,10 @@ describe('the Queryable contract', () => {
 // databases that lost each other's writes, in one process, silently.
 //
 // TESTED AT THIS LAYER RATHER THAN THROUGH StateStore, and the reason is a
-// specific regression this pins shut. scripts/push-live-data.mjs -- the one
-// command in the repo that writes the real dataset -- reaches a `pglite:<dir>`
+// specific regression this pins shut. A script can reach a `pglite:<dir>`
 // target through `openDb`, never through the store. A suite that only drove
 // `StateStore.open` would stay green if the lock were moved up into the store,
-// while `npm run push:live` quietly regained the ability to write the live
-// dataset into a directory a dev server was already serving from.
+// while such a script quietly regained the ability to write into a directory a dev server was already serving from.
 //
 // THE LOCKFILE IS THE FIXTURE. A second live PGlite instance is not needed to
 // test the refusal, and using one would cost a second WASM boot to reach the
@@ -237,7 +235,7 @@ describe('a PGlite directory is exclusive', () => {
   };
 
   it('refuses a directory a live process on this machine has open', async () => {
-    // The case that actually happens: a second server, or `npm run push:live`,
+    // The case that actually happens: a second server, or a script,
     // against a directory `npm run dev` is already serving from. An idle child
     // rather than this process's own pid, because a foreign live pid is the
     // branch -- `process.pid` takes the "this process" path instead.

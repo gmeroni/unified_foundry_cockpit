@@ -14,7 +14,7 @@
 // able to cause a database read, and -- the one that actually bites -- an
 // unreachable or EMPTY store would take the login page down with it. That is
 // exactly the deployment where someone needs to sign in and read
-// "run npm run push:live" (app/boot-gate.tsx has that chain). The gate must not
+// "restore the database" (app/boot-gate.tsx has that chain). The gate must not
 // depend on the thing it is gating.
 //
 // `force-dynamic` because the store is the source of truth for a shared editor:

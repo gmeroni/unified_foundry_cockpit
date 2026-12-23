@@ -68,7 +68,7 @@ project, which is the entire population worth checking.
 
 ## Traps
 
-1. **`data/cockpit.db` is stale.** A pre-Postgres snapshot. It has disagreed
+1. **Any local `data/cockpit.db` is stale.** A pre-Postgres snapshot, no longer used by the repo. It has disagreed
    with live about which projects sit on which WO. Always read live.
 2. **`secondary_pct` is rounded to 2dp.** FEx & CS stores 25.22%, giving
    €45,446.44 on a €180,200 project. The proposal says **€45,450**. Quote the

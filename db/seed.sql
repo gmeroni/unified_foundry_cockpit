@@ -1,6 +1,6 @@
 -- THE SEED DATASET: the demo data a fresh database starts from.
 --
--- Loaded by db/store.ts into a new data/cockpit.db, and by scripts/gen-seed.mjs
+-- Loaded by db/store.ts into a new embedded database, and by scripts/gen-seed.mjs
 -- to regenerate src/state/seed.generated.json (which is what the browser reads
 -- when there is no server, and what resetToSeed() restores). ONE dataset, two
 -- readers -- db/seed.test.ts fails if the fixture drifts from this file.

@@ -603,7 +603,7 @@ describe('a store that cannot be OPENED', () => {
     expect(res.headers.get('retry-after')).toBeNull();
     const body = (await res.json()) as { error: string; reference: string };
     expect(body.error).toBe(EMPTY_STORE_REMEDY);
-    expect(body.error).toContain('npm run push:live');
+    expect(body.error).toContain('Neon point-in-time restore');
     expect(body.reference).toMatch(/^[0-9A-Z]+$/);
   });
 
@@ -661,7 +661,7 @@ describe('a store that cannot be OPENED', () => {
     // EmptyStoreError classes and `instanceof` matches only one of them. A
     // regression here would answer the reference-only 500 instead -- the
     // deployment that has loaded no data would say "quote this number" rather
-    // than "run npm run push:live", which is the one boot failure where the
+    // than "restore the database", which is the one boot failure where the
     // reader and the fixer are the same person.
     class ForeignEmptyStoreError extends Error {
       constructor() {
@@ -856,7 +856,7 @@ describe('an empty CONFIGURED store answers the same however warm the process is
     const body = (await res.json()) as { error: string; reference: string };
 
     expect(body.error).toBe(EMPTY_STORE_REMEDY);
-    expect(body.error).toContain('npm run push:live');
+    expect(body.error).toContain('Neon point-in-time restore');
     expect(body.reference).toMatch(/^[0-9A-Z]+$/);
   });
 
@@ -880,7 +880,7 @@ describe('an empty CONFIGURED store answers the same however warm the process is
       // a second argument, and that is what printed the stack.
       expect(rest).toEqual([]);
       expect(String(line)).toContain(method);
-      expect(String(line)).toContain('npm run push:live');
+      expect(String(line)).toContain('Neon point-in-time restore');
       expect(String(line)).not.toContain('EmptyStoreError');
     }
   });

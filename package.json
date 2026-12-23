@@ -28,13 +28,10 @@
     "check:seed": "node scripts/check-seed.mjs",
     "role": "node scripts/role.mjs",
     "css:parity": "node scripts/css-parity.mjs",
-    "report:projects": "node scripts/report-projects.mjs",
     "report:pipeline": "node scripts/report-pipeline.mjs",
     "set:descriptions": "node scripts/set-descriptions.mjs",
     "rename:projects": "node scripts/rename-projects.mjs",
-    "oracle:live": "node scripts/oracle-live.mjs",
-    "check:fidelity": "node scripts/check-live-fidelity.mjs",
-    "push:live": "node scripts/push-live-data.mjs"
+    "oracle:live": "node scripts/oracle-live.mjs"
   },
   "dependencies": {
     "@auth0/nextjs-auth0": "^4.29.0",

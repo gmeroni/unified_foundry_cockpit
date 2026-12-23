@@ -13,8 +13,7 @@
 // it by hand is how a 4,858 EUR misalignment between the FEx & CS estimate and
 // WO08 went unnoticed. See SKILL.md for that case.
 //
-// PRINTS REAL CLIENT NAMES AND REAL EUROS, like scripts/report-pipeline.mjs and
-// unlike scripts/report-projects.mjs. It writes no file — stdout only, so
+// PRINTS REAL CLIENT NAMES AND REAL EUROS, like scripts/report-pipeline.mjs. It writes no file — stdout only, so
 // nothing lands where `git add .` can find it. Do not paste the output into a
 // PR, an issue, or anything public.
 //
@@ -22,7 +21,7 @@
 // checkout whose db/migrations/ matches what is deployed; on a branch that is
 // ahead, printing this sheet applies DDL to production as a side effect.
 //
-// NOT data/cockpit.db. That file is a stale pre-Postgres snapshot and it
+// NOT a local data/cockpit.db. That file is a stale pre-Postgres snapshot and it
 // disagrees with the live store about which projects sit on which WO. The
 // reconciliation this sheet exists for is exactly the kind of question a stale
 // snapshot answers confidently and wrongly.
