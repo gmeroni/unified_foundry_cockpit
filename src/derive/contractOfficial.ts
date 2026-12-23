@@ -13,11 +13,9 @@
 //     quarters. Descoped stays on the engine's `descopedEstimateByQuarter`
 //     (already Estimate-based, already excludes credited descoped).
 
-import { useMemo } from 'react';
 import type { AppState, ID } from '@/domain/types';
 import type { CostBreakdown } from '@/engine';
 import { orderedQuarters } from '@/engine';
-import { useCost, useData } from '@/state/hooks';
 import { projectEstimateSplit } from './project';
 
 export interface OfficialSow {
@@ -82,7 +80,7 @@ const officialCache = new WeakMap<
 
 /**
  * The official-value derivation as a PURE function — no React, so it can be
- * exercised directly. {@link useOfficialContract} is a thin memo wrapper over it.
+ * exercised directly. `views/Contract/useOfficialContract.ts` is the thin memo wrapper over it.
  */
 export function deriveOfficialContract(
   data: OfficialContractData,
@@ -222,11 +220,4 @@ function deriveOfficialContractUncached(
     netPipelineTotal,
     pipelineEstByProject,
   };
-}
-
-export function useOfficialContract(): OfficialContract {
-  const data = useData();
-  const cost = useCost();
-
-  return useMemo<OfficialContract>(() => deriveOfficialContract(data, cost), [data, cost]);
 }

@@ -48,7 +48,7 @@ import { useMemo } from 'react';
 import { EmptyState, PageHero, type HeroFigure } from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { useCost, useData, useKnownWoCodes } from '@/state/hooks';
-import { useOfficialContract } from '@/derive/contractOfficial';
+import { useOfficialContract } from './useOfficialContract';
 import { todayIso } from '@/derive/workOrderTerm';
 import { buildContractModel } from './contractModel';
 import { HeroBars } from './HeroBars';
