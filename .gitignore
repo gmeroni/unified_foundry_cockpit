@@ -52,8 +52,10 @@ e2e-floor-shards
 # A hand-transcribed copy of live client data; it had already drifted once.
 /docs/Projects_Estimates_Contracts.md
 
-# Names third-party vendor performance disputes and contract values.
-/docs/Foundry_Value_Story.md
+# Names third-party vendor performance disputes and contract values. Local-only;
+# it lives under data/ with the other real material. (data/* is already ignored
+# above; this line keeps the file named if that rule is ever loosened.)
+/data/Foundry_Value_Story.md
 
 # Written by `vercel link`. project.json is only ids, but the CLI writes
 # .env.local beside it holding a VERCEL_OIDC_TOKEN — and after `vercel env pull`,
@@ -86,3 +88,23 @@ e2e-floor-shards
 !/.claude/skills/wo-check/
 
 design/shots/
+
+# Second checkouts that agents create inside this one, and one person's local
+# Claude Code permissions. Neither belongs to the repo.
+/.claude/worktrees/
+/.claude/settings.local.json
+
+# Scratch research that names real clients; local only.
+/research-local/
+
+# A folder of requesters' files, shared through OneDrive. Untracked and ignored
+# on purpose: never `git clean -x` it, never delete or move anything in it.
+/UF Cockpit Requests/
+
+# The access guide: capture scripts and build script are tracked, their output is
+# not. The screenshots show the pre-page-access role model and need a reshoot
+# (docs/access-guide/README.md), and the test passkey file holds a credential.
+/.access-guide-auth/
+docs/access-guide/screenshots/
+docs/access-guide/*.docx
+docs/access-guide/log/

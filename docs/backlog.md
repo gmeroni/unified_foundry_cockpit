@@ -370,7 +370,7 @@ oracle:live` is byte-identical before and after a project is marked.
 5. Verify before claiming done; request a code review; commit; open a PR.
 6. Surface to the user any ambiguous product decision — don't invent scope.
 
-## From the Stripi redesign (PROGRESS.md, retired 2026-10-06)
+## From the Stripi redesign (docs/history/2026-10-stripi-redesign.md, retired 2026-10-06)
 
 Carried deliberately. Each is a real thing somebody should do, not a worry.
 
@@ -488,3 +488,7 @@ building it.
   14). The portfolio fits the whole span to the width; once the span is long enough
   to hit the floor scale it scrolls with no way back to today. Reuse the board's
   zoom, scale select, Today and Fit controls.
+
+## Access guide
+
+- **Reshoot the access guide.** The screenshots behind `docs/access-guide/` show the role model from before page access (migration 0012), so the guide is out of date, and neither the screenshots nor the docx are committed. _Accept:_ `node docs/access-guide/capture-auth0.mjs <email>` then `npm run guide:build` produces a guide whose sign-up, passkey and awaiting-approval screens match the tenant today, and whose approval step names page access (None, View, Edit). _Files:_ `docs/access-guide/`.

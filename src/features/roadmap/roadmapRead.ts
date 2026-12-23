@@ -31,7 +31,7 @@
 //   * `clientEstimate` is nullable and is null for every project on the
 //     committed seed, so a money hero would read "€0 priced past the cut-off"
 //     over a field showing nine uncovered project-quarters. A generated
-//     sentence that is false on the seed is the exact failure mode PROGRESS.md
+//     sentence that is false on the seed is the exact failure mode docs/history/2026-10-stripi-redesign.md
 //     lists fourth under "things this work established".
 //
 // So the hero counts PROJECT-QUARTERS and names a DATE instead. The count is
@@ -449,7 +449,7 @@ export function buildRoadmapRead(
   const crossing = projectsPastCut;
 
   // ONE QUARTER IS NOT A RANGE. 'Q3.26 to Q3.26' is the kind of generated
-  // phrase that reads as a bug in the generator, which is what PROGRESS.md
+  // phrase that reads as a bug in the generator, which is what docs/history/2026-10-stripi-redesign.md
   // means by generated prose being a correctness surface — it is wrong about
   // the writing rather than about the number, and a reader cannot tell which.
   const span =
@@ -674,7 +674,7 @@ export function contractedWorkOrders(model: RoadmapModel, lastContracted: string
 /**
  * 'a', 'a and b', 'a, b and c'.
  *
- * NOT src/lib/words.ts's, and PROGRESS.md explains why it is not yet: Capacity
+ * NOT src/lib/words.ts's, and docs/history/2026-10-stripi-redesign.md explains why it is not yet: Capacity
  * and Data each hold a copy under a different name, and the shared-words
  * extraction deliberately left the rename across two more directories out. A
  * third private copy is the wrong direction, so this one is the one function

@@ -12,7 +12,7 @@
  * are deliberately NOT: `.rail` / `.rank*` (features/team/gap/cockpit.css) and
  * `.meter` / `--c-hatch` (styles/recipes.css). The rail is the same object the
  * Cockpit and Contract already draw — a ranked list on the inverse surface —
- * and PROGRESS.md has it queued for extraction; a third hand-rolled copy would
+ * and docs/history/2026-10-stripi-redesign.md has it queued for extraction; a third hand-rolled copy would
  * make the extraction harder rather than easier. The ledger recipe below IS a
  * second copy of Contract's `.ct-led`, and that is the next extraction after
  * the rail: see the note above it.

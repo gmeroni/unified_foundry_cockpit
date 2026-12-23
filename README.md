@@ -213,7 +213,7 @@ so nothing prefetches a login transaction.
 
 `server/auth/passkey.ts` judges that from a **namespaced claim an Auth0
 post-login Action writes** — `https://cockpit.unified-foundry/authn_methods`,
-source in `infra/auth0-post-login-action.js` — falling back to a standard `amr`
+source in `infra/auth0/post-login-action.js` — falling back to a standard `amr`
 for an IdP that sends one. **Auth0 does not**, which was measured in production
 twice on 2026-09-10; if the claim is missing, the Action is not installed, and
 the refusal log line says so. It accepts any of `passkey`, `webauthn`,

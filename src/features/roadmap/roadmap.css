@@ -447,7 +447,7 @@
 
 /* TEXT OWES 4.5:1 AND A RULE OWES 3:1, which is why the tag and the rule it
    names take different tokens in DESIGN.md's scheme. The app has no `--fill-*`
-   tier yet (PROGRESS.md carries it as the highest-value follow-up), so both
+   tier yet (docs/history/2026-10-stripi-redesign.md carries it as the highest-value follow-up), so both
    take `--c-deficit` — 7.06 light / 9.66 dark against the field ground, which
    clears the stricter of the two thresholds with room. */
 .rm-tag--cut {
@@ -617,7 +617,7 @@
 }
 
 /* PIPELINE TAKES NO HUE AND THE HATCH CARRIES THE MEANING — DESIGN.md's table,
-   and the half of it PROGRESS.md listed as unimplemented in the app. The
+   and the half of it docs/history/2026-10-stripi-redesign.md listed as unimplemented in the app. The
    gradient is `--c-hatch` from styles/recipes.css and NOTHING ELSE: a fifth
    wearer re-deriving its own pitch is exactly how the deck ended up with two
    hatch colours at two angles meaning one thing. The keyline is what stops a
