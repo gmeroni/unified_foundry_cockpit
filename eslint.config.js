@@ -123,6 +123,7 @@ export default tseslint.config(
       // same entry for the same reason; CI never hits it because a fresh
       // checkout has no worktrees.
       '.claude/worktrees',
+      'UF Cockpit Requests', // requesters' files, shared through OneDrive
       // Vendor agent skills, installed by `vercel install neon` and the Auth0
       // integration -- not this repo's code. Their ACUL templates are browser
       // snippets with no eslint env, so they trip `no-undef` on `document`.
@@ -263,7 +264,7 @@ export default tseslint.config(
       globals: { ...globals.node },
     },
   },
-  // design/*.mjs are Playwright harnesses: Node scripts that CARRY browser
+  // design/*.mjs and docs/access-guide/*.mjs are Playwright harnesses: Node scripts that CARRY browser
   // code. contrast.mjs's probe, measure.mjs's geometry pass and shoot*.mjs's
   // fixups are serialised into the page by `page.evaluate`, so `document` and
   // `window` are legitimately in scope there even though the file runs under
@@ -271,13 +272,13 @@ export default tseslint.config(
   // code that is correct, which is how `npm run lint` came to be red on a tree
   // where every app file was clean.
   {
-    files: ['design/**/*.mjs'],
+    files: ['design/**/*.mjs', 'docs/access-guide/**/*.mjs'],
     languageOptions: {
       sourceType: 'module',
       globals: { ...globals.node, ...globals.browser },
     },
   },
-  // infra/ is source that runs somewhere ELSE. `auth0-post-login-action.js` is
+  // infra/ is source that runs somewhere ELSE. `auth0/post-login-action.js` is
   // pasted into an Auth0 Action, whose sandbox is CommonJS and supplies its own
   // `exports` -- so it is linted as CommonJS-under-Node rather than as part of
   // this app's ESM. It is committed so the code running in the tenant is
@@ -288,6 +289,17 @@ export default tseslint.config(
       sourceType: 'commonjs',
       globals: { ...globals.node },
     },
+  },
+  // The access guide's build script is CommonJS: it is run with plain `node` and
+  // the repo is "type": "module", so the extension carries the module system.
+  // (Its .mjs capture scripts lint under the **/*.mjs block above.)
+  {
+    files: ['docs/access-guide/**/*.cjs'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { ...globals.node },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   // Formatting is Prettier's job; keep ESLint out of it. MUST stay last.
   prettier,

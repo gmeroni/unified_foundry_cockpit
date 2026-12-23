@@ -43,7 +43,7 @@ import type { CSSProperties } from 'react';
  * (Demand's roll-up and the combined-team modal) call it `(value, max)`. So
  * the 'surplus' and 'deficit' hues were unreachable, and the line explaining
  * the ceiling named the capacity grid, which does not import this module at
- * all: the stale comment PROGRESS.md had already flagged. A parameter nobody
+ * all: the stale comment docs/history/2026-10-stripi-redesign.md had already flagged. A parameter nobody
  * passes is a second contract to keep true, and this one was false. A second
  * ceiling can come back when a second caller needs one.
  */

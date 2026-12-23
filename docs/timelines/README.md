@@ -22,14 +22,14 @@ The product argument, including the privacy exception for person names, is in
 
 ## Routes
 
-| Path                                | What it is                                          |
-| ----------------------------------- | --------------------------------------------------- |
-| `/timelines`                        | Home: the boards, as a list or as a portfolio Gantt |
-| `/timelines/[boardId]`              | A board: split, table or Gantt (`?view=`)           |
-| `/timelines/[boardId]/activity`     | The board's change history                          |
-| `/timelines/[boardId]/time-machine` | The board's versions, last 30 days, and restore     |
-| `/timelines/settings`               | People, areas and budget groups (writers)           |
-| `/timelines/people`                 | Redirects (307) to `/timelines/settings`            |
+| Path                                | What it is                                                |
+| ----------------------------------- | --------------------------------------------------------- |
+| `/timelines`                        | Home: the boards, as a list or as a portfolio Gantt       |
+| `/timelines/[boardId]`              | A board: split, table or Gantt (`?view=`)                 |
+| `/timelines/[boardId]/activity`     | The board's change history                                |
+| `/timelines/[boardId]/time-machine` | The board's versions, last 30 days, and restore           |
+| `/timelines/settings`               | People, areas and budget groups (Planning settings, edit) |
+| `/timelines/people`                 | Redirects (307) to `/timelines/settings`                  |
 
 They live in the route group `app/(timelines)/`, with their own layout and shell.
 That layout never reads the cockpit snapshot and never runs the boot sequence.
@@ -42,11 +42,15 @@ page; the header's back link then says "← Portfolio" and returns to
 
 ## Permission
 
-A per-user level for the module, separate from the cockpit role: `none`, `read` or
-`write`, stored in `user_module_permission`. An admin holds `write` implicitly and
-cannot change their own level. A `pending` user with a grant can use Timelines. The
-commercial data needs the cockpit role of `viewer` or above as well, so a user with
-only Timelines never sees money. The full matrix is in the README.
+Page access, not a module level: two pages of the Planning workspace belong to this
+module, and each person holds a level on each, stored in `user_page_access`
+(migration `0012`). **Project Planning** takes `none`, `view` or `edit`: `view`
+reads the boards, `edit` changes them. **Planning settings** (`/timelines/settings`)
+takes `none` or `edit`; it has no read-only view. An admin holds `edit` on every
+page and has no rows. The commercial data (burn against a linked quotation) also
+needs `view` on at least one Financials page, so a person with only Planning never
+sees money. The full model is in the README. `user_module_permission` (`0010`) is
+no longer read.
 
 ## Data
 
@@ -54,7 +58,7 @@ Row-level tables, none of them in the AppState snapshot or in `CLEAR_ORDER`.
 
 | Table                                     | Holds                                                                                               |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `user_module_permission`                  | The level per user and module (migration `0010`)                                                    |
+| `user_page_access`                        | The level (`none`, `view`, `edit`) per user and page (migration `0012`)                             |
 | `tl_workspace`                            | One row: the workspace revision, time zone, Azure DevOps base URL and iteration path pattern (0016) |
 | `tl_area`, `tl_person`, `tl_budget_group` | Areas, people (names, no emails), budget groups                                                     |
 | `tl_person_email`                         | A person's work email, for the DevOps export (migration `0013`)                                     |
@@ -144,7 +148,7 @@ has the full argument.
 - **A restore can be undone.** It first takes a version with reason `restore`, which the toast's
   Undo restore button restores in turn.
 - **What a restore cannot do.** Ops the applier refuses (a person or area since deleted, a
-  quotation link without the cockpit `viewer` role) are reported back and skipped; the rest
+  quotation link without view on a Financials page) are reported back and skipped; the rest
   applies. A live row's number never changes, so a row that history renumbered keeps its new
   number. An archived board cannot be restored.
 - **Retention.** `purgeExpired` deletes versions older than 30 days with the change feed and logs

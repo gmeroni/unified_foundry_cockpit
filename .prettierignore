@@ -36,3 +36,5 @@ next-env.d.ts
 .next
 # A sharded e2e run's per-shard counts (e2e/coverage-floor.ts). Run output.
 e2e-floor-shards
+# A folder of requesters' files, shared through OneDrive; not this repo's to format.
+UF Cockpit Requests

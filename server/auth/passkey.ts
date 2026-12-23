@@ -182,7 +182,7 @@ export type AmrClaim = unknown;
  * `amr` in either direction.
  *
  * The supported route is an Action, which puts `event.authentication.methods`
- * into a namespaced claim we choose (`infra/auth0-post-login-action.js` is the
+ * into a namespaced claim we choose (`infra/auth0/post-login-action.js` is the
  * source, committed so the thing running in the tenant is reviewable). That
  * makes the evidence EXPLICIT rather than hoped for: if the claim is missing,
  * the Action is not installed, and the refusal log says which.

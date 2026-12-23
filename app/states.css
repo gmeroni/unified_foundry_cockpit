@@ -393,7 +393,7 @@
 /* ---------------------------------------------------------------------------
  * 5 · THE ADMIN PANEL
  *
- * PROGRESS.md carried `/admin` as "a fourth page width": an inline `72rem`,
+ * docs/history/2026-10-stripi-redesign.md carried `/admin` as "a fourth page width": an inline `72rem`,
  * outside the `(cockpit)` route group, so it never got the shared container.
  * It is still outside the group -- it must be, it reads no store -- but the
  * width is now the same two numbers `.shell__content` uses, from the same

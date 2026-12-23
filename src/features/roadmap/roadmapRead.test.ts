@@ -1,6 +1,6 @@
 // Every figure and every sentence the Roadmap says, pinned whole.
 //
-// GENERATED PROSE IS A CORRECTNESS SURFACE. PROGRESS.md lists it fourth under
+// GENERATED PROSE IS A CORRECTNESS SURFACE. docs/history/2026-10-stripi-redesign.md lists it fourth under
 // what this work established the hard way: four sentences on the Cockpit were
 // true and wrong, including one that sent a reader to staff a quarter with
 // nothing to staff against. A claim assembled from live data is as capable of

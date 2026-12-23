@@ -3,7 +3,7 @@
 Tenant state is configuration nobody reviews unless it is written down. These
 files are the copy of what the production tenant is meant to hold, so a change
 to it has a diff, and a tenant that drifted can be put back with the commands
-at the end. `../auth0-post-login-action.js` is the same idea for the Action.
+at the end. `post-login-action.js` beside it is the same idea for the Action.
 
 What lives here:
 
@@ -11,6 +11,7 @@ What lives here:
 | --------------------------- | --------------------------------------------------------------------------------- |
 | `theme.json`                | The Universal Login theme: cockpit colours, pill buttons, keyline card, no shadow |
 | `custom-text/<prompt>.json` | English text for the login, sign-up, password and passkey screens                 |
+| `post-login-action.js`      | The post-login Action: writes the claim the app admits a session on               |
 | this file                   | The connection, applications and Action settings, and why                         |
 
 ## Why the tenant only hides passwords
@@ -51,7 +52,7 @@ no bindings at all**. Installing it takes three calls, and the last one is the
 one people forget: a deployed Action that is not in the Login flow does nothing.
 
 1. `POST /api/v2/actions/actions` with the code from
-   `../auth0-post-login-action.js`, trigger `post-login` `v3`, runtime `node22`.
+   `post-login-action.js`, trigger `post-login` `v3`, runtime `node22`.
 2. `POST /api/v2/actions/actions/{id}/deploy`.
 3. `PATCH /api/v2/actions/triggers/post-login/bindings` with
    `{"bindings":[{"ref":{"type":"action_id","value":"<id>"}}]}`.

@@ -1,0 +1,4 @@
+# Bulk import-path rewrite and config moves from the feature-folder restructure (W3, PR #74).
+# Use: git config blame.ignoreRevsFile .git-blame-ignore-revs
+cc71e178f29db16cac704e7064cc353af5ab4c1d
+822173b01c6962e8087f3ce225384b75b6a1191c

@@ -405,7 +405,7 @@ const LANDMARK: Record<RouteName, { role: Parameters<Page['getByRole']>[0]; name
   // NOT A HEADING AT ALL, and that is the third instance on this branch of
   // the same finding. This view's <h1> is a computed claim now, so "Roadmap"
   // survives only as the NAV LINK's label and no heading by that name exists.
-  // PROGRESS.md records what missing that costs: the `data` landmark went on
+  // docs/history/2026-10-stripi-redesign.md records what missing that costs: the `data` landmark went on
   // asking for a heading the rebuild had deleted and EVERY route in
   // e2e/contrast.spec.ts was blocked behind the sixth navigation, reporting
   // nothing rather than reporting a gap.

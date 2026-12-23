@@ -32,3 +32,25 @@ enhancement only. See `docs/audits/2026-12-modern-web-guidance-audit.md`.
 ## Where code goes
 
 `src/` is a kernel plus `src/features/<url-segment>/`, one folder per surface; README.md, "Architecture", has the map and the rules. ESLint enforces them, and `scripts/restructure-features.mjs fix-branch` replays the move on a branch cut before it.
+
+## Reading order
+
+`PRODUCT.md` is the product argument, `DESIGN.md` the design system, `docs/backlog.md` the open work, and `docs/timelines/` the Project Planning module (design, import runbook, architecture). `docs/history/` is retired notes: read for context, never edit.
+
+## Next.js docs
+
+`vendor-docs/` is a readable mirror of `node_modules/next/dist/docs` (`npm run docs:mirror`; gitignored). Read it for the installed Next.js version before writing framework code; the agent permission set denies `node_modules`.
+
+## Shared-checkout hazards
+
+- The git index is shared by everything working in one checkout. `git add <paths> && git commit` commits the index, not the paths. Read `git diff --cached --name-status` before every commit, or work in your own worktree.
+- `next dev` allows one server per project directory, not per port. While one runs, `npm run test:e2e` aborts at `webServer` and reports 0/0 rather than failing. `next start` on another port does not take the slot.
+- `.next/` is shared too: `next build` and `next dev` write it, so a build recompiles under whoever is serving.
+
+## Never rename `ufrm`
+
+`ufrm` is a persisted prefix: cookies, localStorage keys, BroadcastChannel names, the `.ufrm-lock` file and globalThis keys. Renaming it logs people out, drops their saved state and splits tabs. Leave it, whatever the product is called.
+
+## `UF Cockpit Requests/`
+
+A folder of requesters' files, shared through OneDrive, untracked and ignored. Never `git clean -x` it, and never delete or move anything in it.

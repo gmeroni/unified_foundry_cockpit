@@ -219,7 +219,7 @@ function monthSpan(months: ReadonlyArray<MonthKey>): string {
 
 /**
  * The list of names, Oxford-comma'd, capped at `max` with "and N more".
- * `listOf`/`listPhrase` in Capacity and Data are the same function; PROGRESS.md
+ * `listOf`/`listPhrase` in Capacity and Data are the same function; docs/history/2026-10-stripi-redesign.md
  * has them queued for src/lib/words.ts and this is deliberately not a third
  * copy — it caps, which neither of those does, because an unsigned list on this
  * screen can run to every project on the page.
