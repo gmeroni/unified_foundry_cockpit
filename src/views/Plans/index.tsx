@@ -14,28 +14,21 @@
 // VIEWS UNDER ONE HERO, the Team page's arrangement (src/views/Team):
 //   burn      one row per project name, the selected one's burn-up chart
 //   mapping   which DevOps tag counts under which project name
-//   timeline  one plan's tasks as a Gantt          } planning only,
-//   links     drag quotations onto plans           } plansFeatures.ts
 // The view is in the URL (`?view=`), written with `router.replace` and
 // `scroll: false`, with a local copy so the switch moves before the navigation
 // answers. src/views/Team/index.tsx carries the full argument; it holds here
 // unchanged.
 //
-// ONE MODEL, BUILT HERE (plansModel.ts). The hero's claim, the ledger and the
-// matching report read the same groups, so they cannot disagree.
+// ONE MODEL, BUILT HERE (plansModel.ts). The hero's claim and the ledger read
+// the same groups, so they cannot disagree.
 //
-// THE SOURCES ARE NOT THE FEED. Plans and DevOps extracts live in
-// `source_import` and arrive through usePlanSources(); the settings and the
-// quotations arrive through the feed. Two reads, so either can fail alone, and
-// the page waits for both before it asserts anything.
+// THE SOURCES ARE NOT THE FEED. DevOps extracts live in `source_import` and
+// arrive through usePlanSources(); the settings and the quotations arrive
+// through the feed. Two reads, so either can fail alone, and the page waits for
+// both before it asserts anything.
 //
-// THE LINKS ARE READ-ONLY HERE. `planLinks` is still Financials-snapshot data
-// (`plan_link` references `project`), and the Links view is unreachable while
-// planning is parked (plansFeatures.ts). When the planner comes back, linking
-// gets a Monitor op of its own; until then the view is given no way to save.
-//
-// SELECTION IS HELD HERE, not in the views, so switching from Burn to Timeline
-// keeps the group and plan you were reading. A selection that a re-import made
+// SELECTION IS HELD HERE, not in the views, so switching between Burn and
+// Mapping keeps the group you were reading. A selection that a re-import made
 // stale falls back to the first row rather than to nothing.
 //
 // THE PAGE IS A FRAGMENT: hero, head, then the view's own blocks, all direct
@@ -53,13 +46,8 @@ import { Banner, Button, PageHero, SectionHead, SegSwitch } from '@/components/u
 import { todayIso } from '@/derive/workOrderTerm';
 import { useMonitorFeed } from '@/state/monitorFeedClient';
 import { usePlanSources } from '@/state/planSources';
-import { MatchReport } from './MatchReport';
 import { PlanBurn } from './PlanBurn';
 import { burnHead } from './burnModel';
-import { PlanLinks } from './PlanLinks';
-import { linksHead } from './linksModel';
-import { PlanTimeline } from './PlanTimeline';
-import { timelineHead } from './timelineModel';
 import { matchNames } from '@/engine/devopsMatch';
 import { PlansEmpty } from './PlansEmpty';
 import { PlansHero } from './PlansHero';
@@ -100,9 +88,6 @@ function quotedMDOf(projects: readonly MonitorProject[] | undefined): Map<ID, nu
   for (const p of projects) if (p.quotedMD !== null) out.set(p.id, p.quotedMD);
   return out;
 }
-
-// Links cannot be saved from this page (see the header).
-const noLink = () => {};
 
 export function Plans({ canEdit }: PlansProps) {
   const router = useRouter();
@@ -150,12 +135,10 @@ export function Plans({ canEdit }: PlansProps) {
   );
 
   // THE GROUP IS REMEMBERED BY A MEMBER, NOT BY ITS ID. A group's id is built
-  // from its members, so linking a plan on the Links view renames it; held by
-  // id, the Burn view would drop back to the first group after every link.
+  // from its members, so a rename moves it; held by id, the Burn view would drop
+  // back to the first group after every rename.
   const [groupAnchor, setGroupAnchor] = useState<string | null>(null);
-  const [planChoice, setPlanChoice] = useState<string | null>(null);
   const groups = model?.groups ?? [];
-  const plans = model?.plans ?? [];
   const selectedGroupId =
     (groupAnchor !== null
       ? groups.find((g) => holdsAnchor(g.group, groupAnchor))?.group.id
@@ -166,7 +149,6 @@ export function Plans({ canEdit }: PlansProps) {
     const row = groups.find((g) => g.group.id === id);
     if (row) setGroupAnchor(anchorOf(row.group));
   };
-  const selectedPlanId = plans.find((p) => p.id === planChoice)?.id ?? plans[0]?.id ?? null;
 
   // First paint, before any answer: nothing to assert yet. A refresh keeps the
   // sources it holds, so this shows only when there are none. It renders the
@@ -239,7 +221,7 @@ export function Plans({ canEdit }: PlansProps) {
     );
   }
 
-  if (model.planImport === null && model.devopsImport === null) {
+  if (model.devopsImport === null) {
     return (
       <PlansEmpty
         canEdit={canEdit}
@@ -250,23 +232,11 @@ export function Plans({ canEdit }: PlansProps) {
     );
   }
 
-  const head =
-    view === 'timeline'
-      ? timelineHead(model, selectedPlanId)
-      : view === 'links'
-        ? linksHead(model, canEdit)
-        : view === 'mapping'
-          ? mappingHead(model)
-          : burnHead(model);
+  const head = view === 'mapping' ? mappingHead(model) : burnHead(model);
 
   return (
     <>
-      <PlansHero
-        model={model}
-        canEdit={canEdit}
-        importSource={importSource}
-        onViewChange={setView}
-      />
+      <PlansHero model={model} canEdit={canEdit} importSource={importSource} />
 
       <div className="plans-head page-inset">
         <SectionHead title={head.title} note={head.note} />
@@ -278,28 +248,7 @@ export function Plans({ canEdit }: PlansProps) {
         />
       </div>
 
-      {view === 'timeline' ? (
-        <PlanTimeline model={model} selectedPlanId={selectedPlanId} onSelectPlan={setPlanChoice} />
-      ) : view === 'links' ? (
-        <PlanLinks
-          model={model}
-          projects={feed.projects}
-          planLinks={feed.planLinks}
-          canEdit={false}
-          selectedPlanId={selectedPlanId}
-          onSelectPlan={setPlanChoice}
-          onLink={noLink}
-          onUnlink={noLink}
-          report={
-            <MatchReport
-              model={model}
-              canEdit={canEdit}
-              onSetRule={setTagRule}
-              onRemoveRule={removeTagRule}
-            />
-          }
-        />
-      ) : view === 'mapping' ? (
+      {view === 'mapping' ? (
         <MappingView
           model={model}
           projects={feed.projects}

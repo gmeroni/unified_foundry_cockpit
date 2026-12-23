@@ -1,24 +1,9 @@
-// Fixtures for the Links / hero / report tests. Invented names only (check:seed).
+// Fixtures for the hero / import / burn tests. Invented names only (check:seed).
 //
-// `fixtureModel` builds WITH PLANNING ON unless a test says otherwise: it serves
-// the tests of the parked Timeline and Links views, which need plans and links in
-// the model (the page itself runs with planning off, plansFeatures.ts). The Burn
-// view's tests build their own models and leave the flag at its default.
-//
-// `trancheModel` is the burn-per-estimate case, built as the page runs
-// (planning off): one name, Harbour, quoted twice -- Q4.26 at 30 MD and Q1-Q2.27
+// `trancheModel` is the burn-per-estimate case: one name, Harbour, quoted twice -- Q4.26 at 30 MD and Q1-Q2.27
 // at 60 MD -- burning 40 MD, so the first is used up and the second in use.
 
-import type {
-  DevopsExport,
-  DevopsItem,
-  PlanExport,
-  PlanLink,
-  PlanProject,
-  PlanSources,
-  SourceImport,
-  TagRule,
-} from '@/domain/plan';
+import type { DevopsExport, DevopsItem, PlanSources, SourceImport, TagRule } from '@/domain/plan';
 import type { Project } from '@/domain/types';
 import { fxProject } from '@/test/fixtures';
 import { buildPlansModel, type PlansModel } from './plansModel';
@@ -40,27 +25,6 @@ export const story = (
   activatedDate: null,
 });
 
-export const plan = (id: string, name: string, end = '2027-03-12'): PlanProject => ({
-  id,
-  name,
-  lead: '',
-  closed: false,
-  tasks: [
-    {
-      id: `${id}-t`,
-      level: 2,
-      name: 'Task',
-      owner: '',
-      start: '2026-10-01',
-      end,
-      status: 'not-started',
-      pct: 0,
-      leaf: true,
-      deps: [],
-    },
-  ],
-});
-
 const devopsImport = (items: DevopsItem[]): SourceImport<DevopsExport> => ({
   id: 'd-1',
   kind: 'devops',
@@ -68,15 +32,6 @@ const devopsImport = (items: DevopsItem[]): SourceImport<DevopsExport> => ({
   importedBy: null,
   sourceLabel: 'extract.csv',
   payload: { kind: 'devops', columns: [], items },
-});
-
-const planImport = (projects: PlanProject[]): SourceImport<PlanExport> => ({
-  id: 'p-1',
-  kind: 'plan',
-  importedAt: '2026-12-03T09:00:00.000Z',
-  importedBy: null,
-  sourceLabel: 'plans.html',
-  payload: { kind: 'plan', savedAt: '2026-12-03', rev: 1, projects },
 });
 
 export const PROJECTS: Project[] = [
@@ -87,21 +42,11 @@ export const PROJECTS: Project[] = [
   fxProject('old', { name: 'Tidewater', order: 5, archived: true }),
 ];
 
-export const PLANS: PlanProject[] = [
-  plan('p-harbour', 'Harbour demand'),
-  plan('p-lumen', 'Lumen rollout'),
-  plan('p-orchard', 'Orchard build'),
-];
-
 export interface FixtureOptions {
-  plans?: PlanProject[] | null;
   items?: DevopsItem[] | null;
-  links?: PlanLink[];
   rules?: TagRule[];
   projects?: Project[];
   md?: Record<string, number>;
-  /** Default true here, see the header. */
-  planning?: boolean;
   /** Man-days per story point; default 1. */
   mdPerSp?: number;
   /** Archived project names. */
@@ -109,14 +54,13 @@ export interface FixtureOptions {
 }
 
 export function fixtureModel(opts: FixtureOptions = {}): PlansModel {
-  const plans = opts.plans === undefined ? PLANS : opts.plans;
   const items = opts.items === undefined ? [] : opts.items;
   const projects = opts.projects ?? PROJECTS;
   const sources: PlanSources = {
-    plan: plans ? planImport(plans) : null,
+    plan: null,
     devops: items ? devopsImport(items) : null,
     history: {
-      plan: plans ? [planImport(plans)] : [],
+      plan: [],
       devops: items ? [devopsImport(items)] : [],
     },
   };
@@ -125,14 +69,12 @@ export function fixtureModel(opts: FixtureOptions = {}): PlansModel {
     state: {
       projects,
       projectNames: [],
-      planLinks: opts.links ?? [],
       tagRules: opts.rules ?? [],
       deliveryConfig: { mdPerSp: opts.mdPerSp ?? 1 },
       burnArchive: (opts.archive ?? []).map((projectName) => ({ projectName })),
     },
     projectMD: new Map(Object.entries({ h1: 40, h2: 20, l1: 30, q1: 30, old: 9, ...opts.md })),
     today: '2026-12-17',
-    planning: opts.planning ?? true,
   });
 }
 
@@ -180,13 +122,11 @@ export function trancheModel(opts: TrancheOptions = {}): PlansModel {
     state: {
       projects: opts.projects ?? TRANCHES,
       projectNames: [],
-      planLinks: [],
       tagRules: [],
       deliveryConfig: { mdPerSp: 1 },
       burnArchive: [],
     },
     projectMD: new Map(Object.entries(opts.md ?? { t4: 30, t1: 60, l1: 20 })),
     today: '2026-12-17',
-    planning: false,
   });
 }

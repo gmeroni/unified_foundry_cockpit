@@ -212,7 +212,7 @@ function checkDevopsExport(p: Record<string, unknown>, at: string, e: Errors): v
  * a hand-made body could carry the export's owner names or e-mail addresses
  * in an extra key. So the upload is copied field by field, and a task's
  * `owner` and a plan's `lead` are stored as '' whatever arrives -- the
- * importer drops people (src/plans/parsePlanExport.ts) and so does the store.
+ * importer dropped people (the plan importer is gone; old rows stay) and so does the store.
  */
 export function parsePlanSourceUpload(body: unknown): UploadParseResult {
   if (!isRecord(body)) return { ok: false, errors: ['body is not a JSON object'] };

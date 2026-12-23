@@ -356,8 +356,8 @@ opposite sides of the snapshot line.
   nothing — no plan, link or quotation is touched — and Restore brings it back.
   Identity is the name's key (case and spacing folded), as for `tagRules`; no
   foreign key, since project names are open strings. Added by the same migration.
-- **`source_import`** is not. It holds the uploaded plan exports and DevOps
-  extracts, append-only, one row per distinct payload (`payload_hash` is
+- **`source_import`** is not. It holds the uploaded DevOps extracts (and the
+  plan exports stored before the importer was removed), append-only, one row per distinct payload (`payload_hash` is
   unique). Re-uploading content already stored adds no row but moves that
   row's date to now, so it is the latest again (`insertSourceImport`). It is outside
   `CLEAR_ORDER` and `NOT_IN_THE_SNAPSHOT` says so, for the reason `app_user`
@@ -373,11 +373,10 @@ POST /api/plans   201 { import }        the body is a PlanSourceUpload          
                   403 / 401             role / session, before the body is read
 ```
 
-**The files are parsed in the browser**, by `src/plans/parsePlanExport.ts`
-and `src/plans/parseDevopsCsv.ts`, and only their whitelisted fields travel:
-the plan's tasks, dates, status and progress; each work item's id, type,
-title, effort, state, parent, tags and the two dates. Task owners, plan leads, e-mail
-addresses, Assigned To and the planning tool's own sync blobs are dropped
+**The file is parsed in the browser**, by `src/plans/parseDevopsCsv.ts`, and
+only its whitelisted fields travel: each work item's id, type,
+title, effort, state, parent, tags and the two dates. E-mail
+addresses and Assigned To are dropped
 before the upload. `db/sources.ts` then validates the body and **rebuilds** it
 field by field, so nothing undeclared is stored even if a client sends it, and
 owner and lead are stored as `''` whatever arrives. It also strips e-mail

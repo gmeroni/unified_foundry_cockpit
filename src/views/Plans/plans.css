@@ -1,6 +1,6 @@
 /* Delivery plans -- the page's own frame: the head row and the status line.
-   Each view's sheet is its own (plansBurn.css, plansTimeline.css,
-   plansLinks.css); this one holds only what the shell (./index.tsx) renders.
+   Each view's sheet is its own (plansBurn.css, plansMapping.css, plansImport.css);
+   this one holds only what the shell (./index.tsx) renders.
 
    THE HEAD ROW PACKS LEFT. The claim and the switch are one row, the switch
    directly after the claim's text, at every width. `space-between` (the Team

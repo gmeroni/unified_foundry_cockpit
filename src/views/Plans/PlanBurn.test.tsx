@@ -6,14 +6,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type {
-  DevopsExport,
-  DevopsItem,
-  PlanExport,
-  PlanProject,
-  PlanSources,
-  SourceImport,
-} from '@/domain/plan';
+import type { DevopsExport, DevopsItem, PlanSources, SourceImport } from '@/domain/plan';
 import { fxProject } from '@/test/fixtures';
 import { PlanBurn } from './PlanBurn';
 import { buildPlansModel, type PlansModel } from './plansModel';
@@ -34,27 +27,6 @@ const story = (id: string, tags: string[], over: Partial<DevopsItem> = {}): Devo
   ...over,
 });
 
-const plan = (id: string, end: string): PlanProject => ({
-  id,
-  name: `Plan ${id}`,
-  lead: '',
-  closed: false,
-  tasks: [
-    {
-      id: `${id}1`,
-      level: 2,
-      name: `${id}1`,
-      owner: '',
-      start: '2026-10-01',
-      end,
-      status: 'done',
-      pct: 0,
-      leaf: true,
-      deps: [],
-    },
-  ],
-});
-
 const devops = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> => ({
   id: `d-${at}`,
   kind: 'devops',
@@ -64,17 +36,8 @@ const devops = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> => 
   payload: { kind: 'devops', columns: [], items },
 });
 
-const planImport = (projects: PlanProject[]): SourceImport<PlanExport> => ({
-  id: 'p-1',
-  kind: 'plan',
-  importedAt: '2026-12-01T09:00:00.000Z',
-  importedBy: null,
-  sourceLabel: 'plans.html',
-  payload: { kind: 'plan', savedAt: '2026-12-01', rev: 1, projects },
-});
-
 const sources = (latest: SourceImport<DevopsExport> | null): PlanSources => ({
-  plan: planImport([plan('A', '2026-12-31'), plan('B', '2027-01-31')]),
+  plan: null,
   devops: latest,
   history: { plan: [], devops: latest ? [latest] : [] },
 });
@@ -105,7 +68,6 @@ interface BuildOptions {
   withExtract?: boolean;
   mdPerSp?: number;
   archive?: string[];
-  planning?: boolean;
   items?: DevopsItem[];
 }
 
@@ -113,7 +75,6 @@ function build({
   withExtract = true,
   mdPerSp = 1,
   archive = [],
-  planning,
   items = ITEMS,
 }: BuildOptions = {}): PlansModel {
   return buildPlansModel({
@@ -121,14 +82,12 @@ function build({
     state: {
       projects,
       projectNames: [],
-      planLinks: [{ projectId: 'h1', planId: 'A' }],
       tagRules: [],
       deliveryConfig: { mdPerSp },
       burnArchive: archive.map((projectName) => ({ projectName })),
     },
     projectMD,
     today: '2026-12-17',
-    planning,
   });
 }
 
@@ -199,23 +158,6 @@ describe('PlanBurn ledger', () => {
     // The count only: the same name is not repeated.
     expect(row.textContent).not.toContain('Harbour, Harbour');
     expect(within(body(m, 'Lumen')).queryByText('Over quote')).toBeNull();
-  });
-
-  it('shows no plan rows and no Not linked section with planning off', () => {
-    const m = build();
-    renderBurn(m, groupId(m, 'Harbour'));
-    expect(screen.queryByText('Plan A')).toBeNull();
-    expect(screen.queryByText('Not linked')).toBeNull();
-  });
-
-  it('keeps plan rows and the Not linked section with planning on', () => {
-    const m = build({ planning: true });
-    renderBurn(m, groupId(m, 'Harbour'));
-    const planRow = within(body(m, 'Harbour')).getByText('Plan A').closest('tr')!;
-    expect(planRow.textContent).toContain('1 of 1 tasks');
-    expect(planRow.textContent).toContain('ends 31 Dec 2026');
-    const section = screen.getByText('Not linked').closest('tbody')!;
-    expect(within(section).getByText('Plan B')).toBeInTheDocument();
   });
 
   it('marks coverage that is under half as provisional', () => {

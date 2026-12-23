@@ -2,7 +2,7 @@
  * The Gantt's time axis: five scales, pixels per day under zoom, the span,
  * date <-> x, working-day snapping, the two-row header bands, the calendar
  * marks and auto-fit. Pure: no React and no DOM, so every number the pane draws
- * is tested here. The structure is copied from src/views/Plans/timelineModel.ts
+ * is tested here. The structure is copied from the Delivery page's former timelineModel.ts, removed in W2b
  * (buildAxis, weekIndex, todayPosition) and extended with zoom and scales; it is
  * copied, never imported (design.md §12, D23).
  *

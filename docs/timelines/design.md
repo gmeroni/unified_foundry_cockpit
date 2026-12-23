@@ -1285,7 +1285,7 @@ same words.
 - `prefers-contrast: more`: the house block already re-points borders and muted inks;
   additionally bars gain a 1px `--c-text` outline and gridlines use `--c-border`.
 - `forced-colors: active`: bars `CanvasText` borders, completed and fills `CanvasText`,
-  hatch `Canvas` / `CanvasText` (house pattern from plansTimeline.css), selected rows
+  hatch `Canvas` / `CanvasText` (house pattern; the Delivery page's plansTimeline.css it came from is gone), selected rows
   `Highlight`, focus `Highlight`, arrows `CanvasText` with violated ones keeping their
   dash, critical ring `CanvasText` double, skeleton blocks opt out with
   `forced-color-adjust: none` and a system colour (skeleton.md).
