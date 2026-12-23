@@ -801,7 +801,7 @@ screen-only).
 **Sprint (RQ-0005).** Derived, never stored, so a date change by cell, drawer or Gantt
 drag moves it at once. A row's sprint is the one its START falls in (else its end), so a
 row that spans periods, quarters or the year end gets the first sprint it touches; a
-container reads its derived start. The Mars calendar is `src/engine/timelines/sprint.ts`:
+container reads its derived start. The fiscal calendar is `src/engine/timelines/sprint.ts`:
 the ISO week-year, 13 periods of 4 ISO weeks (P13 takes week 53), sprints W1W2, W3W4, W5.
 When an admin sets the Azure DevOps iteration path pattern (Planning settings > Workspace
 settings; tokens `{yyyy}`, `{pp}`, `{sprint}`), the cell's title and the drawer's
