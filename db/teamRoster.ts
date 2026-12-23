@@ -10,7 +10,7 @@
 // ROSTER ORDER, NOT GRID ORDER. Rows come back in `resource.seq`, which is the
 // position in `AppState.resources` the store and the grid read. Grouping into
 // area sections and clustering by skill is the grid's own rule
-// (src/views/Capacity/areaSections.ts, `gridOrder`), applied by the route, so
+// (src/derive/areaSections.ts, `gridOrder`), applied by the route, so
 // the file and the screen cannot sort two ways. `skillOrder` is carried for it.
 //
 // EMAILS ARE A SECOND QUERY, NEVER A COLUMN OF THE FIRST. An address lives in

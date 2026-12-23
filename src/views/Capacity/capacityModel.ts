@@ -37,7 +37,7 @@ import { WEEK_INDICES, WEEKS_PER_MONTH } from '@/domain/period';
 import { monthLabel, quarterKeyOf, weekKey, weekLabel } from '@/engine';
 import { formatFte } from '@/lib/format';
 import { cap, countWord, plural } from '@/lib/words';
-import { areaSections, sectionPeople } from './areaSections';
+import { areaSections, sectionPeople } from '@/derive/areaSections';
 
 // ---------------------------------------------------------------------------
 // Small shared helpers.
@@ -254,7 +254,7 @@ export interface CapacityModelInput {
   /** THIS QUARTER's roster. Never `data.resources` — see index.tsx's header. */
   roster: ReadonlyArray<Resource>;
   skills: ReadonlyArray<SkillProfile>;
-  /** Area display order; the DATA decides which sections exist (areaSections.ts). */
+  /** Area display order; the DATA decides which sections exist (src/derive/areaSections.ts). */
   areaOrder: ReadonlyArray<Area>;
   /** `${resourceId}|${weekKey}` -> fte, from indexAllocations. */
   allocIdx: ReadonlyMap<string, number>;
@@ -427,7 +427,7 @@ export function buildCapacityModel(input: CapacityModelInput): CapacityModel {
 
   // -- areas ----------------------------------------------------------------
   // The DATA decides which sections exist; `areaOrder` only decides the order
-  // of the ones it knows about. areaSections.ts carries why at length — as a
+  // of the ones it knows about. src/derive/areaSections.ts carries why at length — as a
   // filter it returned [] for the live store and the page went blank under a
   // Headcount tile still reading 15.
   // The same two helpers the roster export (RQ-0012) reads, so the file and the
