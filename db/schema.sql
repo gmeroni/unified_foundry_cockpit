@@ -1,4 +1,4 @@
--- THE SCHEMA OF RECORD for the Unified Foundry Resource & Contract Cockpit.
+-- THE SCHEMA OF RECORD for the Unified Foundry Cockpit.
 --
 -- This file defines the shape of the Postgres store (a Neon database in
 -- production, an embedded PGlite one in tests and offline dev). It is applied

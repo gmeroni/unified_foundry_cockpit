@@ -65,4 +65,4 @@ export function planningQuarters(months: MonthKey[], now: Date = new Date()): st
   return out;
 }
 
-export const APP_NAME = 'Unified Foundry Resource & Contract Cockpit';
+export const APP_NAME = 'Unified Foundry Cockpit';

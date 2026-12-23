@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   // route that sets none still gets.
   title: {
     template: '%s · Unified Foundry',
-    default: 'Unified Foundry — Resource & Contract Cockpit',
+    default: 'Unified Foundry Cockpit',
   },
   description:
     'Reconcile team capacity, project demand, and Work-Order contract value for the Unified Foundry engagement — quarter by quarter.',

@@ -14,7 +14,7 @@
 
 -- meta (1)
 INSERT INTO meta (id, schema_version, app_name, created_at, updated_at, period_label, revision) VALUES
-  (1, 16, 'Unified Foundry Resource & Contract Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
+  (1, 16, 'Unified Foundry Cockpit', '2026-07-07T00:00:00.000Z', '2026-07-07T00:00:00.000Z', 'Q3.26', 0);
 
 -- rate_config (1)
 --
