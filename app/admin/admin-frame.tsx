@@ -5,7 +5,7 @@
 // decide who sees which workspace the one page without the workspace switcher.
 //
 // ADMIN IMPLIES EVERY LINK. The layout renders this only behind
-// `<Guarded required="admin">`, and an admin holds edit on every page
+// `<GuardedAdmin>`, and an admin holds edit on every page
 // (server/auth/page-access.ts), so the bar offers both workspaces in full. The
 // perms are hints, as everywhere: each page re-checks.
 

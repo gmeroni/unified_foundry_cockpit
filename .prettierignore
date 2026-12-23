@@ -26,10 +26,6 @@ package-lock.json
 .claude/skills/*
 !.claude/skills/wo-check
 vendor-docs
-# Carbon Charts' built bundle, vendored so the mockups open from disk with no
-# install. Same reasoning as the three above: somebody else's code, and a
-# reformat is a 60k-line diff against files nobody here should edit.
-design/mockups/vendor
 # Generated artefacts — regenerate them, don't reformat them.
 db/rows.generated.ts
 src/domain/generated.ts

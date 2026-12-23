@@ -27,7 +27,7 @@
 // `listAppUsers`. "Today" is doing the work in that sentence: it holds because
 // `/admin` currently has no sibling segments, which is a fact about the router
 // rather than about this boundary, and it is the same class of assumption the
-// six cockpit pages stopped relying on (app/guarded.tsx has that argument).
+// six cockpit pages stopped relying on (app/guarded-page.tsx has that argument).
 //
 // So the check is repeated here, ABOVE the store read, and the ordering below
 // is the whole of it: `adminDecision()` is awaited and refused before

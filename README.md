@@ -786,32 +786,6 @@ declarations)` and separately checks declaration order and cascade order. Read t
 header of `scripts/css-parity.mjs` for what it does **not** catch. Baselines live
 under `data/`, which is gitignored — they are build output, not source.
 
-**If your baseline predates the Next.js migration**, it was compiled by postcss
-and the candidate by Lightning CSS, and the harness will report hundreds of
-findings for a stylesheet whose source did not change by a byte — different
-canonical declaration order, different prefix set, `@media (width <= 860px)`
-where postcss wrote `max-width`. Serialise both sides with the same compiler
-first:
-
-```bash
-npm i --no-save lightningcss   # not a dependency; a normaliser for this one job
-node scripts/css-normalise.mjs data/css-baseline.css data/a.css
-node scripts/css-normalise.mjs --built data/b.css
-npm run css:parity -- data/a.css data/b.css
-```
-
-The helper takes a file or `--built` (whichever stylesheet the last build left)
-and writes the Lightning-serialised copy. No shell globbing, no `/tmp` — this
-repo is driven from Windows as often as not.
-
-And know what that costs, because it is how a real regression nearly shipped:
-the shared normaliser also hides anything it does to **both** sides. Lightning
-treats a prefixed and an unprefixed property as one and keeps the last authored,
-so seven rules that said `backdrop-filter` then `-webkit-backdrop-filter` lost
-the standard property and the frost vanished in Firefox. The normalised run said
-nothing; the noisy one had it, buried. Read the noisy run for property **sets**
-and the normalised run for **order**.
-
 ## Architecture
 
 - **`proxy.ts`** — the gate, three lines over `server/auth/gate.ts`. Next 16

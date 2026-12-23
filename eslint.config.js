@@ -33,10 +33,6 @@ export default tseslint.config(
       // A mirror of `node_modules/next/dist/docs`, written by
       // `npm run docs:mirror`. Somebody else's documentation.
       'vendor-docs',
-      // A built @carbon/charts bundle, vendored so the mockups can render real
-      // charts without a network fetch. Somebody else's minified code, and on
-      // its own the large majority of the errors `npm run lint` was reporting.
-      'design/mockups/vendor',
     ],
   },
   js.configs.recommended,

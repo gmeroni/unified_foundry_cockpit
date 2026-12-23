@@ -9,7 +9,6 @@ import {
   computeCost,
   demandBySkillMonth,
   skillMonthRollup,
-  supplyBySkillMonth,
   type CostBreakdown,
   type SkillMonthCell,
   type SkillMonthRollup,
@@ -32,13 +31,6 @@ export function useSkillMonthRollup(months?: MonthKey[]): SkillMonthRollup {
   const data = useData();
   const ms = months ?? data.period.months;
   return useMemo(() => skillMonthRollup(data, ms), [data, ms]);
-}
-
-/** Supply only — for views that never ask for demand (Capacity). */
-export function useSupplyBySkillMonth(months?: MonthKey[]): SkillMonthCell[] {
-  const data = useData();
-  const ms = months ?? data.period.months;
-  return useMemo(() => supplyBySkillMonth(data, ms), [data, ms]);
 }
 
 /** Demand only. The unfiltered case reuses the shared roll-up's demand series. */
