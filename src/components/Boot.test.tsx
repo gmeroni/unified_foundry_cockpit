@@ -13,7 +13,7 @@
 // db/store.ts) is a constant that interpolates nothing and therefore cannot
 // carry any of those. It is exempt because it is the only boot failure with an
 // action attached, and "quote reference 4F2A1B" is a poor substitute for
-// "run npm run push:live".
+// "restore the database".
 //
 // WHAT THIS FILE CANNOT CHECK, stated because the first version of it claimed
 // otherwise. It checks how a remedy RENDERS. It cannot check WHICH failures get
@@ -28,7 +28,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { BootFailed, BootPending } from './Boot';
 
-const REMEDY = 'This database is empty. Load the dataset explicitly with `npm run push:live`.';
+const REMEDY =
+  'This database is empty. Restore it from a Neon point-in-time restore or a Neon branch.';
 
 describe('BootFailed', () => {
   it('is an alert, so a screen reader is told rather than left on a blank page', () => {
@@ -43,7 +44,7 @@ describe('BootFailed', () => {
 
   it('renders the remedy when there is one, so the refusal is actionable', () => {
     render(<BootFailed reference="4F2A1B" remedy={REMEDY} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('npm run push:live');
+    expect(screen.getByRole('alert')).toHaveTextContent('Neon point-in-time restore');
   });
 
   it('varies its output by `remedy` and by nothing else', () => {
@@ -60,7 +61,7 @@ describe('BootFailed', () => {
     render(<BootFailed reference="4F2A1B" remedy={REMEDY} />);
     const withRemedy = screen.getByRole('alert').textContent ?? '';
 
-    expect(bare).not.toContain('push:live');
+    expect(bare).not.toContain('Neon point-in-time restore');
     expect(withRemedy.replace(REMEDY, '')).toBe(bare);
   });
 

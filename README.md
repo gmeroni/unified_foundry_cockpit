@@ -106,8 +106,7 @@ write-only mirror: every autosave writes it so a failed server write leaves the
 work somewhere retrievable, and nothing reads it back, because a tab that quietly
 continues on a private copy of shared data is worse than one that refuses to
 open. `/data/` is gitignored — it holds
-real client projects and real people's names, including the pre-Postgres
-`data/cockpit.db` that `npm run push:live` exists to move.
+real client projects and real people's names.
 
 ## Boot
 
@@ -130,7 +129,7 @@ Four outcomes, and the last two are the ones that matter:
 | ----------------------------- | -------------------------------------------------------------------- |
 | holds a snapshot              | the app, already populated                                           |
 | is empty (embedded PGlite)    | the app on its bundled seed; the first autosave creates the snapshot |
-| is empty (a set DATABASE_URL) | a blocking error naming `npm run push:live`, and no app at all       |
+| is empty (a set DATABASE_URL) | a blocking error pointing at a Neon restore, and no app at all       |
 | cannot be read                | a blocking error, and no app at all                                  |
 
 The third row is the same argument as the fourth, one step earlier. A configured
@@ -611,10 +610,7 @@ belongs to two.
 Node **24** — pinned, not a floor. `engines`, `.nvmrc` and CI all say 24, and
 Vercel builds and runs on 24.x, so the suite tests the runtime that ships.
 
-The floor underneath is 22.5, and it is load-bearing: `node:sqlite` reads the
-pre-Postgres store (`db/sqliteSource.ts` and the two scripts that move it) and
-does not exist before then. But a floor is the wrong shape for `engines` here.
-`>=22.5` is open-ended, so Vercel moves this app onto each new major as it lands
+A floor is the wrong shape for `engines` here. `>=22` is open-ended, so Vercel moves this app onto each new major as it lands
 — silently, on a codebase whose money math is float-sensitive and whose `db/`
 modules run under Node's type stripping, which changes between majors. An
 explicit major means an upgrade is a commit somebody reviewed.
@@ -627,17 +623,12 @@ npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
 npm run gen:check      # CI: fail if either is stale
 npm run role           # local-only: list users, or set a role when there is no admin
 npm run docs:mirror    # local-only: a READABLE copy of Next's own documentation
-npm run report:projects  # projects / WOs / rates, read from the pre-Postgres store
 npm run oracle:live    # local-only before/after report over the live dataset
-npm run check:fidelity # local-only: does the live store survive SQLite -> Postgres?
-npm run push:live      # local-only: DRY RUN unless --confirm. Moves the real dataset.
 ```
 
 `oracle:live` is the refactor safety net: run it before a change and after, and
-diff. `check:fidelity` is the storage counterpart — the oracle proves the engine
-unchanged, this proves the live rows round-trip, floats bit for bit. Both are
-deliberately outside `npm test` and CI, because the files they read do not exist
-in a fresh checkout.
+diff. It is deliberately outside `npm test` and CI, because the file it reads
+does not exist in a fresh checkout.
 
 ### Reading Next's own documentation
 
@@ -682,8 +673,7 @@ TEST_DATABASE_URL=postgres://user:pass@host:5432/db npm test
 write conflicts, so destroying the contents is the point. Like the e2e suite, it
 refuses to start unless the store holds the committed seed's project ids, so a
 real URL pasted in by mistake fails on the first read rather than the first
-write. Never point it at the live store; `npm run push:live` is the only thing
-that should ever see that URL.
+write. Never point it at the live store.
 
 Add `TEST_DATABASE_WS_PROXY=host:port/v1` when that Postgres is **not** Neon:
 `@neondatabase/serverless` speaks only WebSocket, so a plain server needs a

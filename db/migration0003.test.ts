@@ -1,26 +1,19 @@
-// One rule, written three times, pinned here.
+// One rule, written twice, pinned here.
 //
 // `resource_quarter` was backfilled by db/migrations/0003_resource_quarter.sql for
-// every database that already held a snapshot, by `migrateV9toV10` in
-// src/state/migrations.ts for an imported JSON export, and derived in
-// db/sqliteSource.ts for the pre-Postgres file. The rule all three implement:
+// every database that already held a snapshot, and by `migrateV9toV10` in
+// src/state/migrations.ts for an imported JSON export. The rule both implement:
 //
 //   every quarter a resource has at least one allocation in, plus
 //   `meta.period_label` for a resource with no allocations at all.
 //
-// Three implementations of one sentence is three chances to disagree, and the
+// Two implementations of one sentence is two chances to disagree, and the
 // disagreement is not loud: a resource who is on the roster after a migration and
 // missing after an import renders an empty capacity grid in one quarter, which
 // looks like data that was never entered. So this file runs the SQL over a v9
 // fixture built BY HAND, asserts the rows, and then runs `migrate()` over the
 // same fixture and asserts the two agree as an ordered list. Without that last
-// assertion this repo has three copies of two rules.
-//
-// The third copy -- the derived table in db/sqliteSource.ts -- is pinned against
-// the same fixture at the bottom, over a THROWAWAY SQLite file rather than the
-// real data/cockpit.db. `npm run check:fidelity` also checks it, cell by cell,
-// against the write path, but that command needs a gitignored file and therefore
-// runs on one machine and never in CI.
+// assertion this repo has two copies of one rule.
 //
 // THE FIXTURE IS NOT db/seed.sql. The seed carries `resource_quarter` rows now, so
 // it does not load into a pre-0003 schema at all -- and a fixture that big would
@@ -28,13 +21,9 @@
 // spanning three quarters ACROSS A YEAR BOUNDARY, and a resource with no
 // allocations at all.
 
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { applyMigrations, connect, migrationFiles, type PgDatabase } from './pg.ts';
-import { openSqliteSource } from './sqliteSource.ts';
 import { migrate } from '../src/state/migrations';
 import type { ResourceQuarter } from '../src/domain/types';
 
@@ -175,8 +164,7 @@ describe('0003 backfills the roster it added', () => {
   it('numbers seq 0..n-1 with no gaps, because it is the AppState array index', async () => {
     // `writeSnapshot` re-assigns `seq` from the array position, and
     // `assembleSnapshot` reads ORDER BY seq -- so a gap here is not a cosmetic
-    // renumbering on the next write, it shifts every row past it and
-    // scripts/live-store.mjs's compareRows reports the whole tail as different.
+    // renumbering on the next write, it shifts every row past it.
     const db = await v9Schema();
     try {
       await insertFixture(db);
@@ -277,98 +265,5 @@ describe('the SQL backfill and migrateV9toV10 are the same rule', () => {
     const result = migrate({ ...v9Payload(), resourceQuarters: already });
     expect(result.ok).toBe(true);
     expect(result.data?.resourceQuarters).toEqual(already);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The third copy: the derived table over the pre-Postgres file
-// ---------------------------------------------------------------------------
-
-describe('db/sqliteSource.ts derives the same rule in SQLite dialect', () => {
-  it('emits the same ordered list from the same fixture', async () => {
-    // The pre-Postgres file has no `resource_quarter` table, so db/sqliteSource.ts
-    // DERIVES it -- which is the copy `npm run push:live` reads when it moves the
-    // real dataset, and the one that cannot be checked in CI from data/cockpit.db
-    // because that file is gitignored. This builds a throwaway SQLite store with
-    // the four tables the derivation reads, in the shape the old file had them,
-    // and asserts it emits the same ordered list.
-    const file = join(mkdtempSync(join(tmpdir(), 'ufrm-sqlite-')), 'fixture.db');
-    const write = new DatabaseSync(file);
-    try {
-      write.exec(
-        `CREATE TABLE meta (id integer PRIMARY KEY, schema_version integer NOT NULL,
-           app_name text NOT NULL, created_at text NOT NULL, updated_at text NOT NULL,
-           period_label text NOT NULL, revision integer NOT NULL);
-         CREATE TABLE period_month (seq integer PRIMARY KEY, month_key text NOT NULL);
-         CREATE TABLE resource (id text PRIMARY KEY, seq integer NOT NULL, name text NOT NULL,
-           area text NOT NULL, skill_profile_id text NOT NULL, ord integer NOT NULL);
-         CREATE TABLE allocation (resource_id text NOT NULL, week_key text NOT NULL,
-           fte real NOT NULL, seq integer NOT NULL, PRIMARY KEY (resource_id, week_key))`,
-      );
-      write
-        .prepare(
-          `INSERT INTO meta VALUES (1, 9, 'test', '2026-07-01T00:00:00.000Z',
-             '2026-07-01T00:00:00.000Z', ?, 9)`,
-        )
-        .run(PERIOD.label);
-      for (const [seq, monthKey] of PERIOD.months.entries()) {
-        write.prepare('INSERT INTO period_month VALUES (?, ?)').run(seq, monthKey);
-      }
-      for (const [seq, r] of RESOURCES.entries()) {
-        write
-          .prepare('INSERT INTO resource VALUES (?, ?, ?, ?, ?, ?)')
-          .run(r.id, seq, r.name, r.area, r.skillProfileId, r.order);
-      }
-      for (const [seq, a] of ALLOCATIONS.entries()) {
-        write
-          .prepare('INSERT INTO allocation VALUES (?, ?, ?, ?)')
-          .run(a.resourceId, a.weekKey, a.fte, seq);
-      }
-    } finally {
-      write.close();
-    }
-
-    const source = openSqliteSource(file);
-    try {
-      // The statement db/snapshot.ts's READ_STATEMENTS sends, byte for byte.
-      const rows = await source.query<MembershipRow>('SELECT * FROM resource_quarter ORDER BY seq');
-      expect(rows).toEqual([
-        { resource_id: 'r-2', quarter_key: 'Q3.26', seq: 0 },
-        { resource_id: 'r-1', quarter_key: 'Q3.26', seq: 1 },
-        { resource_id: 'r-1', quarter_key: 'Q4.26', seq: 2 },
-        { resource_id: 'r-1', quarter_key: 'Q1.27', seq: 3 },
-        { resource_id: 'r-0', quarter_key: 'Q3.26', seq: 4 },
-      ]);
-      // CATALOGUE ORDER, because scripts/live-store.mjs compares the two stores'
-      // rows and the Postgres side has resource_id, quarter_key, seq.
-      expect(Object.keys(rows[0] ?? {})).toEqual(['resource_id', 'quarter_key', 'seq']);
-      // Presented alongside the file's own tables, alphabetically -- with
-      // `project_name` (v14), `plan_link` and `devops_tag_rule` (v15), `burn_archive` and `delivery_config` (v16), which the source presents.
-      expect(source.tableNames()).toEqual([
-        'allocation',
-        'burn_archive',
-        'delivery_config',
-        'devops_tag_rule',
-        'meta',
-        'period_month',
-        'plan_link',
-        'project_name',
-        'resource',
-        'resource_quarter',
-      ]);
-      // Anything else naming it is refused rather than answered with the whole
-      // set: a filtered read of a table that is not there would come back looking
-      // like an answer, and a wrong row count on this path is a wrong push.
-      //
-      // SYNCHRONOUSLY, not as a rejected promise, and the assertion says so on
-      // purpose -- `query` reads the file inside the call and only wraps the
-      // result in `Promise.resolve`, exactly as its parameterless guard does. An
-      // `await expect(...).rejects` here would throw before `expect` saw it.
-      expect(() => source.query('SELECT count(*) FROM resource_quarter')).toThrow(
-        /DERIVED here, not stored/,
-      );
-    } finally {
-      source.close();
-    }
   });
 });

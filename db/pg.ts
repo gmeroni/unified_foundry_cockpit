@@ -5,8 +5,7 @@
 //
 //   * @electric-sql/pglite -- Postgres compiled to WASM, running in this
 //     process. No install, no server, no network, no account. It is what
-//     `npm test` and CI use (the direct replacement for the old in-memory
-//     SQLite database) and what `npm run dev` uses when DATABASE_URL is unset,
+//     `npm test` and CI use and what `npm run dev` uses when DATABASE_URL is unset,
 //     so the app still starts on a plane.
 //   * @neondatabase/serverless -- the deployed path, over DATABASE_URL. The
 //     WebSocket `Pool`, not the HTTP `neon()` helper: the write path holds a
@@ -24,11 +23,8 @@
 // directory" below owns the measurement, the lockfile and the argument for
 // reclaiming a dead owner rather than refusing one.
 //
-// WHY NOT node:sqlite ANY MORE. Slice 2 chose it for three properties of one
-// laptop: no native build, no node-gyp, no Python. None of them apply on Vercel,
-// whose filesystem is ephemeral and per-invocation, and the app is becoming
-// multi-user -- which SQLite serves with a single writer behind a busy-timeout
-// and Postgres serves with real locking. See data/README.md.
+// WHY POSTGRES. Vercel's filesystem is ephemeral and per-invocation, and the app
+// is multi-user, which needs real locking. See data/README.md.
 
 import {
   closeSync,
@@ -55,9 +51,7 @@ export const SCHEMA_FILE = path.join(DB_DIR, 'schema.sql');
 export const SEED_FILE = path.join(DB_DIR, 'seed.sql');
 
 /**
- * The read surface db/snapshot.ts needs. Implemented by both drivers below and,
- * read-only, by db/sqliteSource.ts -- which is how one mapper can read the old
- * SQLite store and the new Postgres one without a second copy of itself.
+ * The read surface db/snapshot.ts needs. Implemented by both drivers below.
  */
 export interface Queryable {
   /** One parameterised statement, `$1..$n`. Returns its rows. */
@@ -126,7 +120,7 @@ export function migrationFiles(dir: string = MIGRATIONS_DIR): Array<{ id: string
  * Returns the ids actually applied (empty when already current).
  *
  * Postgres runs DDL transactionally, so a migration that fails halfway leaves
- * no half-created tables behind -- the SQLite version relied on the same thing.
+ * no half-created tables behind.
  *
  * LOCKED, because on a serverless deployment "one process starts up" becomes
  * "several invocations start up at once against a database that has never been
@@ -294,7 +288,7 @@ async function assertReadCommitted(db: PgDatabase): Promise<void> {
 //     interleave inside the winner's create-write-close, and it then reads a
 //     pid that is its own. Deterministic, and db/store.test.ts reproduces it.
 //   * two opens in two processes where THE FIRST IS STILL RUNNING -- the second
-//     server, the `npm run push:live` into a directory a dev server holds. This
+//     server, a script pointed at a directory a dev server holds. This
 //     is the case that actually happens, and the create is atomic against it.
 //
 // WHAT IT DOES NOT CLOSE, stated here rather than left to be discovered. Two
@@ -1057,10 +1051,9 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
  * Rejects with DataDirLockedError when `dataDir` names a directory something
  * else already has open. THE LOCK IS TAKEN HERE, not in `StateStore.open`,
  * because a directory is a PGlite property rather than a store property:
- * scripts/push-live-data.mjs reaches a `pglite:<dir>` target straight through
- * `openDb`, and a check living one layer up would have left the one command in
- * this repo that writes the real dataset able to write it into a directory a dev
- * server was already serving from.
+ * a script can reach a `pglite:<dir>` target straight through `openDb`, and a
+ * check living one layer up would have left it able to write into a directory
+ * a dev server was already serving from.
  */
 export function connect(options: OpenOptions = {}): Promise<PgDatabase> {
   return options.databaseUrl ? openNeon(options.databaseUrl) : openPglite(options.dataDir);
@@ -1084,8 +1077,7 @@ export async function openDb(options: OpenOptions = {}): Promise<PgDatabase> {
 /**
  * An in-memory Postgres with the full schema applied. For tests and generators.
  *
- * The direct replacement for the old `openMemoryDb()` on `:memory:` SQLite, and
- * the reason `npm test` needs no network, no server and no account.
+ * The reason `npm test` needs no network, no server and no account.
  */
 export function openMemoryDb(): Promise<PgDatabase> {
   return openDb();

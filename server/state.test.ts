@@ -63,7 +63,7 @@ describe('bootError decides which failures may explain themselves', () => {
     const boot = bootError(new EmptyStoreError(), 'REF2');
 
     expect(boot).toEqual({ status: 'error', reference: 'REF2', remedy: EMPTY_STORE_REMEDY });
-    expect(boot.status === 'error' && boot.remedy).toContain('npm run push:live');
+    expect(boot.status === 'error' && boot.remedy).toContain('Neon point-in-time restore');
   });
 
   it('recognises the refusal through a DUPLICATED module', () => {
@@ -160,7 +160,7 @@ describe('bootSnapshot when the store cannot be opened', () => {
   // into the log. The cost of that choice is that anything else the error
   // carries goes with it. Today there is nothing: the class takes no constructor
   // arguments. If it ever gains a `cause`, this fails here rather than silently
-  // becoming a confident "run npm run push:live" with no record of what
+  // becoming a confident "restore the database" with no record of what
   // happened.
   it('has nothing on the refusal for the quiet line to lose', () => {
     expect(new EmptyStoreError().cause).toBeUndefined();
@@ -260,7 +260,7 @@ describe('bootSnapshot when a CONFIGURED database is emptied AFTER it opened', (
     // argument is precisely what printed the stack. There must not be one.
     expect(rest).toEqual([]);
     expect(String(line)).toContain(boot.status === 'error' ? boot.reference : 'no reference');
-    expect(String(line)).toContain('npm run push:live');
+    expect(String(line)).toContain('Neon point-in-time restore');
     // The line reports a refusal, not an unexplained failure -- and carries no
     // class name, because the reader needs the fix rather than the throw site.
     expect(String(line)).not.toContain('EmptyStoreError');

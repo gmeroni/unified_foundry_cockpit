@@ -1,8 +1,7 @@
 // The server-side store: one Postgres database, opened once per server process.
 //
 // Same wire contract as the JSON file it replaced two slices ago (a plain
-// AppState snapshot), and now four things neither the file nor the SQLite store
-// could do:
+// AppState snapshot), and now four things the file could not do:
 //   * a schema -- bad data is rejected by constraints, not by hoping a validator
 //     was extended;
 //   * atomicity -- a write is one transaction, so a crash mid-write cannot leave
@@ -10,9 +9,8 @@
 //   * a revision, so two tabs cannot silently overwrite each other;
 //   * REAL serialisation of writers. The revision check takes a transaction-
 //     scoped advisory lock before it compares, so concurrent writers queue
-//     instead of interleaving. SQLite offered one writer behind a busy-timeout;
-//     this is what a multi-user editor actually needs, and it is why the store is
-//     Postgres. `lockRevision` in db/snapshot.ts explains why the obvious
+//     instead of interleaving. This is what a multi-user editor actually needs,
+//     and it is why the store is Postgres. `lockRevision` in db/snapshot.ts explains why the obvious
 //     `SELECT ... FOR UPDATE` on the meta row is not enough on its own.
 //
 // BOOTSTRAP IS IN THAT SAME QUEUE, and was not until this branch: two cold
@@ -37,9 +35,9 @@
 // NO LOCAL FILE, AND NO FILESYSTEM BOOTSTRAP. The store is a service now (Neon
 // in production, an embedded PGlite database in tests and offline dev), so
 // there is no directory to create and no `data/cockpit-state.json` to import --
-// that import existed to carry the pre-SQLite JSON store into a new database
-// once, and its window has closed. Moving the real dataset in is an explicit,
-// confirmed act: scripts/push-live-data.mjs.
+// that import existed to carry the old JSON store into a new database once, and
+// its window has closed. A configured database is never filled by the app: it
+// is restored from a Neon point-in-time restore or a Neon branch.
 //
 // AND NOW THE CODE AGREES WITH THAT SENTENCE. It did not: `bootstrap` filled ANY
 // empty store from db/seed.sql, so a production Neon branch that happened to be
@@ -114,8 +112,7 @@ export interface StoreOptions {
  */
 export const EMPTY_STORE_REMEDY =
   'This database is empty, and a configured database is never seeded automatically. ' +
-  'Load the dataset explicitly with `npm run push:live` (it is a dry run until you ' +
-  'pass --confirm), then reload.';
+  'Restore it from a Neon point-in-time restore or a Neon branch, then reload.';
 
 /**
  * MAY THIS PROCESS SEED AN EMPTY STORE? Exported so the rule can be tested as a
@@ -130,9 +127,8 @@ export const EMPTY_STORE_REMEDY =
  * populated with the eight-project DEMO dataset. Nobody has ever wanted that.
  * Worse, it does not look like a failure: eight projects with plausible euro
  * figures render exactly like a working deployment, and the header of this file
- * already said that moving the real dataset in is "an explicit, confirmed act"
- * -- scripts/push-live-data.mjs -- while the code contradicted it four lines
- * later.
+ * already said that a configured database is never filled by the app, while the
+ * code contradicted it four lines later.
  *
  * WHY `databaseUrl` AND NOT `VERCEL_ENV`, which is the discriminator you would
  * reach for first. Three reasons, in order of how badly the alternative fails:
@@ -161,7 +157,7 @@ export const EMPTY_STORE_REMEDY =
  *      the seed either way. The only way a preview branch IS empty is if its
  *      parent is empty -- which means production is empty, which is the one
  *      moment you least want demo rows appearing. Refusing there is the better
- *      outcome: the deployment says "run npm run push:live" instead of rendering
+ *      outcome: the deployment says "restore the database" instead of rendering
  *      eight fake projects that look like a successful deploy.
  *
  * AND IT IS THE DISCRIMINATOR THE REST OF THE LAYER ALREADY USES. db/pg.ts picks
@@ -216,7 +212,7 @@ export class EmptyStoreError extends Error {
  * That is weaker than the other two guards, and it is the strongest identity
  * this error has: a plain object someone happened to name `EmptyStoreError`
  * would satisfy it. Nothing in this repo throws one, and the consequence of a
- * false positive is a boot page that says "run npm run push:live" -- not a lost
+ * false positive is a boot page that says "restore the database" -- not a lost
  * write, which is what the other two are protecting.
  */
 export function isEmptyStoreError(e: unknown): e is EmptyStoreError {
@@ -290,9 +286,7 @@ export class StateStore {
    * one advisory lock on a path that runs once per process.
    *
    * IT USED TO CLAIM A THIRD REASON -- "Phase 4's data load is the next one" --
-   * and that caller does not exist. scripts/push-live-data.mjs never touches
-   * `StateStore`: it calls `openDb` and `writeSnapshot` directly and takes no
-   * advisory lock at all. Corrected rather than deleted, because a comment
+   * and that caller does not exist. Corrected rather than deleted, because a comment
    * naming a caller that is not there is the same defect as an `instanceof` that
    * cannot match, and this file argues against that one three times.
    *
@@ -407,9 +401,9 @@ export class StateStore {
         // client's revision was CURRENT the whole time.
         //
         // Refused rather than upgraded here. Deriving the missing dimension
-        // server-side would mean a second copy of a rule that already has three
+        // server-side would mean a second copy of a rule that already has two
         // (db/migrations/0003_resource_quarter.sql, src/state/migrations.ts's
-        // migrateV9toV10, db/sqliteSource.ts), and the derivation is lossy --
+        // migrateV9toV10), and the derivation is lossy --
         // `allocation` is sparse, so "on the roster at 0 FTE" is indistinguishable
         // from "not on the roster". Refusing sends the client down the 409 path it
         // already has: refetch, adopt the newer snapshot, keep working. Its next

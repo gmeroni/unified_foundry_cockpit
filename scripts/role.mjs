@@ -130,7 +130,7 @@ function die(message) {
  *
  * THROUGH `db/store.ts` RATHER THAN A RAW DRIVER, so this script cannot see a
  * schema the app has not migrated to, and so `autoSeed` obeys the same rule
- * (an empty CONFIGURED database is an error naming `npm run push:live`, not
+ * (an empty CONFIGURED database is an error naming a Neon restore, not
  * something to quietly fill with the demo dataset).
  */
 async function open() {

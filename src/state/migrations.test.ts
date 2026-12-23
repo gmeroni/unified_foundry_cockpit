@@ -513,7 +513,7 @@ describe('migrate — idempotency on a CURRENT-version (v9) payload', () => {
     //
     // The legacy keys now pass THROUGH rather than being deleted — the ungated
     // chain used to strip them as a side effect. They are inert: nothing reads
-    // them, and the SQLite store has no column for them, so they are dropped on
+    // them, and the store has no column for them, so they are dropped on
     // the next save.
     const before = rawCurrent();
     const expected = structuredClone(before);
