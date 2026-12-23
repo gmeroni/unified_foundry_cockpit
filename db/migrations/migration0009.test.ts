@@ -18,7 +18,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { connect, migrationFiles, SCHEMA_FILE, type PgDatabase } from './pg.ts';
+import { connect, migrationFiles, SCHEMA_FILE, type PgDatabase } from '../pg.ts';
 
 const MIGRATION_0009 = '0009_delivery_settings';
 

@@ -23,9 +23,9 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { applyMigrations, connect, migrationFiles, type PgDatabase } from './pg.ts';
-import { migrate } from '../src/state/migrations';
-import type { ResourceQuarter } from '../src/domain/types';
+import { applyMigrations, connect, migrationFiles, type PgDatabase } from '../pg.ts';
+import { migrate } from '../../src/state/migrations';
+import type { ResourceQuarter } from '../../src/domain/types';
 
 // ---------------------------------------------------------------------------
 // The fixture, once. Both sides of the comparison are built from these.

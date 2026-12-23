@@ -18,7 +18,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { connect, migrationFiles, type PgDatabase } from './pg.ts';
+import { connect, migrationFiles, type PgDatabase } from '../pg.ts';
 
 const MIGRATION_0011 = '0011_timelines';
 const NOW = '2026-12-18T20:00:00.000Z';

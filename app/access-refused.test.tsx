@@ -34,7 +34,7 @@ const guard = vi.hoisted(() => ({ cockpitPageAccess: vi.fn(), openStore: vi.fn()
 vi.mock('../server/auth/guard.ts', () => guard);
 
 // The page grants a signed-in visitor holds, which /no-access reads. The real
-// read is tested against a database in db/migration0012.test.ts.
+// read is tested against a database in db/migrations/migration0012.test.ts.
 const pageGuard = vi.hoisted(() => ({ cockpitPageGrants: vi.fn() }));
 vi.mock('../server/auth/page-guard.ts', () => pageGuard);
 

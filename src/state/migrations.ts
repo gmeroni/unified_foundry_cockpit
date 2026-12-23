@@ -278,7 +278,7 @@ function migrateV8toV9(s: RawState): RawState {
  * browser never migrates a snapshot read at boot — `adoptBootSnapshot` hands it
  * straight to `replaceAll` — so a Postgres store is backfilled by
  * db/migrations/0003_resource_quarter.sql and this step covers the import and
- * fetch paths only. db/migration0003.test.ts pins this against the SQL.
+ * fetch paths only. db/migrations/migration0003.test.ts pins this against the SQL.
  *
  * Idempotent: an existing `resourceQuarters` is left untouched.
  */

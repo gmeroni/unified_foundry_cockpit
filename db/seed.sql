@@ -239,7 +239,7 @@ INSERT INTO allocation (resource_id, week_key, fte, seq) VALUES
 -- Every demo resource is staffed in Q3.26 and nowhere else, which is also the
 -- only quarter the 142 allocation cells above touch. So the twelve rows here are
 -- exactly what 0003's backfill derives from those cells -- deliberately, and
--- db/migration0003.test.ts is what keeps the two in agreement.
+-- db/migrations/migration0003.test.ts is what keeps the two in agreement.
 INSERT INTO resource_quarter (resource_id, quarter_key, seq) VALUES
   ('res-01', 'Q3.26', 0),
   ('res-02', 'Q3.26', 1),

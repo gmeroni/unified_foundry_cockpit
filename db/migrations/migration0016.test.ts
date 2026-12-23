@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { connect, migrationFiles, type PgDatabase } from './pg.ts';
+import { connect, migrationFiles, type PgDatabase } from '../pg.ts';
 
 async function apply(db: PgDatabase, upTo: string, after?: string): Promise<void> {
   for (const { id, file } of migrationFiles()) {

@@ -13,7 +13,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { connect, migrationFiles, type PgDatabase } from './pg.ts';
+import { connect, migrationFiles, type PgDatabase } from '../pg.ts';
 
 const NOW = '2026-12-21T09:00:00.000Z';
 

@@ -23,7 +23,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { connect, migrationFiles, SCHEMA_FILE, type PgDatabase } from './pg.ts';
+import { connect, migrationFiles, SCHEMA_FILE, type PgDatabase } from '../pg.ts';
 
 const MIGRATION_0006 = '0006_sow_owner_term';
 

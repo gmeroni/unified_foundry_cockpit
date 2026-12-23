@@ -15,13 +15,13 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { connect, migrationFiles, type PgDatabase } from './pg.ts';
+import { connect, migrationFiles, type PgDatabase } from '../pg.ts';
 import {
   BACKFILL_STATEMENTS,
   backfillPageGrants,
   readPageGrants,
   setPageLevel,
-} from './pageAccess.ts';
+} from '../pageAccess.ts';
 
 const MIGRATION_0012 = '0012_page_access';
 
