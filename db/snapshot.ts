@@ -12,10 +12,9 @@
 // Values are reproduced to the bit with ONE exception: -0 becomes 0, because a
 // bound parameter is serialised with String() and String(-0) is "0". No column
 // here can carry a meaningful -0 (every float is a rate, an FTE or a percentage,
-// all bounded >= 0), and the live store holds none -- scripts/check-live-fidelity.mjs
-// compares with Object.is, which distinguishes them, and reports zero differences.
+// all bounded >= 0), and the live store holds none.
 //
-// ROUND TRIPS ARE THE NEW COST. Against a local SQLite file a statement was
+// ROUND TRIPS ARE THE NEW COST. Against a local file a statement was
 // microseconds; against Neon it is a network hop, so both directions are shaped
 // to send as few as possible:
 //

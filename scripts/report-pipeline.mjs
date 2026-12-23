@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 // THIS REPORT NAMES REAL CLIENTS, AND THAT IS THE POINT OF IT.
 //
-// scripts/report-projects.mjs and scripts/oracle-live.mjs both anonymise
+// scripts/oracle-live.mjs anonymises
 // projects to P01..Pnn so their output is safe to paste into a PR. This one
 // deliberately does the opposite: it exists to be read by a human deciding what
 // to chase, so it carries real project names, real euro amounts and the
@@ -30,9 +30,7 @@
 // checkout that matches what is deployed: on a branch whose db/migrations/ is
 // ahead, generating this report applies DDL to production as a side effect.
 //
-// NOT a variant of report-projects.mjs, which anonymises on purpose, still
-// reads the pre-Postgres SQLite file, and reports Sigma-FTE under an `MD`
-// heading. Nothing here is derived from it.
+// NOT a variant of scripts/oracle-live.mjs, which anonymises on purpose.
 // ---------------------------------------------------------------------------
 //
 // It loads the app's own engine through vite's SSR pipeline, the way
@@ -185,7 +183,7 @@ try {
   //    estimate now SUBTRACTS. Neither belongs in a list of what to chase.
   //  - no Work Order for the quarter, via `isContractedIn` rather than a hand
   //    -rolled `=== undefined` -- the canonical test also rejects an empty
-  //    string, and report-projects.mjs:117 is the call site that does not.
+  //    string.
   //  - the quarter must be PRICED. A horizon reaching into Q1.27 with no
   //    fte > 0 cell there is "Not yet priced" in the app
   //    (src/views/Demand/projectSections.ts:74-83), not pipeline.

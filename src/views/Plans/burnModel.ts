@@ -131,10 +131,8 @@ export function burnHead(model: PlansModel): ViewHead {
 export interface LedgerSections {
   /** Quoted rows to show, in the model's order (smallest headroom first). */
   rows: PlanGroupRow[];
-  /** Quoted rows with no DevOps work (and no plan), folded into one line. */
+  /** Quoted rows with no DevOps work, folded into one line. */
   quiet: PlanGroupRow[];
-  /** Plans nobody linked: schedule only. Always empty with planning off. */
-  notLinked: PlanGroupRow[];
 }
 
 /**
@@ -146,14 +144,12 @@ export function ledgerSections(model: PlansModel): LedgerSections {
   const folds = model.devopsImport !== null;
   const rows: PlanGroupRow[] = [];
   const quiet: PlanGroupRow[] = [];
-  const notLinked: PlanGroupRow[] = [];
   for (const r of model.groups) {
-    if (!r.quoted) {
-      if (model.planning) notLinked.push(r);
-    } else if (r.quiet && folds) quiet.push(r);
+    if (!r.quoted) continue;
+    if (r.quiet && folds) quiet.push(r);
     else rows.push(r);
   }
-  return { rows, quiet, notLinked };
+  return { rows, quiet };
 }
 
 /** "4 quotations with no DevOps work: A, B, C, D". */
@@ -177,31 +173,6 @@ export function coverageLabel(stories: number, sized: number): string {
  */
 export function isProvisional(stories: number, sized: number): boolean {
   return stories > 0 && sized / stories < 0.5;
-}
-
-export interface DoneTotal {
-  done: number;
-  total: number;
-  pct: number;
-}
-
-/** A plan's leaf tasks, done of total. `pct` is whole-number, 0 for no leaves. Planning only. */
-export function leafProgress(plan: PlanGroupRow['plans'][number]): DoneTotal {
-  const leaves = plan.tasks.filter((t) => t.leaf);
-  const done = leaves.filter((t) => t.status === 'done').length;
-  return {
-    done,
-    total: leaves.length,
-    pct: leaves.length === 0 ? 0 : Math.round((done / leaves.length) * 100),
-  };
-}
-
-/** The latest end among a plan's leaves, or null. Planning only. */
-export function planEndOf(plan: PlanGroupRow['plans'][number]): IsoDate | null {
-  let end: IsoDate | null = null;
-  for (const t of plan.tasks)
-    if (t.leaf && t.end !== null && (end === null || t.end > end)) end = t.end;
-  return end;
 }
 
 /**

@@ -6,7 +6,7 @@
  * design language, and pinning them into ALL would mean the deck's gates start
  * measuring pages that are not part of the deck.
  *
- *   node design/shoot-alt.mjs 03-estimates-stripi 03-estimates-cohere
+ *   node design/shoot-alt.mjs 03-estimates-stripi
  */
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';

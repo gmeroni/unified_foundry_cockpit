@@ -278,8 +278,7 @@ function migrateV8toV9(s: RawState): RawState {
  * browser never migrates a snapshot read at boot — `adoptBootSnapshot` hands it
  * straight to `replaceAll` — so a Postgres store is backfilled by
  * db/migrations/0003_resource_quarter.sql and this step covers the import and
- * fetch paths only. db/sqliteSource.ts derives the same thing for the
- * pre-Postgres file. db/migration0003.test.ts pins this against the SQL.
+ * fetch paths only. db/migration0003.test.ts pins this against the SQL.
  *
  * Idempotent: an existing `resourceQuarters` is left untouched.
  */
@@ -364,8 +363,7 @@ function migrateV10toV11(s: RawState): RawState {
  * alone.
  *
  * The same value db/migrations/0005_project_manual_rank.sql leaves in the column
- * (it adds it with no DEFAULT, so existing rows read NULL) and that
- * db/sqliteSource.ts supplies for the pre-Postgres file. Three paths, one value.
+ * (it adds it with no DEFAULT, so existing rows read NULL).
  */
 function migrateV11toV12(s: RawState): RawState {
   const next: RawState = { ...s };
@@ -389,9 +387,8 @@ function migrateV11toV12(s: RawState): RawState {
  * make an imported file differ from the store's own export, which omits them.
  *
  * The same absence db/migrations/0006_sow_owner_term.sql leaves (no DEFAULT, so
- * existing rows read NULL) and db/sqliteSource.ts presents for the pre-Postgres
- * file. Three paths, one value. A file that already carries them -- a v13 file
- * mislabelled v12 -- keeps them, and validateAppState judges them.
+ * existing rows read NULL), and this step agrees. A file that already carries
+ * them -- a v13 file mislabelled v12 -- keeps them, and validateAppState judges them.
  */
 function migrateV12toV13(s: RawState): RawState {
   return s;
@@ -406,8 +403,8 @@ function migrateV12toV13(s: RawState): RawState {
  * list flags nothing (src/derive/projectNames.ts), so a pre-v14 file looks
  * exactly as it did until somebody adds a name.
  *
- * The same empty list db/migrations/0007_project_name.sql creates and
- * db/sqliteSource.ts presents. Unlike v13's optional Sow fields this one is
+ * The same empty list db/migrations/0007_project_name.sql creates. Unlike v13's optional Sow
+ * fields this one is
  * SUPPLIED, not left absent: `projectNames` is a collection, every collection
  * must be an array (validateAppState, db/wire.ts), and the store's own export
  * always carries it. A file that already carries one -- a v14 file mislabelled
@@ -425,8 +422,8 @@ function migrateV13toV14(s: RawState): RawState {
  * Nothing is derivable: a link is a person's decision that a quotation is
  * delivered by a plan in an imported file, and a ruling is a person's decision
  * that a DevOps tag counts as a project name; no file before v15 recorded either.
- * The same empty lists db/migrations/0008_plans.sql creates and
- * db/sqliteSource.ts presents. SUPPLIED rather than left absent, as v14's list
+ * The same empty lists db/migrations/0008_plans.sql creates. SUPPLIED rather than left absent, as
+ * v14's list
  * was: `planLinks` and `tagRules` are collections, and every collection must be
  * an array. Each is supplied on its own: a file that already carries one keeps
  * it, and validateAppState judges it.
@@ -447,8 +444,8 @@ function migrateV14toV15(s: RawState): RawState {
  * Nothing is derivable: no file before v16 recorded either. Factor 1 is the one
  * value that changes no number -- a story point read as a man-day, which is what
  * Delivery plans did before the factor existed -- and is the row
- * db/migrations/0009_delivery_settings.sql inserts and db/sqliteSource.ts
- * presents. SUPPLIED rather than left absent, as v14 and v15's were: the object
+ * db/migrations/0009_delivery_settings.sql inserts. SUPPLIED rather than left absent, as
+ * v14 and v15's were: the object
  * and the collection are both required (validateAppState, db/wire.ts). Each is
  * supplied on its own: a file that already carries one keeps it, and
  * validateAppState judges it.

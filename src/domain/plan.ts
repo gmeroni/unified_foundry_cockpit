@@ -89,8 +89,6 @@
 //
 // FUNCTIONS, by module (each one pure, each one tested):
 //
-//   src/plans/parsePlanExport.ts
-//     parsePlanExport(html: string): PlanExport          throws PlanImportError
 //   src/plans/parseDevopsCsv.ts
 //     parseDevopsCsv(text: string): DevopsExport         throws PlanImportError
 //   src/engine/devopsMatch.ts
@@ -134,7 +132,7 @@ export interface PlanTask {
   /** 1 = phase, 2 = task, 3 = sub-task; clamped to 1..3 as the tool does. */
   level: 1 | 2 | 3;
   name: string;
-  /** Always '': the importer drops people (src/plans/parsePlanExport.ts). */
+  /** Always '': the importer dropped people (the plan importer is gone; old rows stay). */
   owner: string;
   start: IsoDate | null;
   end: IsoDate | null;
@@ -151,7 +149,7 @@ export interface PlanProject {
   /** The tool's project uid, stable across exports: what a `PlanLink` points at. */
   id: string;
   name: string;
-  /** Always '': the importer drops people (src/plans/parsePlanExport.ts). */
+  /** Always '': the importer dropped people (the plan importer is gone; old rows stay). */
   lead: string;
   closed: boolean;
   /** In the tool's order: a phase is followed by its tasks. */
@@ -226,8 +224,6 @@ export interface DevopsCleaning {
 
 /** Why a file was refused, in words the import UI can show as they are. */
 export type PlanImportErrorCode =
-  | 'not-a-plan-export' // no <script id="app-data"> block
-  | 'unreadable-plan' // the block is not JSON, or has no projects array
   | 'not-a-devops-extract' // no header row with ID / Work Item Type / State
   | 'missing-column'; // a required column is absent (detail names it)
 

@@ -146,7 +146,7 @@ describe('the seed policy', () => {
     );
   });
 
-  it('names npm run push:live, because a refusal nobody can act on is just a wall', async () => {
+  it('names a Neon restore, because a refusal nobody can act on is just a wall', async () => {
     // The refusal's whole second job. `EMPTY_STORE_REMEDY` is also the one piece
     // of a boot failure src/components/Boot.tsx renders instead of hiding behind
     // a reference, so this text is what a human actually reads.
@@ -155,7 +155,7 @@ describe('the seed policy', () => {
       (e: unknown) => e,
     );
     expect(isEmptyStoreError(error)).toBe(true);
-    expect((error as Error).message).toContain('npm run push:live');
+    expect((error as Error).message).toContain('Neon point-in-time restore');
     expect((error as Error).message).toBe(EMPTY_STORE_REMEDY);
   });
 
@@ -386,7 +386,7 @@ describe('revision checking', () => {
   });
 
   it('serialises two writers that start from the same revision', async () => {
-    // What the lock buys over the SQLite version: both writes are issued before
+    // What the lock buys over a single-writer store: both writes are issued before
     // either has committed, and exactly one of them lands. Without it both could
     // read the same revision and both write revision+1, and the second would
     // silently erase the first.

@@ -1,8 +1,9 @@
 // The Timelines commercial mapping against a real (PGlite) database, and the
 // EQUIVALENCE that is the point of it: for the same quotations, boards and DevOps
 // extracts, the burn figures of /commercial are the Delivery page's. The
-// reference is `buildPlansModel` itself (src/views/Plans/plansModel.ts), fed the
-// boards as plans and the board links as `planLinks` with `planning: true`.
+// reference is `buildPlansModel` itself (src/views/Plans/plansModel.ts). It reads
+// no plan, so only the 11 burn fields are compared; the board's own schedule
+// fields (planEnd, slipWeeks, planned, plannedToDateMd) have no counterpart there.
 //
 // Invented names only (check:seed): Harbour Intake (two tranches), Lumen Gateway.
 //
@@ -15,11 +16,10 @@ import { openMemoryDb, type PgDatabase } from '../../db/pg.ts';
 import { assembleSnapshot, writeSnapshot } from '../../db/snapshot.ts';
 import { insertSourceImport } from '../../db/sources.ts';
 import type { AppState } from '../../src/domain/types.ts';
-import type { DevopsItem, PlanLink, PlanSources } from '../../src/domain/plan.ts';
+import type { DevopsItem, PlanSources } from '../../src/domain/plan.ts';
 import type { TlRow } from '../../src/domain/timelines.ts';
 import { computeCost } from '../../src/engine/cost.ts';
 import { quotedMDByProject } from '../../src/derive/project.ts';
-import { boardAsPlan } from '../../src/engine/timelines/commercial.ts';
 import { seedState } from '../../src/state/seed.ts';
 import { buildPlansModel } from '../../src/views/Plans/plansModel.ts';
 import { listQuotations, loadCommercial } from './commercial.ts';
@@ -243,19 +243,7 @@ describe('EQUIVALENCE with the Delivery page', () => {
       const state = (await assembleSnapshot(db)).data;
       const { latest, older } = extracts(withClosedDates);
       const sources: PlanSources = {
-        plan: {
-          id: 'p1',
-          kind: 'plan',
-          importedAt: '2026-12-01T09:00:00.000Z',
-          importedBy: null,
-          sourceLabel: 'boards',
-          payload: {
-            kind: 'plan',
-            savedAt: null,
-            rev: null,
-            projects: [boardAsPlan('b1', B1), boardAsPlan('b2', B2), boardAsPlan('b3', B3)],
-          },
-        },
+        plan: null,
         devops: {
           id: 'd2',
           kind: 'devops',
@@ -275,29 +263,37 @@ describe('EQUIVALENCE with the Delivery page', () => {
           payload: { kind: 'devops', columns: [], items: older },
         },
       ];
-      const planLinks: PlanLink[] = [
-        { projectId: 'prj-01', planId: 'tl:b1' },
-        { projectId: 'prj-02', planId: 'tl:b2' },
-        { projectId: 'prj-03', planId: 'tl:b3' },
-      ];
       const model = buildPlansModel({
         sources,
-        state: { ...state, planLinks },
+        state,
         projectMD: quotedMDByProject(
           state.projects,
           computeCost(state),
           state.rateConfig.baselineRate,
         ),
         today: TODAY,
-        planning: true,
       });
-      const ref = model.groups.find((g) => g.group.planIds.includes('tl:b1'));
+      const ref = model.groups.find((g) => g.group.projectIds.includes('prj-01'));
       expect(ref).toBeDefined();
       const t = ref!.totals;
 
       const c = await loadCommercial(db, 'b1', { now: NOW });
       expect(c?.burn).not.toBeNull();
-      expect(c!.burn).toEqual({
+      const { burn: full } = c!;
+      const burn = {
+        asOf: full!.asOf,
+        quotedMd: full!.quotedMd,
+        backlogMd: full!.backlogMd,
+        burnedMd: full!.burnedMd,
+        inFlightMd: full!.inFlightMd,
+        headroomMd: full!.headroomMd,
+        rateMdPerWeek: full!.rateMdPerWeek,
+        rateSource: full!.rateSource,
+        remainingMd: full!.remainingMd,
+        forecastFinish: full!.forecastFinish,
+        actual: full!.actual,
+      };
+      expect(burn).toEqual({
         asOf: '2026-12-14',
         quotedMd: t.quotedMD,
         backlogMd: t.effort.backlogMD,
@@ -308,11 +304,7 @@ describe('EQUIVALENCE with the Delivery page', () => {
         rateSource: t.rate.basis,
         remainingMd: t.forecast.remainingMD,
         forecastFinish: t.forecast.finish,
-        planEnd: t.forecast.planEnd,
-        slipWeeks: t.forecast.slipWeeks,
         actual: t.actual,
-        planned: t.planned,
-        plannedToDateMd: t.plannedToDateMD,
       });
       // and it is the group we think it is: both tranches, both boards, not Lumen
       expect(ref!.group.projectIds.sort()).toEqual(['prj-01', 'prj-02']);

@@ -2,9 +2,11 @@
 // cleaning changed, what matched. Invented data only.
 
 import { describe, expect, it } from 'vitest';
-import type { DevopsCleaning, NameRef, PlanExport } from '@/domain/plan';
+import type { DevopsCleaning, NameRef } from '@/domain/plan';
+import { PlanImportError } from '@/plans/errors';
 import { cleanDevopsCsv } from '@/plans/parseDevopsCsv';
-import { IMPORT_COPY, devopsReview, planReview } from './importModel';
+import { PlanSourcesFailure } from '@/state/planSources';
+import { IMPORT_COPY, devopsReview, importErrorMessage, importFile } from './importModel';
 
 const NAMES: NameRef[] = [
   { key: 'harbour', name: 'Harbour' },
@@ -22,6 +24,12 @@ const CLEAN: DevopsCleaning = {
   datesRead: 0,
   datesUnreadable: 0,
 };
+
+// A minimal valid extract, for the file-level cases.
+const CSV = [
+  'ID;Work Item Type;Title;Effort;State;Parent;Tags',
+  '1;User Story;Harbour form;3;Active;;HARBOUR',
+].join('\n');
 
 const line = (lines: ReturnType<typeof devopsReview>, key: string) =>
   lines.find((l) => l.key === key);
@@ -122,45 +130,56 @@ describe('devopsReview', () => {
   });
 });
 
-describe('planReview', () => {
-  const plan: PlanExport = {
-    kind: 'plan',
-    savedAt: '2026-12-01T09:00:00Z',
-    rev: 3,
-    projects: [
-      {
-        id: 'p1',
-        name: 'Harbour rollout',
-        lead: '',
-        closed: false,
-        tasks: [
-          {
-            id: 't1',
-            level: 2,
-            name: 'Build',
-            owner: '',
-            start: '2026-11-02',
-            end: '2026-12-18',
-            status: 'in-progress',
-            pct: 40,
-            leaf: true,
-            deps: [],
-          },
-        ],
-      },
-    ],
-  };
-
-  it('counts plans and tasks and says owners are not stored', () => {
-    const l = planReview(plan);
-    expect(l.find((x) => x.key === 'plans')?.value).toBe('1, with 1 task');
-    expect(l.find((x) => x.key === 'people')?.value).toBe('Owners and leads are not stored.');
-    expect(l.find((x) => x.key === 'saved')).toBeDefined();
-    expect(l.find((x) => x.key === 'empty')).toBeUndefined();
+describe('import messages', () => {
+  it('has a sentence for every parse refusal, naming the column and never a value', () => {
+    expect(importErrorMessage(new PlanImportError('not-a-devops-extract'))).toMatch(/not a DevOps/);
+    expect(importErrorMessage(new PlanImportError('missing-column', 'Effort'))).toMatch(/"Effort"/);
+    expect(importErrorMessage(new PlanImportError('missing-column'))).toMatch(/missing a required/);
   });
 
-  it('warns on an export with no plans', () => {
-    const l = planReview({ ...plan, projects: [] });
-    expect(l.find((x) => x.key === 'empty')).toMatchObject({ tone: 'warn' });
+  it('has a plain sentence for every upload failure', () => {
+    const say = (code: ConstructorParameters<typeof PlanSourcesFailure>[0]) =>
+      importErrorMessage(new PlanSourcesFailure(code, null, 'server words, never shown'));
+    expect(say('forbidden')).toMatch(/Only editors/);
+    expect(say('too-large')).toMatch(/2 MB/);
+    expect(say('unauthenticated')).toMatch(/Sign in/);
+    expect(say('invalid')).toMatch(/refused/);
+    expect(say('unavailable')).toMatch(/unreachable/);
+    expect(say('network')).toMatch(/did not reach/);
+    expect(say('server')).toMatch(/could not store/);
+    expect(say('server')).not.toMatch(/server words/);
+  });
+
+  it('turns a file that is not an extract into an error result and never uploads it', async () => {
+    let called = false;
+    const result = await importFile('devops', new File(['<html></html>'], 'x.csv'), async () => {
+      called = true;
+      return 'imported';
+    });
+    expect(result).toEqual({
+      tone: 'error',
+      message: expect.stringMatching(/not a DevOps extract/),
+    });
+    expect(called).toBe(false);
+  });
+
+  it('reports imported and duplicate outcomes', async () => {
+    const file = new File([CSV], 'extract.csv');
+    expect((await importFile('devops', file, async () => 'imported')).message).toMatch(
+      /imported from extract\.csv/,
+    );
+    expect(await importFile('devops', file, async () => 'duplicate')).toEqual({
+      tone: 'info',
+      message:
+        'DevOps extract already imported with this content. It is dated today now; nothing else changed.',
+    });
+  });
+
+  it('turns an upload failure into its sentence', async () => {
+    const result = await importFile('devops', new File([CSV], 'e.csv'), async () => {
+      throw new PlanSourcesFailure('forbidden', 403, '');
+    });
+    expect(result.tone).toBe('error');
+    expect(result.message).toMatch(/Only editors/);
   });
 });

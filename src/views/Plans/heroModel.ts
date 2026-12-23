@@ -5,8 +5,8 @@
 // THE CLAIM IS THE WORST THING TRUE, IN ORDER: no DevOps extract (nothing can
 // burn), then the worst over-quote row (the model sorts least headroom first, so
 // the first `overQuote` row is the worst), then nothing matched, then the
-// all-clear. There is no forecast and no plan claim: planning is off
-// (plansFeatures.ts) and "over quote" needs no schedule. The all-clear is only
+// all-clear. There is no forecast and no plan claim: "over quote" needs no
+// schedule. The all-clear is only
 // reachable with a DevOps extract and at least one row read.
 //
 // ARCHIVED ROWS ARE NOT HERE: `model.groups` is live rows only, and the
@@ -53,9 +53,7 @@ export function heroClaim(model: PlansModel): string {
 /** At most two short sentences. Undefined when the claim says it all. */
 export function heroLede(model: PlansModel): string | undefined {
   if (model.devopsImport === null) {
-    return model.planning
-      ? 'Quotations and plans are here, but effort comes from DevOps. Import the extract and every project gets a burn.'
-      : 'Quotations are here, but effort comes from DevOps. Import the extract and every project gets a burn.';
+    return 'Quotations are here, but effort comes from DevOps. Import the extract and every project gets a burn.';
   }
   const worst = worstGroup(model);
   if (worst) {
@@ -71,7 +69,6 @@ export function heroLede(model: PlansModel): string | undefined {
 
 export function heroEyebrow(model: PlansModel): string {
   const parts = [plural(model.portfolio.groups, 'project')];
-  if (model.planning) parts.push(plural(model.plans.length, 'plan'));
   if (model.devopsImport) parts.push(`DevOps ${formatDay(model.asOf)}`);
   return parts.join(' · ');
 }
@@ -140,7 +137,7 @@ export function heroFigures(model: PlansModel): HeroFigure[] {
 }
 
 export interface ImportLine {
-  key: 'plan' | 'devops';
+  key: 'devops';
   label: string;
   /** Formatted import date, or null when never imported. */
   date: string | null;
@@ -148,22 +145,14 @@ export interface ImportLine {
   source: string | null;
 }
 
-/** The imports the page offers: DevOps, and the plan export only with planning on. */
+/** The imports the page offers: DevOps only. */
 export function importLines(model: PlansModel): ImportLine[] {
-  const devops: ImportLine = {
-    key: 'devops',
-    label: 'DevOps',
-    date: model.devopsImport ? formatDate(model.devopsImport.importedAt) : null,
-    source: model.devopsImport?.sourceLabel ?? null,
-  };
-  if (!model.planning) return [devops];
   return [
     {
-      key: 'plan',
-      label: 'Plans',
-      date: model.planImport ? formatDate(model.planImport.importedAt) : null,
-      source: model.planImport?.sourceLabel ?? null,
+      key: 'devops',
+      label: 'DevOps',
+      date: model.devopsImport ? formatDate(model.devopsImport.importedAt) : null,
+      source: model.devopsImport?.sourceLabel ?? null,
     },
-    devops,
   ];
 }

@@ -12,10 +12,6 @@
 //
 // FOLDED, so the table is only what there is to read:
 //   quiet rows     (a quotation with no DevOps work) are ONE line.
-// WITH PLANNING ON (plansFeatures.ts) a row also carries its plans' schedule
-// rows and the plans nobody linked get their own "Not linked" section. With it
-// off neither exists.
-//
 // ARCHIVE. An editor gets a quiet "Archive" button on each row (accessible name
 // "Archive <label>"): the row leaves the ledger, the chart and every total. The
 // archived rows are listed below the table as "Archived (n)", each with
@@ -42,17 +38,15 @@
 // the URL or the store. One quotation gets none (it would repeat the row).
 // Viewers see it too: it edits nothing.
 
-import { Fragment, useId, useState } from 'react';
-import { formatDate, formatMD, formatSignedMD } from '@/lib/format';
+import { useId, useState } from 'react';
+import { formatMD, formatSignedMD } from '@/lib/format';
 import {
   coverageLabel,
   estimateLines,
   hasEffort,
   hasEstimates,
   isProvisional,
-  leafProgress,
   ledgerSections,
-  planEndOf,
   portfolioFigures,
   quietLine,
   type EstimateStatus,
@@ -70,42 +64,6 @@ export interface BurnLedgerProps {
   canEdit: boolean;
   onArchive: (names: string[]) => void;
   onRestore: (names: string[]) => void;
-}
-
-function PlanRows({ plans, actionCols }: { plans: PlanGroupRow['plans']; actionCols: number }) {
-  return (
-    <>
-      {plans.map((p) => {
-        const prog = leafProgress(p);
-        const end = planEndOf(p);
-        return (
-          <tr key={p.id} className="pb-plan">
-            <th scope="row" className="pb-plan__name">
-              {p.name}
-            </th>
-            <td colSpan={5} className="pb-plan__prog">
-              {prog.total === 0 ? (
-                <span className="pb-faint">no tasks</span>
-              ) : (
-                <>
-                  <span className="pb-prog" aria-hidden="true">
-                    <span className="pb-prog__fill" style={{ inlineSize: `${prog.pct}%` }} />
-                  </span>
-                  <span>
-                    {prog.done} of {prog.total} tasks
-                  </span>
-                  <span className="pb-faint"> · {prog.pct}%</span>
-                </>
-              )}
-            </td>
-            <td colSpan={1 + actionCols} className="pb-plan__end">
-              {end === null ? DASH : `ends ${formatDate(end)}`}
-            </td>
-          </tr>
-        );
-      })}
-    </>
-  );
 }
 
 const STATUS_CHIP: Record<EstimateStatus, string> = {
@@ -257,7 +215,6 @@ function GroupBody({
         )}
       </tr>
       {expandable && open && <EstimateRows row={row} idOf={idOf} actionCols={canEdit ? 1 : 0} />}
-      <PlanRows plans={row.plans} actionCols={canEdit ? 1 : 0} />
     </tbody>
   );
 }
@@ -326,12 +283,12 @@ export function BurnLedger({
   onArchive,
   onRestore,
 }: BurnLedgerProps) {
-  const { rows, quiet, notLinked } = ledgerSections(model);
+  const { rows, quiet } = ledgerSections(model);
   const noExtract = model.devopsImport === null;
   const totals = !noExtract && rows.length > 0 ? portfolioFigures(model) : null;
   const q = quietLine(quiet);
   const cols = canEdit ? 8 : 7;
-  const nothing = rows.length === 0 && quiet.length === 0 && notLinked.length === 0;
+  const nothing = rows.length === 0 && quiet.length === 0;
 
   return (
     <>
@@ -392,24 +349,6 @@ export function BurnLedger({
                     Backlog and burned fill in once a DevOps extract is imported.
                   </td>
                 </tr>
-              </tbody>
-            )}
-
-            {notLinked.length > 0 && (
-              <tbody className="pb-unlinked">
-                <tr>
-                  <th colSpan={cols} className="pb-unlinked__h">
-                    Not linked
-                    <span className="pb-sub pb-sub--inline">
-                      Plans no quotation points at: schedule only, no effort to read.
-                    </span>
-                  </th>
-                </tr>
-                {notLinked.map((r) => (
-                  <Fragment key={r.group.id}>
-                    <PlanRows plans={r.plans} actionCols={canEdit ? 1 : 0} />
-                  </Fragment>
-                ))}
               </tbody>
             )}
 

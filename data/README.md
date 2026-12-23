@@ -49,7 +49,8 @@ One rule: **`DATABASE_URL` if it is set, otherwise an embedded PGlite database.*
 for a configured one is no.** `db/seed.sql` is the eight-project _demo_ dataset;
 it is loaded automatically into an embedded PGlite store and never into a
 Postgres you pointed at. An empty `DATABASE_URL` store is an error — the server
-does not start, and the page says to run `npm run push:live`.
+does not start, and the page says to restore the database from a Neon
+point-in-time restore or a Neon branch.
 
 That is not a tidier rule than "seed unless this is production", it is a safer
 one. `VERCEL_ENV` is opt-in per project, so an unticked checkbox (or any run
@@ -73,15 +74,14 @@ it — the migration is done. The real dataset lives in Neon behind
 `DATABASE_URL`, and a local store holding a copy of it is one more place client
 data sits. If you do
 want a durable local store, point `COCKPIT_PGDATA` at a directory (inside
-`data/`, which is gitignored) and push the real data into it explicitly:
+`data/`, which is gitignored):
 
 ```bash
 COCKPIT_PGDATA=data/pgdata npm run dev
-npm run push:live -- --to pglite:data/pgdata --confirm   # nothing leaves the machine
 ```
 
-Those two are one directory, so **stop the dev server before you push into it** —
-the push is refused while the server holds it, by name and by pid. "Two servers,
+One directory, one opener: a second process on it is refused while the server
+holds it, by name and by pid. "Two servers,
 one directory" below is why that refusal exists and what it cost to find out.
 
 ### Two servers, one directory
@@ -112,9 +112,8 @@ So [`db/pg.ts`](../db/pg.ts) takes the lock PGlite does not: a `.ufrm-lock` file
 inside the directory, created with `fs.openSync(…, 'wx')` — an atomic
 create-or-fail — before PGlite touches anything, and removed by `close()`. It
 holds the pid, the hostname and a timestamp. Taken in the **driver**, not in the
-store, because `npm run push:live -- --to pglite:<dir>` reaches a directory
-straight through `openDb`: a check one layer up would have left the one command
-that writes the real dataset able to write it into a directory a dev server was
+store, because a script can reach a directory straight through `openDb`: a check
+one layer up would have left it able to write into a directory a dev server was
 serving from.
 
 **A lock whose owner is gone is taken over, with a line saying so.** It has to
@@ -334,8 +333,7 @@ opposite sides of the snapshot line.
   them alone (`db/snapshot.ts`, `MONITOR_TABLES`): Delivery Monitor changes them
   one op at a time through `POST /api/monitor` (`db/monitor.ts`), so a Financials
   page holding an old copy cannot put a rule back. A full copy
-  (`push:live`, `gen:seed`, `check:live-fidelity`) still carries them, by passing
-  `{ monitor: 'replace' }`.
+  (`gen:seed`) still carries them, by passing `{ monitor: 'replace' }`.
 - **`devops_tag_rule`**: `AppState.tagRules`, one
   `{ tag, projectName }` per DevOps tag that names no project, made by dragging
   a tag onto a name (or Connect…) in the Mapping view. `projectName` null means "not
@@ -358,8 +356,8 @@ opposite sides of the snapshot line.
   nothing — no plan, link or quotation is touched — and Restore brings it back.
   Identity is the name's key (case and spacing folded), as for `tagRules`; no
   foreign key, since project names are open strings. Added by the same migration.
-- **`source_import`** is not. It holds the uploaded plan exports and DevOps
-  extracts, append-only, one row per distinct payload (`payload_hash` is
+- **`source_import`** is not. It holds the uploaded DevOps extracts (and the
+  plan exports stored before the importer was removed), append-only, one row per distinct payload (`payload_hash` is
   unique). Re-uploading content already stored adds no row but moves that
   row's date to now, so it is the latest again (`insertSourceImport`). It is outside
   `CLEAR_ORDER` and `NOT_IN_THE_SNAPSHOT` says so, for the reason `app_user`
@@ -375,11 +373,10 @@ POST /api/plans   201 { import }        the body is a PlanSourceUpload          
                   403 / 401             role / session, before the body is read
 ```
 
-**The files are parsed in the browser**, by `src/plans/parsePlanExport.ts`
-and `src/plans/parseDevopsCsv.ts`, and only their whitelisted fields travel:
-the plan's tasks, dates, status and progress; each work item's id, type,
-title, effort, state, parent, tags and the two dates. Task owners, plan leads, e-mail
-addresses, Assigned To and the planning tool's own sync blobs are dropped
+**The file is parsed in the browser**, by `src/plans/parseDevopsCsv.ts`, and
+only its whitelisted fields travel: each work item's id, type,
+title, effort, state, parent, tags and the two dates. E-mail
+addresses and Assigned To are dropped
 before the upload. `db/sources.ts` then validates the body and **rebuilds** it
 field by field, so nothing undeclared is stored even if a client sends it, and
 owner and lead are stored as `''` whatever arrives. It also strips e-mail
@@ -422,16 +419,16 @@ fix rather than tidying.** The `<Suspense><BootGate>` pair used to live in
 `app/layout.tsx`, which wraps _every_ route — so once there was a login page,
 reaching the sign-in form would open the database, and an unreachable or empty
 store would take the login page down with it. That is precisely the deployment
-where someone needs to sign in and read "run `npm run push:live`". A gate must
+where someone needs to sign in and read "restore the database". A gate must
 not depend on the thing it is gating, so the read now wraps the six cockpit
 views and nothing else.
 
 **The session AND the role are checked before the store is touched.**
 [`app/(cockpit)/layout.tsx`](<../app/(cockpit)/layout.tsx>) wraps `<BootGate>`
-in `<Guarded required="viewer">`, so a request that will be refused — no
+in `<GuardedSurface surface="cockpit">`, so a request that will be refused — no
 session, no passkey, still `pending`, or revoked — causes no database read on
 its way to being refused. Each of the six pages carries the same guard, for
-the reason `app/guarded.tsx` gives. The ~124 KB of client data this render
+the reason `app/guarded-page.tsx` gives. The ~124 KB of client data this render
 inlines into the RSC payload is the same payload `/api/state` returns, behind
 the same second check rather than behind `proxy.ts` alone.
 
@@ -451,8 +448,8 @@ erased the other. Now:
   server compares it **inside the write transaction, under a lock** — a stale
   write gets a 409 rather than overwriting a newer one, and two writers that
   start from the same revision **queue** rather than interleaving. This is the
-  reason the store is Postgres: SQLite offered one writer behind a busy-timeout,
-  which is not what a shared editor needs. The lock is a transaction-scoped
+  reason the store is Postgres: a shared editor needs real writer
+  serialisation. The lock is a transaction-scoped
   advisory lock and not `SELECT … FOR UPDATE` on the `meta` row, because the
   write path deletes and re-inserts that row; `lockRevision` in
   [`db/snapshot.ts`](../db/snapshot.ts) explains what goes wrong if you lock a
@@ -520,43 +517,13 @@ _is_ allowed to fill a real Postgres — `db/concurrency.test.ts` passes
 reproduced at all.
 
 There is no filesystem bootstrap any more. `data/cockpit-state.json` (the
-pre-SQLite JSON store) is no longer imported **by the app**: that import existed
-to carry one upgrade, and it is behind us. Two documented commands still read it
+old JSON store) is no longer imported **by the app**: that import existed
+to carry one upgrade, and it is behind us. One documented command still reads it
 directly, so the file is a live dependency rather than an archive —
-`npm run oracle:live` (`scripts/oracle-live.mjs`) and `npm run check:fidelity`
-(`scripts/check-live-fidelity.mjs`). An older JSON export is still the browser's to
+`npm run oracle:live` (`scripts/oracle-live.mjs`). An older JSON export is still the browser's to
 migrate — load it through **Data → Import**
 ([`src/state/migrations.ts`](../src/state/migrations.ts) runs the chain, then the
 result is PUT to the database).
-
-## The pre-Postgres file, and moving it
-
-`data/cockpit.db` is the SQLite store the app used before Phase 1. It is still on
-disk, still gitignored, and still holds the real dataset — 23 client projects with
-€ values and 15 real people's names — until it is deliberately moved.
-
-```bash
-npm run check:fidelity   # does it survive SQLite -> Postgres -> AppState intact?
-npm run push:live        # DRY RUN: reads it, prints counts, writes nothing
-npm run report:projects  # projects / WOs / rates, anonymised, read from the file
-```
-
-`check:fidelity` compares every row before and after the round trip — counts per
-table, and every `double precision` cell with `Object.is`, which is bit equality
-and not a tolerance. It also checks the source against `data/rowcount-baseline.txt`
-(817 rows, revision 9, schema v9), so a store that has moved since Phase 0 is
-reported rather than assumed away.
-
-`resource_quarter` is **derived** for `data/cockpit.db` rather than stored in it —
-the table postdates the file, so [`db/sqliteSource.ts`](../db/sqliteSource.ts)
-computes the membership rows on the way past, which is why
-`data/rowcount-baseline.txt`, a record of what the SQLite source actually holds,
-needs no edit.
-
-`push:live` is the one irreversible, outward-facing step. It is a **dry run
-unless `--confirm` is passed**, it refuses a target that already holds a snapshot
-unless `--overwrite` is passed, and it verifies what it wrote cell by cell before
-reporting success. `--to pglite:<dir>` keeps everything on this machine.
 
 ## Regenerating what is generated
 

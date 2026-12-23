@@ -51,7 +51,6 @@
     "src/test/cssColor.ts",
     "src/components/saveStatusContrast.test.ts",
     // The plan importers' tests read their fixtures with node:fs too.
-    "src/plans/parsePlanExport.test.ts",
     "src/plans/parseDevopsCsv.test.ts",
     "src/engine/devopsMatch.test.ts",
     "src/engine/burn.test.ts",

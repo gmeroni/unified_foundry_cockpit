@@ -4,7 +4,7 @@
 // What it must do, each of which a plausible version would get wrong:
 //
 //   * leave every existing Work Order with NO owner and NO term (NULL), which is
-//     what `migrateV12toV13` and db/sqliteSource.ts also say. A backfill of the
+//     what `migrateV12toV13` also says. A backfill of the
 //     term from the quarters a WO's projects sit in would look helpful and would
 //     close WOs nobody closed;
 //   * move meta.schema_version to 13 without moving the revision, so

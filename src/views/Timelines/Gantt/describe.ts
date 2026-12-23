@@ -1,7 +1,7 @@
 /**
  * The words a bar says: its accessible name (design.md §11.12), the bar
  * tooltip's lines (§11.10) and the editing announcements. Copied from the
- * Plans Gantt's `describeTask` (src/views/Plans/timelineModel.ts; copied, never
+ * Plans Gantt's `describeTask` (the Delivery page's former timelineModel.ts, removed in W2b; copied, never
  * imported) and moved onto the module's D5 status labels.
  *
  * THE ACCESSIBLE NAME CARRIES EVERY FACT. The tooltip is aria-hidden (§4.6), so

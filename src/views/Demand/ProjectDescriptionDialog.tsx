@@ -45,7 +45,7 @@ export function ProjectDescriptionDialog({
   // open re-fire this -- yanking focus back and slamming the caret to the end of
   // the draft. Harmless on a one-line description; with fourteen rows of
   // paragraphs it throws the writer out of the sentence they were in. Reachable:
-  // `npm run set:descriptions` writes descriptions from outside the UI.
+  // descriptions can also change from outside the UI (a direct database write).
   useEffect(() => {
     if (!open) return;
     const id = requestAnimationFrame(() => {

@@ -31,11 +31,11 @@ and the light/dark theme are the icons at the right of the bar.
 
 ### Planning
 
-| Page                                                    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Delivery Monitor** (`/plans`)                         | DevOps effort read against the quotations. **Burn**: one row per project name (quoted vs. sized backlog, burned, in flight, headroom), a burn-up chart, the stories behind each figure, an **Estimates (n)** disclosure on a name quoted more than once that draws its Burned down the quotations earliest estimate first (used, remaining or over per estimate; `burnByEstimate` in `src/engine/burn.ts`), and an archive for names no longer worth watching. **Mapping**: project names joined to DevOps tags by lines; editors drag a tag onto a name (or use Connect…) to make a tag rule. Effort is story points, converted to man-days by the factor in Planning settings (`/plans/settings`). Editors import the DevOps extract (`.csv`); planning (plan export, Gantt, quotation-to-plan links) is parked behind `src/views/Plans/plansFeatures.ts`. See `data/README.md`, "Plan sources". |
-| **Project Planning** (`/timelines`)                     | Boards of phases, tasks and milestones with an editable Gantt, dependencies, baselines and the commercial strip.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| **Settings** (`/timelines/settings`, `/plans/settings`) | Planning settings, one tab per page: Project Planning's people, areas and budget groups (`/timelines/people` redirects there), and Delivery Monitor's story-point conversion. The nav opens the first tab you may use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Page                                                    | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Delivery Monitor** (`/plans`)                         | DevOps effort read against the quotations. **Burn**: one row per project name (quoted vs. sized backlog, burned, in flight, headroom), a burn-up chart, the stories behind each figure, an **Estimates (n)** disclosure on a name quoted more than once that draws its Burned down the quotations earliest estimate first (used, remaining or over per estimate; `burnByEstimate` in `src/engine/burn.ts`), and an archive for names no longer worth watching. **Mapping**: project names joined to DevOps tags by lines; editors drag a tag onto a name (or use Connect…) to make a tag rule. Effort is story points, converted to man-days by the factor in Planning settings (`/plans/settings`). Editors import the DevOps extract (`.csv`). The plan export, its Gantt and the quotation-to-plan links are gone from the page; their stored rows (`plan_link`, plan `source_import`) stay. See `data/README.md`, "Plan sources". |
+| **Project Planning** (`/timelines`)                     | Boards of phases, tasks and milestones with an editable Gantt, dependencies, baselines and the commercial strip.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Settings** (`/timelines/settings`, `/plans/settings`) | Planning settings, one tab per page: Project Planning's people, areas and budget groups (`/timelines/people` redirects there), and Delivery Monitor's story-point conversion. The nav opens the first tab you may use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 **Project Planning is a surface beside the cockpit, not a view of it.** In code
 it is the Timelines module (`timelines` in routes, tables and grants). It lives
@@ -106,8 +106,7 @@ write-only mirror: every autosave writes it so a failed server write leaves the
 work somewhere retrievable, and nothing reads it back, because a tab that quietly
 continues on a private copy of shared data is worse than one that refuses to
 open. `/data/` is gitignored — it holds
-real client projects and real people's names, including the pre-Postgres
-`data/cockpit.db` that `npm run push:live` exists to move.
+real client projects and real people's names.
 
 ## Boot
 
@@ -130,7 +129,7 @@ Four outcomes, and the last two are the ones that matter:
 | ----------------------------- | -------------------------------------------------------------------- |
 | holds a snapshot              | the app, already populated                                           |
 | is empty (embedded PGlite)    | the app on its bundled seed; the first autosave creates the snapshot |
-| is empty (a set DATABASE_URL) | a blocking error naming `npm run push:live`, and no app at all       |
+| is empty (a set DATABASE_URL) | a blocking error pointing at a Neon restore, and no app at all       |
 | cannot be read                | a blocking error, and no app at all                                  |
 
 The third row is the same argument as the fourth, one step earlier. A configured
@@ -286,16 +285,16 @@ Access is granted **per page**, one row per person per page in
 `user_page_access` (`sub`, `page`, `level`), with `level` one of `none`, `view`
 or `edit`. No row means `none`. The eight pages are the eight the bar can show:
 
-| Workspace  | Page                | Levels offered   | Edit lets them change                                                      |
-| ---------- | ------------------- | ---------------- | -------------------------------------------------------------------------- |
-| Financials | Team                | None, View, Edit | people, allocations, quarter rosters                                       |
-| Financials | Quotations          | None, View, Edit | projects, estimate rows and their months                                   |
-| Financials | Roadmap             | None, View       | nothing: it is read-only                                                   |
-| Financials | Contracting         | None, View, Edit | a SOW's official-value override                                            |
-| Financials | Financials settings | None, View, Edit | skill profiles, rate card, WO registry, business days, project names       |
-| Planning   | Delivery Monitor    | None, View, Edit | tag rules, plan links, the story-point conversion, the archive, CSV import |
-| Planning   | Project Planning    | None, View, Edit | boards, rows, dependencies, baselines                                      |
-| Planning   | Planning settings   | None, Edit       | people, areas, budget groups, work emails (it has no read-only view)       |
+| Workspace  | Page                | Levels offered   | Edit lets them change                                                |
+| ---------- | ------------------- | ---------------- | -------------------------------------------------------------------- |
+| Financials | Team                | None, View, Edit | people, allocations, quarter rosters                                 |
+| Financials | Quotations          | None, View, Edit | projects, estimate rows and their months                             |
+| Financials | Roadmap             | None, View       | nothing: it is read-only                                             |
+| Financials | Contracting         | None, View, Edit | a SOW's official-value override                                      |
+| Financials | Financials settings | None, View, Edit | skill profiles, rate card, WO registry, business days, project names |
+| Planning   | Delivery Monitor    | None, View, Edit | tag rules, the story-point conversion, the archive, CSV import       |
+| Planning   | Project Planning    | None, View, Edit | boards, rows, dependencies, baselines                                |
+| Planning   | Planning settings   | None, Edit       | people, areas, budget groups, work emails (it has no read-only view) |
 
 The page ids, labels and offered levels are `src/domain/pages.ts`; that file is
 the one definition the migration, the server, the admin grid and the bar share.
@@ -611,10 +610,7 @@ belongs to two.
 Node **24** — pinned, not a floor. `engines`, `.nvmrc` and CI all say 24, and
 Vercel builds and runs on 24.x, so the suite tests the runtime that ships.
 
-The floor underneath is 22.5, and it is load-bearing: `node:sqlite` reads the
-pre-Postgres store (`db/sqliteSource.ts` and the two scripts that move it) and
-does not exist before then. But a floor is the wrong shape for `engines` here.
-`>=22.5` is open-ended, so Vercel moves this app onto each new major as it lands
+A floor is the wrong shape for `engines` here. `>=22` is open-ended, so Vercel moves this app onto each new major as it lands
 — silently, on a codebase whose money math is float-sensitive and whose `db/`
 modules run under Node's type stripping, which changes between majors. An
 explicit major means an upgrade is a commit somebody reviewed.
@@ -627,17 +623,12 @@ npm run gen:seed       # db/seed.sql   -> src/state/seed.generated.json
 npm run gen:check      # CI: fail if either is stale
 npm run role           # local-only: list users, or set a role when there is no admin
 npm run docs:mirror    # local-only: a READABLE copy of Next's own documentation
-npm run report:projects  # projects / WOs / rates, read from the pre-Postgres store
 npm run oracle:live    # local-only before/after report over the live dataset
-npm run check:fidelity # local-only: does the live store survive SQLite -> Postgres?
-npm run push:live      # local-only: DRY RUN unless --confirm. Moves the real dataset.
 ```
 
 `oracle:live` is the refactor safety net: run it before a change and after, and
-diff. `check:fidelity` is the storage counterpart — the oracle proves the engine
-unchanged, this proves the live rows round-trip, floats bit for bit. Both are
-deliberately outside `npm test` and CI, because the files they read do not exist
-in a fresh checkout.
+diff. It is deliberately outside `npm test` and CI, because the file it reads
+does not exist in a fresh checkout.
 
 ### Reading Next's own documentation
 
@@ -682,8 +673,7 @@ TEST_DATABASE_URL=postgres://user:pass@host:5432/db npm test
 write conflicts, so destroying the contents is the point. Like the e2e suite, it
 refuses to start unless the store holds the committed seed's project ids, so a
 real URL pasted in by mistake fails on the first read rather than the first
-write. Never point it at the live store; `npm run push:live` is the only thing
-that should ever see that URL.
+write. Never point it at the live store.
 
 Add `TEST_DATABASE_WS_PROXY=host:port/v1` when that Postgres is **not** Neon:
 `@neondatabase/serverless` speaks only WebSocket, so a plain server needs a
@@ -786,32 +776,6 @@ declarations)` and separately checks declaration order and cascade order. Read t
 header of `scripts/css-parity.mjs` for what it does **not** catch. Baselines live
 under `data/`, which is gitignored — they are build output, not source.
 
-**If your baseline predates the Next.js migration**, it was compiled by postcss
-and the candidate by Lightning CSS, and the harness will report hundreds of
-findings for a stylesheet whose source did not change by a byte — different
-canonical declaration order, different prefix set, `@media (width <= 860px)`
-where postcss wrote `max-width`. Serialise both sides with the same compiler
-first:
-
-```bash
-npm i --no-save lightningcss   # not a dependency; a normaliser for this one job
-node scripts/css-normalise.mjs data/css-baseline.css data/a.css
-node scripts/css-normalise.mjs --built data/b.css
-npm run css:parity -- data/a.css data/b.css
-```
-
-The helper takes a file or `--built` (whichever stylesheet the last build left)
-and writes the Lightning-serialised copy. No shell globbing, no `/tmp` — this
-repo is driven from Windows as often as not.
-
-And know what that costs, because it is how a real regression nearly shipped:
-the shared normaliser also hides anything it does to **both** sides. Lightning
-treats a prefixed and an unprefixed property as one and keeps the last authored,
-so seven rules that said `backdrop-filter` then `-webkit-backdrop-filter` lost
-the standard property and the frost vanished in Firefox. The normalised run said
-nothing; the noisy one had it, buried. Read the noisy run for property **sets**
-and the normalised run for **order**.
-
 ## Architecture
 
 - **`proxy.ts`** — the gate, three lines over `server/auth/gate.ts`. Next 16
@@ -844,7 +808,7 @@ and the normalised run for **order**.
 - **`src/engine/`** — the pure calculation core: `time`, `capacity`, `demand`,
   `gap`, `cost`, `rollup`. No React, raw floats, rounding is the view's problem.
   `cost.ts`'s header is the money model's specification (AGENTS.md says so).
-- **`src/plans/`** — the two import parsers (plan export HTML, DevOps CSV):
+- **`src/plans/`** — the DevOps CSV import parser:
   file text in, a whitelisted payload out, typed refusals. The matching and
   burn arithmetic over them is `src/engine/devopsMatch.ts` and `burn.ts`.
 - **`src/derive/`** — derivations shared by more than one view

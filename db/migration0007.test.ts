@@ -6,7 +6,7 @@
 //   * create the project-name list EMPTY. A backfill from the current project
 //     names would look helpful and would bless every tranche suffix and
 //     near-duplicate the list exists to retire; `migrateV13toV14` and
-//     db/sqliteSource.ts present the same empty list;
+//     the SQL migration present the same empty list;
 //   * move meta.schema_version to 14 without moving the revision, so
 //     db/store.ts's StaleSchemaError refuses a tab still running the v13 bundle
 //     -- which has no `projectNames` -- before its autosave erases the list;

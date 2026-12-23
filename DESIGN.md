@@ -434,7 +434,7 @@ instrument.
 capped at 1800. **The frame never depends on what a page holds**: at 2560+ every
 route takes the wide frame (`--page-wide`) and anything that is not a two-region
 grid caps at 1800 and aligns left, leaving the right empty. It used to widen
-only for a page containing `.layout`, so Data & Settings, the plans timeline and
+only for a page containing `.layout`, so Data & Settings and
 the plans loading state rendered 752px narrower and 376px further right than
 the page before them (docs/audits/2026-12-layout-alignment-audit.md). `.band__cols` — copy left, figures right, same 1800 cap, for any
 band **outside** `.layout` that holds a table. `.meas` — 1240, for a reference
@@ -713,7 +713,7 @@ never truncate. Nothing is auto-placed: every item sets its row and column.
 **The view switch** (`SegSwitch`, `.seg-switch`; `.team-head`, `.plans-head`). A
 page that answers one question from two or three sides swaps its body rather
 than stacking it: Team is Gap by skill | Weekly roster, Delivery Monitor is Burn |
-Mapping (plus Timeline | Links while planning is on, `plansFeatures.ts`). The switch sits on the section claim's row, left-aligned at
+Mapping. The switch sits on the section claim's row, left-aligned at
 every width and wrapping under the claim when it must, never pushed to the far
 edge where a 3440 reader loses it. The choice lives in `?view=` and moves with
 `router.replace(…, { scroll: false })`, so a link opens the view it names and
@@ -727,20 +727,10 @@ and the hairline colour behind the gaps never shows as an empty grey tile. A
 secondary action is a text link whatever element it renders: `.hero__link`
 resets the UA button, which otherwise read as disabled.
 
-**The Gantt** (`.pt-grid`, `.pt-bar--*`). The sticky gutter, on a weekly axis:
-a column per Monday (`--pt-col-min` 30px), a gutter of `clamp(200px, 20vw,
-320px)`, and month bands over the week ticks. The year prints on the first band
-wide enough to hold it and on every January; a one-week band drops to the tick
-size. Status is fill **and** shape: done is solid, in progress fills to its
-percentage, not started is an outline, on hold is the hatch, and a phase is a
-thin span bar. Late is a word in a keyline chip, on leaf tasks only — a phase is
-late only through its tasks. The axis is built from every task, so collapsing a
-phase or hiding done work never moves a bar.
-
 **The burn-up** (`.pb-chart`, `.pb-line--*`, `.pb-rule--*`). The one dominant
 element of the Burn view: hand-drawn SVG at its measured width (ResizeObserver),
 in the rail from 1400px and above the ledger below it. Series differ by dash, not
-hue: actual is solid, and planned (with planning on) dotted. There is no forecast
+hue: actual is solid. There is no forecast
 line: the user judged backlog and forecast the same question. Backlog and quote are
 horizontal rules labelled in text; today and plan end are vertical rules whose
 labels sit in the top margin, where no rule label can land on them. The figure
@@ -760,26 +750,6 @@ so a drop opens a docked confirm bar that states the stories and SP it moves;
 unlinking returns to a state the reader already knew, so it applies at once with
 Undo. Every drag has a keyboard twin (Connect…). Lines are measured from node
 rects in a layout effect and a ResizeObserver.
-
-**The link board** (`.pl-cols`, `.pl-trayscroll`, `.pl-tchip`), parked with planning. Three columns,
-`repeat(auto-fit, minmax(260px, 1fr))`: plans as drop targets, the selected
-plan's links, and the quotation tray. The tray scrolls inside
-`min(70vh, 760px)` and is focusable, so thirty quotations do not make a page and
-a viewer can still scroll it from the keyboard. Every drag has a button twin —
-"Link to <plan>" on each tray row, × on each link — and a quotation already on
-the selected plan says "On <plan>" in ink rather than offering a disabled button.
-Viewers get no grip and no drag. The drag carries its own MIME type
-(`application/x-cockpit-project`), so a drop is accepted on the data, not on
-React state that may not have rendered yet.
-
-**The report in a rail** (`.pl-rail`, `.pl-rep`, `.pl-tbl`). The skill-table
-rule again: the navy `.rail` claim states the drift in one sentence ("12 stories
-match no project, 40 MD unattributed"), and the tables sit in a plain card
-beneath it. Unmatched stories are listed by their whole SET of tags, one row per
-set with a total, and stories with no tag at all on their own line: rows that add
-up to the claim. One row per tag counted a three-tag story three times and made
-each co-tag look like the one to fix. Figure columns never wrap from their unit;
-the name column takes the slack.
 
 **The editable Gantt (Project Planning, `/timelines`)** (`.tl-*`, contract in
 [`docs/timelines/design.md`](docs/timelines/design.md)). One scroller holds both

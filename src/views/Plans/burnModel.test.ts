@@ -1,16 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type {
-  BurnRate,
-  DevopsExport,
-  DevopsItem,
-  PlanExport,
-  PlanProject,
-  PlanSources,
-  PlanTask,
-  SourceImport,
-} from '@/domain/plan';
+import type { BurnRate, DevopsExport, DevopsItem, PlanSources, SourceImport } from '@/domain/plan';
 import { fxProject } from '@/test/fixtures';
 import {
   burnHead,
@@ -23,7 +14,6 @@ import {
   formatSP,
   isProvisional,
   ledgerSections,
-  leafProgress,
   matchedByText,
   monthTicks,
   niceTicks,
@@ -53,28 +43,6 @@ const story = (id: string, tags: string[], over: Partial<DevopsItem> = {}): Devo
   ...over,
 });
 
-const task = (id: string, start: string, end: string, over: Partial<PlanTask> = {}): PlanTask => ({
-  id,
-  level: 2,
-  name: id,
-  owner: '',
-  start,
-  end,
-  status: 'not-started',
-  pct: 0,
-  leaf: true,
-  deps: [],
-  ...over,
-});
-
-const plan = (id: string, end: string, tasks?: PlanTask[]): PlanProject => ({
-  id,
-  name: `Plan ${id}`,
-  lead: '',
-  closed: false,
-  tasks: tasks ?? [task(`${id}-t`, '2026-10-01', end)],
-});
-
 const devops = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> => ({
   id: `d-${at}`,
   kind: 'devops',
@@ -84,22 +52,10 @@ const devops = (at: string, items: DevopsItem[]): SourceImport<DevopsExport> => 
   payload: { kind: 'devops', columns: [], items },
 });
 
-const planImport = (projects: PlanProject[]): SourceImport<PlanExport> => ({
-  id: 'p-1',
-  kind: 'plan',
-  importedAt: '2026-12-01T09:00:00.000Z',
-  importedBy: null,
-  sourceLabel: 'plans.html',
-  payload: { kind: 'plan', savedAt: '2026-12-01', rev: 1, projects },
-});
-
-const sources = (
-  plans: PlanProject[] | null,
-  latest: SourceImport<DevopsExport> | null,
-): PlanSources => ({
-  plan: plans ? planImport(plans) : null,
+const sources = (latest: SourceImport<DevopsExport> | null): PlanSources => ({
+  plan: null,
   devops: latest,
-  history: { plan: plans ? [planImport(plans)] : [], devops: latest ? [latest] : [] },
+  history: { plan: [], devops: latest ? [latest] : [] },
 });
 
 const projects = [
@@ -120,35 +76,30 @@ const projectMD = new Map([
 const baseState = {
   projects,
   projectNames: [],
-  planLinks: [] as { projectId: string; planId: string }[],
   tagRules: [],
   deliveryConfig: { mdPerSp: 1 },
   burnArchive: [] as { projectName: string }[],
 };
 
 /** Harbour is over quote, Lumen has stories and room, Quarry and Northwind are
- *  quiet. As of 2026-12-16, planning off. A plan and a link are offered and ignored. */
-function overModel(over: Partial<typeof baseState> = {}, planning?: boolean): PlansModel {
+ *  quiet. As of 2026-12-16. */
+function overModel(over: Partial<typeof baseState> = {}): PlansModel {
   const items = [
     story('s1', ['HARBOUR'], { state: 'Closed', closedDate: '2026-12-01' }),
     ...['s2', 's3', 's4', 's5', 's6', 's7'].map((id) => story(id, ['HARBOUR'])),
     story('s8', ['Lumen'], { effort: 2 }),
   ];
   return buildPlansModel({
-    sources: sources(
-      [plan('A', '2026-12-31'), plan('B', '2027-01-31')],
-      devops('2026-12-16', items),
-    ),
-    state: { ...baseState, planLinks: [{ projectId: 'h1', planId: 'A' }], ...over },
+    sources: sources(devops('2026-12-16', items)),
+    state: { ...baseState, ...over },
     projectMD,
     today: '2026-12-17',
-    planning,
   });
 }
 
 function modelWith(items: DevopsItem[], quoteIds: string[] = ['h1']): PlansModel {
   return buildPlansModel({
-    sources: sources(null, devops('2026-12-16', items)),
+    sources: sources(devops('2026-12-16', items)),
     state: { ...baseState, projects: projects.filter((p) => quoteIds.includes(p.id)) },
     projectMD,
     today: '2026-12-17',
@@ -188,7 +139,7 @@ describe('burnHead', () => {
 
   it('claims the burn needs an extract when none is imported', () => {
     const m = buildPlansModel({
-      sources: sources(null, null),
+      sources: sources(null),
       state: baseState,
       projectMD,
       today: '2026-12-17',
@@ -205,7 +156,7 @@ describe('burnHead', () => {
     expect(html).toMatch(/<a href="\/plans\/settings#devops-conversion"[^>]*>change<\/a>/);
 
     const none = buildPlansModel({
-      sources: sources(null, null),
+      sources: sources(null),
       state: baseState,
       projectMD,
       today: '2026-12-17',
@@ -215,24 +166,17 @@ describe('burnHead', () => {
 });
 
 describe('ledgerSections and quietLine', () => {
-  it('folds quiet rows and lists them by name; plans are ignored with planning off', () => {
+  it('folds quiet rows and lists them by name', () => {
     const m = overModel();
-    expect(m.plans).toEqual([]);
     const s = ledgerSections(m);
     expect(s.rows.map((r) => r.label)).toEqual(['Harbour', 'Lumen']);
     expect(s.quiet.map((r) => r.label)).toEqual(['Northwind', 'Quarry']);
-    expect(s.notLinked).toEqual([]);
     expect(quietLine(s.quiet)).toEqual({ count: 2, names: 'Northwind, Quarry' });
-  });
-
-  it('separates unlinked plans only when planning is on', () => {
-    const s = ledgerSections(overModel({}, true));
-    expect(s.notLinked.map((r) => r.label)).toEqual(['Plan B']);
   });
 
   it('counts tranches as quotations: two quotations, one name', () => {
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', [])),
+      sources: sources(devops('2026-12-16', [])),
       state: {
         ...baseState,
         projects: [fxProject('a1', { name: 'Atlas' }), fxProject('a2', { name: 'Atlas' })],
@@ -245,7 +189,7 @@ describe('ledgerSections and quietLine', () => {
 
   it('lists every quotation as a row, folding nothing, when no extract is imported', () => {
     const m = buildPlansModel({
-      sources: sources(null, null),
+      sources: sources(null),
       state: baseState,
       projectMD,
       today: '2026-12-17',
@@ -274,18 +218,6 @@ describe('row wording', () => {
     expect(formatNum(115.5)).toBe('115.5');
     expect(formatNum(12)).toBe('12');
     expect(formatSP(115.5)).toBe('115.5 SP');
-  });
-
-  it('counts leaf tasks done of total', () => {
-    const p = plan('A', '2026-12-31', [
-      task('phase', '2026-10-01', '2026-12-31', { leaf: false, status: 'in-progress' }),
-      task('t1', '2026-10-01', '2026-11-01', { status: 'done' }),
-      task('t2', '2026-11-01', '2026-12-01', { status: 'done' }),
-      task('t3', '2026-12-01', '2026-12-31'),
-      task('t4', '2026-12-01', '2026-12-31', { status: 'in-progress' }),
-    ]);
-    expect(leafProgress(p)).toEqual({ done: 2, total: 4, pct: 50 });
-    expect(leafProgress(plan('E', '2026-12-31', []))).toEqual({ done: 0, total: 0, pct: 0 });
   });
 });
 
@@ -393,7 +325,7 @@ describe('the stories behind a row', () => {
       story('s2', ['HARBOUR'], { effort: 5 }),
     ];
     const m = buildPlansModel({
-      sources: sources(null, devops('2026-12-16', items)),
+      sources: sources(devops('2026-12-16', items)),
       state: { ...baseState, deliveryConfig: { mdPerSp: 1.5 } },
       projectMD,
       today: '2026-12-17',

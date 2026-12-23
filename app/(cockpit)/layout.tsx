@@ -14,7 +14,7 @@
 // able to cause a database read, and -- the one that actually bites -- an
 // unreachable or EMPTY store would take the login page down with it. That is
 // exactly the deployment where someone needs to sign in and read
-// "run npm run push:live" (app/boot-gate.tsx has that chain). The gate must not
+// "restore the database" (app/boot-gate.tsx has that chain). The gate must not
 // depend on the thing it is gating.
 //
 // `force-dynamic` because the store is the source of truth for a shared editor:
@@ -87,7 +87,7 @@ export default async function CockpitLayout({ children }: { children: React.Reac
   // AND IT IS NOT THE LAST CHECK EITHER. Each page carries its own
   // `<GuardedPage>` for its own page (app/guarded-page.tsx), because whether
   // Next re-executes this layout on a client navigation is a framework
-  // scheduling detail; app/guarded.tsx has that argument in full.
+  // scheduling detail; app/guarded-page.tsx has that argument in full.
   //
   // OUTSIDE `<Suspense>` AND ABOVE `BootGate`, so a request that will be
   // refused does not cause a snapshot read on its way to being refused -- which

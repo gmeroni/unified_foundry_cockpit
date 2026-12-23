@@ -153,7 +153,7 @@ test.describe('a pending self-registration', () => {
 
       // AND THE COCKPIT DID NOT RENDER ON THE WAY. `toHaveURL` alone would pass
       // if the layout had already streamed the app shell -- which is exactly
-      // what putting `<Guarded>` INSIDE app/(cockpit)/layout.tsx's `<Suspense>`
+      // what putting `<GuardedSurface>` INSIDE app/(cockpit)/layout.tsx's `<Suspense>`
       // would cause, and the reason it is outside it.
       await expect(page.getByRole('navigation')).toHaveCount(0);
       await expect(landmark(page, route)).toHaveCount(0);
@@ -237,7 +237,7 @@ test.describe('a viewer', () => {
       page.getByRole('heading', { name: 'This one needs a different role' }),
     ).toBeVisible();
 
-    // AND NO PART OF THE PANEL CAME WITH IT. `Guarded` returns `children`
+    // AND NO PART OF THE PANEL CAME WITH IT. `GuardedAdmin` returns `children`
     // unrendered on refusal, so app/admin/page.tsx is never invoked and
     // `listAppUsers` is never called -- no row, and no email address, reaches
     // this document.
@@ -503,16 +503,16 @@ test.describe('revoking a live editor', () => {
 
       // ------------------------------------------------------------------
       // AND A CLIENT-SIDE NAVIGATION, WITH NO RELOAD. This half is what proves
-      // the per-page `<Guarded>` is load-bearing.
+      // the per-page `<GuardedPage>` is load-bearing.
       //
-      // app/guarded.tsx's header states plainly what could not be verified:
+      // app/guarded-page.tsx's header states plainly what could not be verified:
       // whether Next re-executes a shared layout for a navigation between two
       // of its own children is a framework scheduling detail. If it does not,
       // then app/(cockpit)/layout.tsx's check ran on the first document and
       // four of every five navigations would produce a payload -- inside a
       // provider tree carrying the client dataset -- that no check ever saw.
       // Clicking a nav link is exactly that navigation, and the assertion holds
-      // whichever way the framework behaves. It fails if `<Guarded>` is removed
+      // whichever way the framework behaves. It fails if `<GuardedPage>` is removed
       // from the pages.
       // ------------------------------------------------------------------
       await page.getByRole('navigation').getByRole('link', { name: NAV_LABEL.demand }).click();

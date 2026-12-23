@@ -73,7 +73,6 @@ export function mapModel(
   over: { items?: DevopsItem[] | null; rules?: TagRule[]; mdPerSp?: number } = {},
 ): PlansModel {
   return fixtureModel({
-    planning: false,
     projects: MAP_PROJECTS,
     md: MAP_MD,
     items: over.items === undefined ? MAP_ITEMS : over.items,

@@ -148,7 +148,7 @@ describe('the states catalogue', () => {
     expect(screen.getByText(/This page hit a bug/)).toBeInTheDocument();
     // BootFailed, including the one remedy sentence this repo wrote.
     expect(screen.getByText(/The cockpit did not open/)).toBeInTheDocument();
-    expect(screen.getByText(/npm run push:live/)).toBeInTheDocument();
+    expect(screen.getByText(/Neon point-in-time restore/)).toBeInTheDocument();
     // BootPending's live region. The skeleton bars are aria-hidden, so the
     // words are the only thing a reader is given and the only thing to assert.
     //

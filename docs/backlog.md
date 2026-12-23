@@ -318,11 +318,10 @@ oracle:live` is byte-identical before and after a project is marked.
   so the condition has a name and is cheap to ask for, and the store guard
   (`StaleSchemaError`) stops the app from producing one. Nothing SURFACES it.
   _Accept:_ pick one — the Capacity view renders a warning when
-  `orphanAllocations` is non-empty, or `npm run check:fidelity` refuses on it,
-  or both. A test proves the warning appears on the exact shape from this
+  `orphanAllocations` is non-empty, or both. A test proves the warning appears on the exact shape from this
   incident (cells in Q3.26, membership only in Q4.26). _Files:_
   `src/engine/capacity.ts` (the helper is written and tested),
-  `src/views/Capacity/index.tsx`, `scripts/check-live-fidelity.mjs`.
+  `src/views/Capacity/index.tsx`.
 
 - **Nothing re-runs a migration's backfill if a client overwrites it.**
   `0003_resource_quarter` applied cleanly on 2026-09-10 and its 31 rows were
@@ -422,8 +421,8 @@ building it.
 ### Planned
 
 - **F1 — The Delivery page reads Timelines boards as its plans.** After plans-v2 is
-  settled, board links replace `plan_link`, and the parked plan-export parser
-  (`parsePlanExport`), the parked TimelineGrid and plan-export storage retire.
+  settled, board links replace `plan_link`, and plan-export storage retires. The plan-export
+  parser and the Delivery page's Timeline and Links views are already gone (W2b).
   `src/engine/timelines/commercial.ts` adopts `toManDays` and the burn archive. All
   burn coupling is in that one adapter, so this is the only file whose maths moves.
 - **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A
