@@ -1,7 +1,7 @@
 'use client';
 
 // The boundary for everything under the root layout that has no more specific
-// one: a throw from app/(cockpit)/layout.tsx itself (the `<Guarded>` role
+// one: a throw from app/(cockpit)/layout.tsx itself (the `<GuardedSurface>` role
 // check, or anything else above BootGate), from app/no-access/page.tsx or
 // app/denied/page.tsx, or from app/not-found.tsx. A throw from any of the six views is caught first by its
 // OWN error.tsx (app/(cockpit)/*/error.tsx and app/(cockpit)/error.tsx) and
@@ -41,7 +41,7 @@
 //     exactly where they were. This is the branch StateProvider's own comment
 //     names, "an error boundary remounting the tree".
 //   * THE APP HAD NOT BOOTED -- a throw from this layout's own body (the
-//     `<Guarded>` role check), from a refusal page, or from
+//     `<GuardedSurface>` role check), from a refusal page, or from
 //     app/not-found.tsx, all of which are listed at the top of this file. Here `adopted` is still
 //     `false`, AppTree's chunk may never have loaded, and a later successful
 //     render WILL adopt for the first time. No edit is lost because there were

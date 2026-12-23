@@ -427,10 +427,10 @@ views and nothing else.
 
 **The session AND the role are checked before the store is touched.**
 [`app/(cockpit)/layout.tsx`](<../app/(cockpit)/layout.tsx>) wraps `<BootGate>`
-in `<Guarded required="viewer">`, so a request that will be refused — no
+in `<GuardedSurface surface="cockpit">`, so a request that will be refused — no
 session, no passkey, still `pending`, or revoked — causes no database read on
 its way to being refused. Each of the six pages carries the same guard, for
-the reason `app/guarded.tsx` gives. The ~124 KB of client data this render
+the reason `app/guarded-page.tsx` gives. The ~124 KB of client data this render
 inlines into the RSC payload is the same payload `/api/state` returns, behind
 the same second check rather than behind `proxy.ts` alone.
 

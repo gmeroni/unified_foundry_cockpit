@@ -40,20 +40,9 @@ import { CARBON_EXEMPT, formatFail, measure, settle } from './contrast-probe.mjs
 
 const BASE = process.env.MOCKUP_BASE ?? 'http://127.0.0.1:4321';
 
-// TWO DECKS LIVE HERE AT ONCE, on purpose. The first eight are the drenched
-// Carbon direction; the *-stripi screens are the direction that replaced it.
-// Both are checked until one is deleted, because an unchecked deck in the repo
-// is a deck somebody will copy from. Each entry 404s harmlessly until built.
+// The *-stripi screens are the live design direction. Each entry 404s harmlessly
+// until built.
 const ALL = [
-  '01-overview',
-  '02-capacity',
-  '03-estimates',
-  '04-roadmap',
-  '05-contract',
-  '06-data',
-  '07-states',
-  '08-system',
-  'index', // was missing, so the index had never been checked at all
   '01-overview-stripi',
   '02-capacity-stripi',
   '03-estimates-stripi',
@@ -64,13 +53,6 @@ const ALL = [
   '08-system-stripi',
   'index-stripi',
 ];
-// 03-estimates-cohere is NOT in the sweep, and that is a decision rather than
-// an oversight. It is the losing candidate from the bake-off, kept as dated
-// evidence of why the other one won, and it fails six pairs drawn straight
-// from Cohere's own published tokens — coral at 2.21, muted at 2.57, slate at
-// 3.81. Those failures are the evidence. Leaving it in ALL would mean a bare
-// run of this gate is permanently red, and a gate that is always red is a gate
-// nobody reads. Check it deliberately: `node design/contrast.mjs 03-estimates-cohere`.
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 
 const browser = await chromium.launch();

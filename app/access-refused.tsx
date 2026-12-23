@@ -1,7 +1,7 @@
 // The two refusals that render WHERE THE READER ALREADY IS, rather than
 // sending them somewhere.
 //
-// app/guarded.tsx is the four-way switch; these are two of its arms. The other
+// app/guarded-page.tsx and app/admin/admin-decision.tsx are the switches; these are two of their arms. The other
 // two are redirects to terminal pages -- `/denied` and `/no-access` -- because
 // they are answers about the SESSION and hold for as long as it lives. These
 // two are answers about THIS PAGE. A viewer who followed a link to the admin
@@ -35,11 +35,10 @@
 // one is critical.
 
 import Link from 'next/link';
-import type { ModuleId } from '../db/modules.ts';
 import type { Requirement } from '../db/roles.ts';
 import { StatePage } from './state-page';
 
-// Both of these render with NO chrome above them. `Guarded` sits outside
+// Both of these render with NO chrome above them. `GuardedSurface` sits outside
 // app/(cockpit)/layout.tsx's `<Suspense>`, so a refused request never reaches
 // BootGate, never reaches AppProviders, and therefore never mounts AppShell --
 // there is no nav bar here to push off-screen, which is why `.state-page`
@@ -81,46 +80,6 @@ export function AccessRefused({
             Back to the cockpit
           </Link>
         </div>
-      </section>
-    </StatePage>
-  );
-}
-
-/** What a module is called to the person refused it. One entry per ModuleId. */
-const MODULE_NAME: Record<ModuleId, string> = { timelines: 'Project Planning' };
-
-/**
- * A signed-in account asking for a module it has no grant on.
- *
- * SAME REGISTER AS `AccessRefused`: a fact, not a failure, and no word about
- * approval or about who the administrators are. The way out depends on what the
- * reader may see: the cockpit link appears ONLY when their role reads it, so a
- * Timelines-only account is not sent to a page that would refuse them again.
- */
-export function AccessRefusedModule({
-  module,
-  canReadCockpit,
-  landmark = true,
-}: {
-  module: ModuleId;
-  canReadCockpit: boolean;
-  landmark?: boolean;
-}) {
-  return (
-    <StatePage landmark={landmark}>
-      <section className="card state-panel">
-        <p className="eyebrow state-panel__kind">Not you</p>
-        <h1 className="state-panel__h">{MODULE_NAME[module]} needs an access grant</h1>
-        <p className="state-panel__p">
-          You don&rsquo;t have access to {MODULE_NAME[module]}. Ask an admin to grant it.
-        </p>
-        {canReadCockpit ? (
-          <div className="state-panel__cta">
-            <Link className="ui-btn ui-btn--sm ui-btn--primary" href="/">
-              Back to the cockpit
-            </Link>
-          </div>
-        ) : null}
       </section>
     </StatePage>
   );
