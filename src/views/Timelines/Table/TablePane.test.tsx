@@ -407,6 +407,19 @@ describe('editing', () => {
     expect(rowName(h, 'b')).toBe('Xyz');
   });
 
+  it('replaces a date when typing a character on a Start cell, with the calendar closed', async () => {
+    const { user, h } = await mount();
+    cell('a', 'start').focus();
+    await user.keyboard('1');
+    const input = screen.getByRole('textbox', { name: 'Start' });
+    expect(input).toHaveValue('1');
+    expect(input).toHaveFocus();
+    expect(screen.queryByRole('dialog', { name: 'Choose start' })).toBeNull();
+    // The caret sits after the seed, so the next keys append instead of replacing.
+    await user.keyboard('0 Feb 2026{Enter}');
+    expect(h.store.getState().rows.get('a')?.start).toBe('2026-02-10');
+  });
+
   it('cancels on Escape without writing', async () => {
     const { user, h } = await mount();
     cell('a', 'name').focus();
