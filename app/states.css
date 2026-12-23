@@ -3,7 +3,7 @@
  * this", or "there is nothing here yet".
  *
  * ITS SUBJECTS ARE ROUTES, NOT VIEWS, which is why it sits in app/ rather than
- * src/views/: app/error.tsx, app/global-error.tsx, the six per-route
+ * src/features/: app/error.tsx, app/global-error.tsx, the six per-route
  * boundaries, app/not-found.tsx, app/access-refused.tsx, app/denied,
  * app/no-access, app/admin, and src/components/Boot.tsx. Imported from
  * app/globals.css in one line, after the ui/ block and before the view sheets,

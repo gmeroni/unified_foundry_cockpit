@@ -45,17 +45,11 @@
     "vitest.config.ts",
     "vitest.setup.ts",
     "eslint.config.js",
-    // The src/ files that read a stylesheet off disk with node:fs. They are
-    // Node programs that happen to live beside the components they measure,
-    // and tsconfig.browser.json excludes them -- see the note there.
-    "src/test/cssColor.node.ts",
-    "src/components/saveStatusContrast.node.test.ts",
-    // The plan importers' tests read their fixtures with node:fs too.
-    "src/importers/parseDevopsCsv.node.test.ts",
-    "src/engine/devopsMatch.node.test.ts",
-    "src/engine/burn.node.test.ts",
-    "src/components/ui/primitiveContrast.node.test.ts",
-    "src/features/roadmap/roadmapLabelContrast.node.test.ts",
-    "src/features/timelines/gantt/legend.node.test.ts"
+    // The src/ files that read a file off disk with node:fs (stylesheets,
+    // import fixtures). They are Node programs that happen to live beside the
+    // code they measure; R6 names them *.node.ts / *.node.test.ts, and
+    // tsconfig.browser.json excludes the same pair -- see the note there.
+    "src/**/*.node.ts",
+    "src/**/*.node.test.ts"
   ]
 }

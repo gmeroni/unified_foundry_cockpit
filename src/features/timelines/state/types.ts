@@ -300,7 +300,7 @@ export interface WorkspaceCommands {
 
 export type WorkspaceStore = WorkspaceState & WorkspaceCommands;
 
-/** Everything a view announces through toasts. src/views subscribes. */
+/** Everything a view announces through toasts. The screens under src/features/timelines subscribe. */
 export type TimelinesEvent =
   | {
       kind: 'conflict';

@@ -28,7 +28,7 @@
 // persisted there would move money. A roadmap sorts by when things start.
 //
 // Lowercase .ts and not a helper inside index.tsx on purpose: vitest.config.ts
-// counts `src/views/**/*.ts` for coverage and not `.tsx`, so logic that lives in
+// counts `src/features/**/*.ts` for coverage and not `.tsx`, so logic that lives in
 // a component is logic nothing makes you test.
 
 import {

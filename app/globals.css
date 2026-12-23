@@ -74,7 +74,7 @@
 @import '../src/components/ui/page.css';
 
 /* ---- The refusal surfaces: error, not-found, admin ----
-   app/ routes rather than entries in src/views/, so the sheet is co-located
+   app/ routes rather than entries in src/features/, so the sheet is co-located
    with them. Near-inert wherever it sits — a refusal surface and a view never
    render together — so it takes the position that makes it findable instead. */
 @import './states.css';
