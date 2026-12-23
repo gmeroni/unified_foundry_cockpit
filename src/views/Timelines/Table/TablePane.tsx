@@ -856,6 +856,7 @@ export function TablePane({
       leafCount,
       tagSuggestions,
       compactStatus: layout === 'split',
+      colourBy: prefs.colourBy,
       commit: stable.commit,
       refuse: stable.refuse,
       clearError: stable.clearError,
@@ -877,6 +878,7 @@ export function TablePane({
       leafCount,
       tagSuggestions,
       layout,
+      prefs.colourBy,
     ],
   );
 

@@ -418,6 +418,94 @@ test.describe('every rendered pixel behind every glyph', () => {
     }
   });
 
+  // THE STATUS HUES (RQ-0006) ARE NON-TEXT, WCAG 1.4.11: 3:1.
+  //
+  // The sweep above scores text, and a bar or a status icon is not text. Colour by:
+  // Status (the default) paints every bar, bracket, milestone and table status icon in
+  // one of four hues, so each is measured here against every row ground design.md §2.2
+  // names (surface, surface-2, hover, selected, weekend), plus the In progress / On
+  // hold track a fill sits on. The hues alias checked group tokens in tokens.css; this is the
+  // check that the alias still points at a passing value after anyone edits either.
+  //
+  // RESOLVED BY THE BROWSER, NOT BY HAND. Each token is painted into a 1x1 canvas and
+  // read back, so light-dark() and color-mix() resolve exactly as they do on the bar.
+  test.describe('the Timelines status hues', () => {
+    test.use({ storageState: STORAGE_STATE.admin });
+
+    for (const theme of THEMES) {
+      test(`every status hue clears 3:1 on every row ground, in ${theme}`, async ({
+        page,
+        playwright,
+        baseURL,
+      }) => {
+        const api = await timelinesApi(playwright, baseURL as string, 'admin');
+        const board = await seedTlBoard(api, `Harbour Hues ${theme} ${Date.now().toString(36)}`);
+        await applyTheme(page, theme);
+        await page.goto(`${TIMELINES_URL}/${board.id}`);
+        await expect(page.locator('[data-bar-id]').first()).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await expect(page.locator('.tl-gantt__row[data-hue^="status-"]').first()).toBeAttached();
+
+        const pairs = await page.evaluate<
+          { hue: string; ground: string; ratio: number; fg: number[]; bg: number[] }[]
+        >(`(() => {
+          const host = document.querySelector('.tl-gantt');
+          const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+          const rgb = (css) => {
+            const el = document.createElement('span');
+            el.style.color = css;
+            host.appendChild(el);
+            const c = getComputedStyle(el).color;
+            el.remove();
+            ctx.clearRect(0, 0, 1, 1);
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, 1, 1);
+            ctx.fillStyle = c;
+            ctx.fillRect(0, 0, 1, 1);
+            return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+          };
+          const lum = ([r, g, b]) => {
+            const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+            return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+          };
+          const ratio = (a, b) => {
+            const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+            return (x + 0.05) / (y + 0.05);
+          };
+          const grounds = {
+            surface: 'var(--c-surface)',
+            hover: 'var(--tl-row-hover)',
+            selected: 'var(--tl-row-selected)',
+            surface2: 'var(--c-surface-2)',
+            weekend: 'var(--tl-weekend)',
+          };
+          const out = [];
+          for (const h of ['todo', 'prog', 'done', 'hold']) {
+            const token = 'var(--tl-status-' + h + ')';
+            const fg = rgb(token);
+            const all = { ...grounds, track: 'color-mix(in srgb, ' + token + ' 22%, var(--c-surface))' };
+            for (const [name, css] of Object.entries(all)) {
+              const bg = rgb(css);
+              out.push({ hue: h, ground: name, ratio: Math.round(ratio(fg, bg) * 100) / 100, fg, bg });
+            }
+          }
+          return out;
+        })()`);
+
+        expect(pairs, 'four hues on six grounds').toHaveLength(24);
+        // A dead probe reads every colour as the white it paints first.
+        expect(new Set(pairs.map((p) => p.fg.join(','))).size, 'four distinct hues').toBe(4);
+        console.log(
+          `contrast · status hues · ${theme}: lowest ${Math.min(...pairs.map((p) => p.ratio))}`,
+        );
+        const fails = pairs
+          .filter((p) => p.ratio < 3)
+          .map((p) => `${p.hue} on ${p.ground}: ${p.ratio} (${p.fg} on ${p.bg})`);
+        expect(fails, `status hues under 3:1 in ${theme}`).toEqual([]);
+      });
+    }
+  });
+
   // THE GATE CHECKED AGAINST A FIXTURE WHOSE ANSWER IS KNOWN.
   //
   // Everything above can pass because the application is clean or because the

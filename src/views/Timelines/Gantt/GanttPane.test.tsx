@@ -40,10 +40,11 @@ interface PaneHarnessProps {
   setPrefs(patch: Partial<ViewPrefs>): void;
   onOpenItem(id: string): void;
   apiRef: { current: GanttApi | null };
+  over?: Partial<ViewPrefs>;
 }
 
-function PaneHarness({ canEdit, setPrefs, onOpenItem, apiRef }: PaneHarnessProps) {
-  const prefs = useMemo(() => defaultViewPrefs(), []);
+function PaneHarness({ canEdit, setPrefs, onOpenItem, apiRef, over }: PaneHarnessProps) {
+  const prefs = useMemo(() => ({ ...defaultViewPrefs(), ...over }), [over]);
   const model = useRowModel(prefs, canEdit);
   const scroller = useRef<HTMLDivElement>(null);
   return (
@@ -62,7 +63,7 @@ function PaneHarness({ canEdit, setPrefs, onOpenItem, apiRef }: PaneHarnessProps
   );
 }
 
-async function mount(h: Harness, canEdit: boolean) {
+async function mount(h: Harness, canEdit: boolean, over?: Partial<ViewPrefs>) {
   const ws = createWorkspaceStore({ api: h.server.api, bus: h.bus });
   await ws.getState().load();
   const setPrefs = vi.fn();
@@ -76,6 +77,7 @@ async function mount(h: Harness, canEdit: boolean) {
           setPrefs={setPrefs}
           onOpenItem={onOpenItem}
           apiRef={apiRef}
+          over={over}
         />
       </BoardProvider>
     </WorkspaceProvider>,
@@ -150,6 +152,54 @@ describe('GanttPane: rendering', () => {
     expect(container.querySelector('[data-editable]')).toBeNull();
     expect(container.querySelector('p.tl-gantt__sr')).toBeNull();
     expect(bar(container, 'a')).not.toHaveAttribute('aria-describedby');
+  });
+});
+
+describe('GanttPane: colour by (RQ-0006)', () => {
+  const coloured = () => [
+    row({ id: 'g', level: 1, num: 1, name: 'Discovery', color: 'tl-group-3' }),
+    leaf('a', 'g', 0, 4, { num: 2, name: 'Quay wall', status: 'done', pct: 100 }),
+    leaf('b', 'g', 5, 7, { num: 3, name: 'Harbour intake', status: 'in-progress', pct: 40 }),
+    leaf('c', 'g', 8, 9, { num: 4, name: 'Breakwater', status: 'on-hold', pct: 10 }),
+    leaf('d', 'g', 10, 12, { num: 5, name: 'Crane rail' }),
+  ];
+  const rowBox = (container: HTMLElement, id: string) =>
+    container.querySelector<HTMLElement>(`.tl-gantt__row[data-row-id="${id}"]`);
+
+  it('Status (the default): each row carries its status hue and no group attribute', async () => {
+    const h = await loadedStore(coloured());
+    const { container } = await mount(h, true);
+    expect(rowBox(container, 'a')).toHaveAttribute('data-hue', 'status-done');
+    expect(rowBox(container, 'b')).toHaveAttribute('data-hue', 'status-prog');
+    expect(rowBox(container, 'c')).toHaveAttribute('data-hue', 'status-hold');
+    expect(rowBox(container, 'd')).toHaveAttribute('data-hue', 'status-todo');
+    // The container wears its derived (Auto) status: mixed leaves roll up to In progress.
+    expect(rowBox(container, 'g')).toHaveAttribute('data-hue', 'status-prog');
+    expect(rowBox(container, 'a')).not.toHaveAttribute('data-group');
+    // The shape still carries the status.
+    expect(bar(container, 'a')).toHaveClass('tl-bar--done');
+  });
+
+  it('Group: the data-group output is what it always was, and no data-hue', async () => {
+    const h = await loadedStore(coloured());
+    const { container } = await mount(h, true, { colourBy: 'group' });
+    for (const id of ['g', 'a', 'b', 'c', 'd']) {
+      expect(rowBox(container, id)).toHaveAttribute('data-group', '3');
+      expect(rowBox(container, id)).not.toHaveAttribute('data-hue');
+    }
+  });
+
+  it('Group with an uncoloured group, and None: slate (group 8)', async () => {
+    const h = await loadedStore(rows());
+    const { container } = await mount(h, true, { colourBy: 'group' });
+    expect(rowBox(container, 'a')).toHaveAttribute('data-group', '8');
+    cleanup();
+    const h2 = await loadedStore(coloured());
+    const none = await mount(h2, true, { colourBy: 'none' });
+    for (const id of ['g', 'a', 'b']) {
+      expect(rowBox(none.container, id)).toHaveAttribute('data-group', '8');
+      expect(rowBox(none.container, id)).not.toHaveAttribute('data-hue');
+    }
   });
 });
 

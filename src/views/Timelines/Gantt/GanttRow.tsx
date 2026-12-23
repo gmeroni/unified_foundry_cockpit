@@ -7,10 +7,12 @@
  * re-renders just the rows whose dates, status, selection or focus changed;
  * the geometry is computed here, from those primitives, never stored.
  *
- * SHAPE CARRIES STATUS, THE GROUP COLOUR CARRIES THE SERIES. To start is an
+ * SHAPE CARRIES STATUS, THE HUE FOLLOWS THE COLOUR-BY MODE. To start is an
  * outline, In progress a track filled to %, Completed solid, On hold the fill
- * plus a hatch; every one wears `--tl-bar`, the group's colour. Late is a flag
- * and the end date in deficit ink after the bar, never a bar colour.
+ * plus a hatch; every one wears `--tl-bar`. The row box sets it from `hue`
+ * (engine/timelines/colourBy.ts): a group hue keeps the `data-group` attribute
+ * the board always had, a status hue is `data-hue="status-…"` (RQ-0006). Late
+ * is a flag and the end date in deficit ink after the bar, never a bar colour.
  *
  * NO TEXT ON A FILL. The name sits 6px right of the mark and is aria-hidden; the
  * bar's accessible name already says it, with every other fact.
@@ -23,6 +25,7 @@ import { memo } from 'react';
 import type { CSSProperties } from 'react';
 import type { IsoDate, TlLevel, TlStatus } from '@/domain/timelines';
 import { toDay, workdays } from '@/engine/timelines';
+import type { HueKey } from '@/engine/timelines';
 import { describeBar, formatDay } from './describe';
 import { hitZones } from './drag';
 import { baselineGeometry, markGeometry } from './geometry';
@@ -44,8 +47,8 @@ export interface GanttRowProps {
   num: number;
   owner: string | null;
   workingDays: number | null;
-  /** Group colour 1–8. */
-  group: number;
+  /** The row's hue key from hueFor: 'group-1'..'group-8' or 'status-todo'|'-prog'|'-done'|'-hold'. */
+  hue: HueKey;
   critical: boolean;
   selected: boolean;
   /** The one bar with tabindex 0 (roving). */
@@ -64,6 +67,10 @@ export interface GanttRowProps {
 }
 
 const px = (n: number): string => `${Math.round(n * 100) / 100}px`;
+
+/** 'group-3' to '3', the attribute gantt.css has always keyed on; nothing for a status hue. */
+const groupOf = (hue: HueKey): string | undefined =>
+  hue.startsWith('group-') ? hue.slice(6) : undefined;
 
 export const GanttRow = memo(function GanttRow(p: GanttRowProps) {
   const axis = { start: p.axisStart, ppd: p.ppd };
@@ -182,7 +189,8 @@ export const GanttRow = memo(function GanttRow(p: GanttRowProps) {
     <div
       className="tl-gantt__row"
       data-row-id={p.rowId}
-      data-group={p.group}
+      data-group={groupOf(p.hue)}
+      data-hue={p.hue.startsWith('status-') ? p.hue : undefined}
       data-level={p.level}
       data-selected={p.selected ? '' : undefined}
       style={{ height: p.height }}

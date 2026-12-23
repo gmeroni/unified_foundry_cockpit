@@ -2,6 +2,7 @@
 
 export * from './baseline';
 export * from './calendar';
+export * from './colourBy';
 export * from './cpm';
 export * from './dates';
 export * from './deps';

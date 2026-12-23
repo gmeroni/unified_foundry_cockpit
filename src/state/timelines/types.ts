@@ -36,7 +36,7 @@ import type {
   TlRowEditable,
   TlWorkspaceSettings,
 } from '@/domain/timelines';
-import type { DateFormat, TlDerived, TlFilter, TlTree } from '@/engine/timelines';
+import type { ColourMode, DateFormat, TlDerived, TlFilter, TlTree } from '@/engine/timelines';
 
 /** Why a request failed, as src/state/planSources.ts classifies it. */
 export type TimelinesFailureCode =
@@ -106,6 +106,8 @@ export interface ViewPrefs {
   sort: SortState | null;
   showDependencies: boolean;
   showCritical: boolean;
+  /** What a bar's hue (and the table's status icon) follows; 'status' by default (RQ-0006). */
+  colourBy: ColourMode;
   baselineId: string | null;
   /** Horizontal scroll per `${view}:${scale}:${zoom}`, in px. Restored on return. */
   scroll: Partial<Record<string, number>>;

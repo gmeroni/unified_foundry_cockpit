@@ -52,6 +52,7 @@ describe('defaults', () => {
       sort: null,
       showDependencies: true,
       showCritical: false,
+      colourBy: 'status',
       baselineId: null,
       scroll: {},
     });
@@ -212,6 +213,26 @@ describe('storage', () => {
     );
     expect(sanitizeUserPrefs({ lastColumns: 'all' }).lastColumns).toBeNull();
     expect(sanitizeUserPrefs({ lastColumns: { hidden: 'ado' } }).lastColumns).toBeNull();
+  });
+
+  it('colourBy: Status by default, junk falls back, a choice round-trips (RQ-0006)', () => {
+    const s = storage({
+      // Stored before RQ-0006: no colourBy at all.
+      [viewPrefsKey('u1', 'old')]: JSON.stringify({ view: 'gantt', zoom: 2 }),
+      [viewPrefsKey('u1', 'bad')]: JSON.stringify({ colourBy: 'owner', zoom: 3 }),
+      [viewPrefsKey('u1', 'num')]: JSON.stringify({ colourBy: 2 }),
+    });
+    expect(loadViewPrefs(s, 'u1', 'old').colourBy).toBe('status');
+    const bad = loadViewPrefs(s, 'u1', 'bad');
+    expect(bad.colourBy).toBe('status');
+    expect(bad.zoom).toBe(3);
+    expect(loadViewPrefs(s, 'u1', 'num').colourBy).toBe('status');
+    for (const mode of ['status', 'group', 'none'] as const) {
+      saveViewPrefs(s, 'u1', 'b1', { ...defaultViewPrefs(), colourBy: mode });
+      expect(loadViewPrefs(s, 'u1', 'b1').colourBy).toBe(mode);
+      // Per board: another board keeps its own default.
+      expect(loadViewPrefs(s, 'u1', 'b9').colourBy).toBe('status');
+    }
   });
 
   it('works with no storage at all', () => {

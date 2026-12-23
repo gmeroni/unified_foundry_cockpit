@@ -877,6 +877,134 @@ test.describe('the Gantt', () => {
 // Item drawer
 // ===========================================================================
 
+test.describe('colour by (RQ-0006)', () => {
+  test('Status gives each status its own bar hue, late keeps its status hue, None is slate', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Colours');
+    // One row per status: the seed has done, in progress and to start; put one on hold.
+    const { rev } = await readTlBoard(api, board.id);
+    await applyTlOps(
+      api,
+      board.id,
+      [
+        {
+          kind: 'row.update',
+          id: board.rows.handover,
+          fields: { status: { from: 'not-started', to: 'on-hold' } },
+        },
+      ],
+      rev,
+    );
+    await openBoard(page, board);
+    const ROWS = {
+      done: board.rows.kickoff,
+      prog: board.rows.reqs,
+      todo: board.rows.audit,
+      hold: board.rows.handover,
+      // In progress and past its end date: late.
+      late: board.rows.notes,
+    };
+    await expect(barOf(page, ROWS.hold)).toBeVisible();
+    // Whole-expression strings, because the e2e tsconfig has no DOM lib. A probe in each
+    // row box reads the resolved --tl-bar, which every mark of the row (bar, milestone or
+    // the Requirements container's bracket) is drawn in; `bars` reads the painted leaf
+    // bar edges, to prove the marks really wear it.
+    const hues = (): Promise<Record<string, string>> =>
+      page.evaluate<Record<string, string>>(`(() => {
+        const ids = ${JSON.stringify(ROWS)};
+        const out = {};
+        for (const [k, id] of Object.entries(ids)) {
+          const box = document.querySelector('.tl-gantt__row[data-row-id="' + id + '"]');
+          if (!box) { out[k] = 'missing'; continue; }
+          const p = document.createElement('span');
+          p.style.color = 'var(--tl-bar)';
+          box.appendChild(p);
+          out[k] = getComputedStyle(p).color;
+          p.remove();
+        }
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--tl-group-8)';
+        document.querySelector('.tl-gantt').appendChild(probe);
+        out.slate = getComputedStyle(probe).color;
+        probe.remove();
+        return out;
+      })()`);
+
+    const status = await hues();
+    expect(new Set([status.done, status.prog, status.todo, status.hold]).size).toBe(4);
+    expect(status.late, 'late is a flag and a word, never a hue').toBe(status.prog);
+    expect(status.todo).toBe(status.slate);
+    await expect(barOf(page, ROWS.done)).toHaveCSS('border-top-color', status.done);
+    await expect(barOf(page, ROWS.hold)).toHaveCSS('border-top-color', status.hold);
+    await expect(barOf(page, ROWS.late)).toHaveCSS('border-top-color', status.prog);
+    await expect(page.locator(`.tl-gantt__row[data-row-id="${ROWS.done}"]`)).toHaveAttribute(
+      'data-hue',
+      'status-done',
+    );
+    // The table's status icon takes the same hue; the word stays body ink.
+    const icon = tableCell(page, ROWS.done, 'status').locator('.tl-status__icon');
+    await expect(icon).toHaveCSS('color', status.done);
+
+    // At the suite's 1280px viewport the toolbar is under 1500, so Colour by is in View.
+    const colourBy = async (label: string) => {
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await page.getByRole('menuitemcheckbox', { name: label }).click();
+    };
+    await colourBy('No colour');
+    await expect
+      .poll(async () => {
+        const h = await hues();
+        return [h.done, h.prog, h.todo, h.hold, h.late].every((c) => c === h.slate);
+      })
+      .toBe(true);
+    await expect(tableCell(page, ROWS.done, 'status').locator('[data-hue]')).toHaveCount(0);
+
+    // Group: the seed's Discovery is group 1, Delivery group 3; status no longer matters.
+    await colourBy('Colour by group');
+    await expect.poll(async () => (await hues()).done).toBe((await hues()).prog);
+    const group = await hues();
+    expect(group.hold).not.toBe(group.done);
+
+    // The choice is the person's, per board: it survives a reload.
+    await page.reload();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Colour by group' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
+  test('the Legend lists the hues for the selected mode, in the Table layout too', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Key');
+    await openBoard(page, board, '?view=table');
+    const legendButton = page.getByRole('button', { name: 'Legend', exact: true });
+    await legendButton.click();
+    const legend = page.getByRole('dialog', { name: 'Legend' });
+    await expect(legend).toBeVisible();
+    await expect(legend.getByText('Colour: status')).toBeVisible();
+    await expect(legend.locator('.tl-legend__list--colours .tl-legend__row')).toHaveText([
+      'To start',
+      'In progress',
+      'Completed',
+      'On hold',
+    ]);
+    await page.keyboard.press('Escape');
+    await page.getByRole('combobox', { name: 'Colour by' }).selectOption('group');
+    await legendButton.click();
+    await expect(legend.locator('.tl-legend__list--colours .tl-legend__row')).toHaveText([
+      SEEDED_ROW_NAMES.gDisc,
+      SEEDED_ROW_NAMES.gBuild,
+    ]);
+  });
+});
+
 test.describe('the item drawer', () => {
   test('Enter on a bar opens it, Escape closes it and focus returns to the bar', async ({
     page,

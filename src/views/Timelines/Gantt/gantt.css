@@ -12,9 +12,12 @@
    a transform to `.tl-gantt__row`: each makes it a stacking context and buries
    the arrows under the next row's band.
 
-   STATUS IS SHAPE, THE GROUP COLOUR IS THE SERIES. Every bar wears `--tl-bar`
-   (the row's group colour, slate by default); outline / track + fill / solid /
-   hatch carry the status. Red never fills a bar.
+   STATUS IS SHAPE, THE HUE FOLLOWS COLOUR BY. Every bar wears `--tl-bar`;
+   outline / track + fill / solid / hatch carry the status. The row box sets
+   `--tl-bar` from the person's Colour by mode (RQ-0006): `data-group` for the
+   group's colour (Group mode, and slate for None), `data-hue="status-…"` for a
+   status hue (Status mode). `.tl-hue--…` sets the same on a legend swatch.
+   Red never fills a bar: late keeps its flag.
 
    THE HATCH IS THE HOUSE HATCH, RE-RESOLVED ON THE MARK. Bars re-point
    `--c-hatch-ink` and `--c-hatch-gap` and then restate `--c-hatch` with the
@@ -398,6 +401,28 @@
 
 .tl-root .tl-gantt__row[data-group='7'] {
   --tl-bar: var(--tl-group-7);
+}
+
+/* Colour by: Status. Each alias in tokens.css is a group hue already checked
+   for 3:1 on every row ground. */
+.tl-root .tl-gantt__row[data-hue='status-todo'],
+.tl-root .tl-hue--status-todo {
+  --tl-bar: var(--tl-status-todo);
+}
+
+.tl-root .tl-gantt__row[data-hue='status-prog'],
+.tl-root .tl-hue--status-prog {
+  --tl-bar: var(--tl-status-prog);
+}
+
+.tl-root .tl-gantt__row[data-hue='status-done'],
+.tl-root .tl-hue--status-done {
+  --tl-bar: var(--tl-status-done);
+}
+
+.tl-root .tl-gantt__row[data-hue='status-hold'],
+.tl-root .tl-hue--status-hold {
+  --tl-bar: var(--tl-status-hold);
 }
 
 /* ---- leaf bars (design.md §4.4) ------------------------------------------------ */
@@ -1044,6 +1069,50 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--sp-5);
+}
+
+/* Legend colour rows: a swatch sets its own `--tl-bar`, over the legend's muted default. */
+.tl-root .tl-hue--group-1 {
+  --tl-bar: var(--tl-group-1);
+}
+
+.tl-root .tl-hue--group-2 {
+  --tl-bar: var(--tl-group-2);
+}
+
+.tl-root .tl-hue--group-3 {
+  --tl-bar: var(--tl-group-3);
+}
+
+.tl-root .tl-hue--group-4 {
+  --tl-bar: var(--tl-group-4);
+}
+
+.tl-root .tl-hue--group-5 {
+  --tl-bar: var(--tl-group-5);
+}
+
+.tl-root .tl-hue--group-6 {
+  --tl-bar: var(--tl-group-6);
+}
+
+.tl-root .tl-hue--group-7 {
+  --tl-bar: var(--tl-group-7);
+}
+
+.tl-root .tl-hue--group-8 {
+  --tl-bar: var(--tl-group-8);
+}
+
+.tl-root .tl-legend__sub {
+  margin: var(--sp-3) 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.tl-root .tl-legend__note {
+  margin: 0;
+  font-size: var(--fs-sm);
 }
 
 /* ---- contrast and forced colours (design.md §9.5) ---------------------------------------- */

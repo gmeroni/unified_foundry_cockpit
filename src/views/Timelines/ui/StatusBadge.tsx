@@ -1,13 +1,20 @@
 'use client';
 
 /**
- * A status as word plus shape: the icon and the word carry it, never colour
- * (design.md section 6.7). `auto` prefixes "Auto · " for a container whose status
- * is computed; `late` adds the flag and the word "Late" in the late ink.
+ * A status as word plus shape: the icon and the word carry it (design.md
+ * section 6.7). `auto` prefixes "Auto · " for a container whose status is
+ * computed; `late` adds the flag and the word "Late" in the late ink.
+ *
+ * `hue` IS OPT-IN AND TOUCHES THE ICON ONLY (RQ-0006). The board table passes
+ * it when the person colours by status: the icon is wrapped in
+ * `.tl-status__icon[data-hue]`, which table.css points at the status token. The
+ * word stays in body ink, so colour is never the only signal and the text's
+ * contrast does not move. Without `hue` the markup is exactly what it was.
  */
 
 import { TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlStatus } from '@/domain/timelines';
+import type { StatusHueKey } from '@/engine/timelines';
 
 export function StatusIcon({ status, size = 14 }: { status: TlStatus; size?: number }) {
   const common = {
@@ -82,6 +89,8 @@ export interface StatusBadgeProps {
   size?: 'sm' | 'md';
   /** Split layout: Late is the flag alone (text hidden visually), the Auto prefix is hidden text. */
   compact?: boolean;
+  /** Colour the icon (only) with this status hue; omit for the monochrome badge. */
+  hue?: StatusHueKey;
 }
 
 export function StatusBadge({
@@ -90,6 +99,7 @@ export function StatusBadge({
   auto = false,
   size = 'sm',
   compact = false,
+  hue,
 }: StatusBadgeProps) {
   // EVERY PART IN THE TITLE, so a truncated or icon-only badge still tells the whole story on hover.
   const title = [auto ? 'Auto' : null, TL_STATUS_LABEL[status], late ? 'Late' : null]
@@ -97,7 +107,13 @@ export function StatusBadge({
     .join(' · ');
   return (
     <span className={`tl-status tl-status--${size}`}>
-      <StatusIcon status={status} />
+      {hue ? (
+        <span className="tl-status__icon" data-hue={hue}>
+          <StatusIcon status={status} />
+        </span>
+      ) : (
+        <StatusIcon status={status} />
+      )}
       <span className="tl-status__word" title={title}>
         {auto ? <span className={compact ? 'tl-sr' : 'tl-status__auto'}>Auto · </span> : null}
         {TL_STATUS_LABEL[status]}

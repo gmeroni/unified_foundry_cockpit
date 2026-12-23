@@ -12,7 +12,8 @@
 // column renamed in a release, a hand-edited value, a zoom of 40. Every field is
 // checked and falls back to its default on its own, so one bad field costs that
 // field and not the person's whole layout. Unknown columns are dropped, zoom is
-// clamped to 0.4..8 and the split width to 160..640.
+// clamped to 0.4..8 and the split width to 160..640; a colourBy that is not
+// one of the three modes (or absent, from before RQ-0006) reads as 'status'.
 //
 // THE URL FILTER WINS. A link carrying filter parameters is a deliberate act (a
 // colleague sent it), the stored filter is a habit. resolveInitialFilter picks
@@ -33,6 +34,7 @@
 // has stored prefs for keeps its own set.
 
 import { TL_STATUSES } from '@/domain/timelines';
+import { isColourMode } from '@/engine/timelines';
 import type { DateFormat, TlFilter } from '@/engine/timelines';
 import type { ColumnKey, SortState, TimeScale, UserPrefs, ViewMode, ViewPrefs } from './types';
 
@@ -92,6 +94,7 @@ export function defaultViewPrefs(): ViewPrefs {
     sort: null,
     showDependencies: true,
     showCritical: false,
+    colourBy: 'status',
     baselineId: null,
     scroll: {},
   };
@@ -215,6 +218,7 @@ export function sanitizeViewPrefs(
     showDependencies:
       typeof raw.showDependencies === 'boolean' ? raw.showDependencies : d.showDependencies,
     showCritical: typeof raw.showCritical === 'boolean' ? raw.showCritical : d.showCritical,
+    colourBy: isColourMode(raw.colourBy) ? raw.colourBy : d.colourBy,
     baselineId: typeof raw.baselineId === 'string' ? raw.baselineId : null,
     scroll: sanitizeScroll(raw.scroll),
   };

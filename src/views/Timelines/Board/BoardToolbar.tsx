@@ -17,12 +17,18 @@
 // would be easy to lose and impossible to undo: sorting by Owner then wanting the
 // order back. While a sort is on, "Sorted by Owner" and its arrow show here in every
 // layout, with a x that returns to board order and, unless it already is ID
-// ascending, "Sort by #". RIGHT GROUP, Split and Gantt views only,
+// ascending, "Sort by #". RIGHT GROUP, Split and Gantt views,
 // after a 1 px seam: zoom, scale, Today, Go to date, Fit, Baseline, then either the
-// inline Critical path and Dependencies toggles with Legend (toolbar 1500 px and
-// wider) or one View menu holding them (narrower). The Legend POPOVER is mounted
-// in both cases (a Modal's scrim would hide the Gantt it decodes, design §6.10);
-// the menu item opens it with showPopover, anchored to the View trigger.
+// inline Colour by select, Critical path and Dependencies toggles with Legend
+// (toolbar 1500 px and wider) or one View menu holding them (narrower). The Legend
+// POPOVER is mounted in both cases (a Modal's scrim would hide the Gantt it
+// decodes, design §6.10); the menu item opens it with showPopover, anchored to the
+// View trigger.
+//
+// THE TABLE LAYOUT GETS COLOUR BY AND LEGEND TOO (RQ-0006): the status icon takes
+// the hue there, so the choice and its key belong in every layout. Its right group
+// is just those two, inline from 1100 px (it is short), in the View menu below.
+// Colour by is the person's own view, so readers get it as well.
 //
 // WIDTH DECIDES IN CODE, not CSS (hooks/useElementWidth.ts): exactly one of the
 // two variants is in the DOM. Below 1100 the search field collapses to an icon
@@ -47,8 +53,8 @@ import {
 import type { MenuItem } from '@/components/ui';
 import { CalendarIcon, SearchIcon } from '@/components/ui';
 import type { IsoDate, TlBaselineMeta, TlStatus } from '@/domain/timelines';
-import { formatDate } from '@/engine/timelines';
-import type { DateFormat, TlTree } from '@/engine/timelines';
+import { COLOUR_MODES, COLOUR_MODE_LABEL, formatDate, legendGroups } from '@/engine/timelines';
+import type { ColourMode, DateFormat, TlTree } from '@/engine/timelines';
 import { useBoard, useBoardApi } from '@/state/timelines';
 import type { TimeScale, ViewMode, ViewPrefs } from '@/state/timelines';
 import { useElementWidth } from '../hooks/useElementWidth';
@@ -115,6 +121,11 @@ const STATUS_FILTERS: { value: TlStatus | 'late'; label: string }[] = [
   { value: 'on-hold', label: 'On hold' },
   { value: 'late', label: 'Late (computed)' },
 ];
+
+/** "Colour by status", "Colour by group", "No colour": the choice reads as a sentence. */
+const colourLabel = (m: ColourMode): string =>
+  m === 'none' ? 'No colour' : `Colour by ${COLOUR_MODE_LABEL[m].toLowerCase()}`;
+const COLOUR_OPTIONS = COLOUR_MODES.map((m) => ({ value: m, label: colourLabel(m) }));
 
 const NO_BASELINE = '';
 const SAVE_BASELINE = '__save';
@@ -303,6 +314,44 @@ export function BoardToolbar(props: BoardToolbarProps) {
         ]
       : []),
   ];
+
+  const colourMenu: MenuItem[] = COLOUR_MODES.map((m) => ({
+    kind: 'toggle',
+    id: `colour-${m}`,
+    label: colourLabel(m),
+    checked: prefs.colourBy === m,
+    onSelect: () => setPrefs({ colourBy: m }),
+  }));
+  const colourSelect = (
+    <Select
+      size="sm"
+      ariaLabel="Colour by"
+      title="Colour by"
+      value={prefs.colourBy}
+      options={COLOUR_OPTIONS}
+      disabled={disabled}
+      onChange={(v) => setPrefs({ colourBy: v as ColourMode })}
+    />
+  );
+  const legendItem: MenuItem = {
+    id: 'legend',
+    label: 'Legend',
+    opensDialog: true,
+    onSelect: openLegend,
+  };
+  const legendButton = (
+    <button
+      type="button"
+      className="ui-btn ui-btn--ghost ui-btn--sm"
+      popoverTarget="tl-legend"
+      title="Legend"
+    >
+      Legend
+    </button>
+  );
+  const legend = (
+    <Legend id="tl-legend" mode={prefs.colourBy} groups={legendGroups(tree)} shapes={gantt} />
+  );
 
   const viewMenu: MenuItem[] = [
     {
@@ -555,6 +604,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
           />
           {inline ? (
             <>
+              {colourSelect}
               <Toggle
                 label="Critical path"
                 checked={prefs.showCritical}
@@ -568,14 +618,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
                 checked={prefs.showDependencies}
                 onChange={(on) => setPrefs({ showDependencies: on })}
               />
-              <button
-                type="button"
-                className="ui-btn ui-btn--ghost ui-btn--sm"
-                popoverTarget="tl-legend"
-                title="Legend"
-              >
-                Legend
-              </button>
+              {legendButton}
             </>
           ) : (
             <span ref={legendMenuHost} className="tl-viewmenu">
@@ -584,21 +627,43 @@ export function BoardToolbar(props: BoardToolbarProps) {
                 triggerTitle="View"
                 triggerLabel="View"
                 items={[
+                  ...colourMenu,
+                  { id: 'sep-colour', kind: 'separator' },
                   ...viewMenu.slice(0, 2),
-                  {
-                    id: 'legend',
-                    label: 'Legend',
-                    opensDialog: true,
-                    onSelect: openLegend,
-                  },
+                  legendItem,
                   ...viewMenu.slice(2),
                 ]}
               />
             </span>
           )}
-          <Legend id="tl-legend" />
+          {legend}
         </div>
-      ) : null}
+      ) : (
+        <div className="tl-toolbar__group tl-toolbar__group--gantt">
+          <span className="tl-toolbar__seam" aria-hidden="true" />
+          {compact ? (
+            <span ref={legendMenuHost} className="tl-viewmenu">
+              <Menu
+                label="View"
+                triggerTitle="View"
+                triggerLabel="View"
+                items={[
+                  ...colourMenu,
+                  { id: 'sep-colour', kind: 'separator' },
+                  legendItem,
+                  ...viewMenu.slice(2),
+                ]}
+              />
+            </span>
+          ) : (
+            <>
+              {colourSelect}
+              {legendButton}
+            </>
+          )}
+          {legend}
+        </div>
+      )}
 
       <BaselineSaveDialog
         open={baselineDialog === 'save'}

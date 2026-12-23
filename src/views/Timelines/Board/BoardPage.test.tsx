@@ -403,6 +403,77 @@ describe('BoardFrame, ready', () => {
   });
 });
 
+describe('BoardFrame, colour by (RQ-0006)', () => {
+  /** A ResizeObserver that reports this toolbar width, as a real layout would. */
+  function stubWidth(width: number) {
+    class RO {
+      constructor(private cb: ResizeObserverCallback) {}
+      observe() {
+        queueMicrotask(() =>
+          act(() => this.cb([{ contentRect: { width } } as ResizeObserverEntry], this as never)),
+        );
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal('ResizeObserver', RO);
+  }
+  const stored = () =>
+    JSON.parse(localStorage.getItem('tl:u1:b1') ?? '{}') as { colourBy?: string };
+
+  it.each(['split', 'table', 'gantt'])(
+    'the %s layout has a Colour by select, Status by default, and a Legend button',
+    async (view) => {
+      searchString = `view=${view}`;
+      const h = await loadedStore(rows());
+      await mount(h);
+      const select = screen.getByRole('combobox', { name: 'Colour by' });
+      expect(select).toHaveValue('status');
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((o) => o.textContent),
+      ).toEqual(['Colour by status', 'Colour by group', 'No colour']);
+      expect(screen.getByRole('button', { name: 'Legend' })).toBeInTheDocument();
+    },
+  );
+
+  it('changing it updates the prefs, per board', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Colour by' }), 'group');
+    expect(screen.getByRole('combobox', { name: 'Colour by' })).toHaveValue('group');
+    await waitFor(() => expect(stored().colourBy).toBe('group'));
+  });
+
+  it.each(['split', 'table'])(
+    'on a narrow toolbar the %s layout puts Colour by and Legend in the View menu',
+    async (view) => {
+      stubWidth(view === 'table' ? 1000 : 1200);
+      searchString = `view=${view}`;
+      const h = await loadedStore(rows());
+      await mount(h);
+      await userEvent.click(await screen.findByRole('button', { name: 'View' }));
+      expect(screen.queryByRole('combobox', { name: 'Colour by' })).not.toBeInTheDocument();
+      const status = screen.getByRole('menuitemcheckbox', { name: 'Colour by status' });
+      expect(status).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Colour by group' })).toHaveAttribute(
+        'aria-checked',
+        'false',
+      );
+      expect(screen.getByRole('menuitem', { name: 'Legend' })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('menuitemcheckbox', { name: 'No colour' }));
+      await waitFor(() => expect(stored().colourBy).toBe('none'));
+    },
+  );
+
+  it('a reader gets the control too: it changes only their own view', async () => {
+    const h = await loadedStore(rows());
+    await mount(h, READ);
+    expect(screen.getByRole('combobox', { name: 'Colour by' })).toBeEnabled();
+  });
+});
+
 describe('BoardFrame, keyboard', () => {
   it('Ctrl+Z undoes and Ctrl+Shift+Z redoes, but not while typing', async () => {
     const h = await loadedStore(rows());
