@@ -20,7 +20,13 @@ import {
   type ApplyOutcome,
 } from './timelinesOps.ts';
 import { readBoardPayload, readChanges, readWorkspace } from './timelines.ts';
-import type { TlBoardOp, TlOpResult, TlRow, TlWorkspaceOp } from '../src/domain/timelines.ts';
+import type {
+  BoardCopyReset,
+  TlBoardOp,
+  TlOpResult,
+  TlRow,
+  TlWorkspaceOp,
+} from '../src/domain/timelines.ts';
 
 const NOW = '2026-12-18T10:00:00.000Z';
 const ACTOR = 'auth0|person-a';
@@ -1006,6 +1012,140 @@ describe('createBoard', () => {
     const skeleton = await readBoardPayload(db, groupsOnly.board.id);
     expect(skeleton!.rows.map((r) => r.level)).toEqual([1]);
     expect(skeleton!.deps).toEqual([]);
+  });
+
+  describe('reset on duplicate', () => {
+    /** A dated, owned, progressed board with a link, a milestone and a container override. */
+    async function filled(): Promise<string> {
+      await applyWs([
+        { kind: 'person.create', person: { id: 'person-aa', name: 'Person A' } },
+        { kind: 'person.create', person: { id: 'person-bb', name: 'Person B' } },
+      ]);
+      const b = await seeded();
+      await apply(b, [
+        {
+          kind: 'row.update',
+          id: 'item-bbb',
+          fields: {
+            ownerId: { from: null, to: 'person-aa' },
+            coOwnerId: { from: null, to: 'person-bb' },
+            start: { from: null, to: '2026-03-02' },
+            end: { from: null, to: '2026-03-06' },
+            status: { from: 'not-started', to: 'done' },
+            pct: { from: 0, to: 100 },
+            effortTenths: { from: null, to: 50 },
+            tags: { from: [], to: ['x'] },
+            milestone: { from: false, to: true },
+          },
+        },
+        {
+          kind: 'row.update',
+          id: 'subitem-a1',
+          fields: {
+            start: { from: null, to: '2026-03-02' },
+            end: { from: null, to: '2026-03-04' },
+            status: { from: 'not-started', to: 'in-progress' },
+            pct: { from: 0, to: 40 },
+          },
+        },
+        {
+          kind: 'row.update',
+          id: 'item-aaa',
+          fields: { statusOverride: { from: null, to: 'on-hold' } },
+        },
+        {
+          kind: 'dep.create',
+          dep: {
+            id: 'dep-00060',
+            predId: 'subitem-a1',
+            succId: 'item-bbb',
+            type: 'SS',
+            lagDays: 3,
+            strictness: 'strict',
+          },
+        },
+      ]);
+      return b;
+    }
+    async function copyOf(b: string, withRows: boolean, reset?: BoardCopyReset) {
+      const out = await createBoard(db, {
+        opId: nextOpId(),
+        name: 'Template',
+        from: reset === undefined ? { boardId: b, withRows } : { boardId: b, withRows, reset },
+        actor: ACTOR,
+        now: NOW,
+      });
+      if (out.status !== 'ok') throw new Error('not ok');
+      return (await readBoardPayload(db, out.board.id))!;
+    }
+    const byNum = (p: { rows: TlRow[] }, n: number) => p.rows.find((r) => r.num === n)!;
+
+    it('with no flag ticked gives the same copy as before', async () => {
+      const b = await filled();
+      const orig = await readBoardPayload(db, b);
+      const none = await copyOf(b, true, { dates: false, owners: false, progress: false });
+      const plain = await copyOf(b, true);
+      for (const copy of [none, plain]) {
+        expect(
+          copy.rows.map((r) => ({ ...r, id: '', boardId: '', parentId: '', updatedRev: 0 })),
+        ).toEqual(
+          orig!.rows.map((r) => ({ ...r, id: '', boardId: '', parentId: '', updatedRev: 0 })),
+        );
+      }
+    });
+
+    it('clears dates only, and keeps rows, effort, tags, milestone flags and every link', async () => {
+      const b = await filled();
+      const orig = await readBoardPayload(db, b);
+      const copy = await copyOf(b, true, { dates: true, owners: false, progress: false });
+      expect(copy.rows).toHaveLength(orig!.rows.length);
+      expect(copy.rows.every((r) => r.start === null && r.end === null)).toBe(true);
+      expect(byNum(copy, 3)).toMatchObject({
+        ownerId: 'person-aa',
+        status: 'done',
+        pct: 100,
+        effortTenths: 50,
+        tags: ['x'],
+        milestone: true,
+        name: byNum(orig!, 3).name,
+      });
+      expect(copy.deps).toEqual([
+        expect.objectContaining({
+          predId: byNum(copy, 4).id,
+          succId: byNum(copy, 3).id,
+          type: 'SS',
+          lagDays: 3,
+          strictness: 'strict',
+        }),
+      ]);
+      expect(byNum(copy, 4).parentId).toBe(byNum(copy, 2).id);
+    });
+
+    it('clears owners and co-owners but not the board lead', async () => {
+      const b = await filled();
+      const copy = await copyOf(b, true, { dates: false, owners: true, progress: false });
+      expect(copy.rows.every((r) => r.ownerId === null && r.coOwnerId === null)).toBe(true);
+      expect(byNum(copy, 3).start).toBe('2026-03-02');
+      expect(copy.board.leadId).toBe((await readBoardPayload(db, b))!.board.leadId);
+    });
+
+    it('clears progress including a container override', async () => {
+      const b = await filled();
+      const copy = await copyOf(b, true, { dates: false, owners: false, progress: true });
+      expect(
+        copy.rows.every(
+          (r) => r.status === 'not-started' && r.statusOverride === null && r.pct === 0,
+        ),
+      ).toBe(true);
+      expect(byNum(copy, 3).end).toBe('2026-03-06');
+    });
+
+    it('combines with Groups only', async () => {
+      const b = await filled();
+      const copy = await copyOf(b, false, { dates: true, owners: true, progress: true });
+      expect(copy.rows.map((r) => r.level)).toEqual([1]);
+      expect(copy.deps).toEqual([]);
+    });
   });
 
   it('answers not-found for a missing source', async () => {

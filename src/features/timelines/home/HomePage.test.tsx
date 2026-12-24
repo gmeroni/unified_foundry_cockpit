@@ -302,6 +302,48 @@ describe('HomePage', () => {
     expect((post?.body as { opId: string }).opId).toBeTruthy();
   });
 
+  it('Duplicate sends the Clear on the copy choices in from.reset, all off by default (RQ-0017)', async () => {
+    const calls: Calls[] = [];
+    stubServer([summary({ id: 'Harbour Intake' })], calls);
+    mount();
+    await screen.findByRole('link', { name: 'Harbour Intake' });
+    const open = async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Actions for Harbour Intake' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate\u2026' }));
+    };
+    await open();
+    for (const name of [/Clear dates/, /Clear owners/, /Clear progress/]) {
+      expect(screen.getByRole('checkbox', { name })).not.toBeChecked();
+    }
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate board' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    const plain = calls.filter((c) => c.method === 'POST')[0];
+    expect(plain?.body).toMatchObject({
+      from: {
+        boardId: 'Harbour Intake',
+        withRows: true,
+        reset: { dates: false, owners: false, progress: false },
+      },
+    });
+  });
+
+  it('Duplicate with Clear dates and Clear progress ticked posts them', async () => {
+    const calls: Calls[] = [];
+    stubServer([summary({ id: 'Harbour Intake' })], calls);
+    mount();
+    await screen.findByRole('link', { name: 'Harbour Intake' });
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Harbour Intake' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate\u2026' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Clear dates/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Clear progress/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Duplicate board' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    const post = calls.find((c) => c.method === 'POST');
+    expect(post?.body).toMatchObject({
+      from: { reset: { dates: true, owners: false, progress: true } },
+    });
+  });
+
   it('an empty name is refused in place', async () => {
     stubServer([]);
     mount();

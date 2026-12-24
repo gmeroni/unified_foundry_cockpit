@@ -30,6 +30,7 @@ import {
   EFFORT_TENTHS_SCALE,
   TL_DEP_TYPES,
   TL_STATUSES,
+  type BoardCopyReset,
   type FieldPatch,
   type TlBoardEditable,
   type TlBoardOp,
@@ -72,7 +73,7 @@ export type WireResult<T> =
 export interface BoardCreateBody {
   opId: string;
   name: string;
-  from: { boardId: string; withRows: boolean } | null;
+  from: { boardId: string; withRows: boolean; reset?: BoardCopyReset } | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -668,7 +669,7 @@ export function parseWorkspaceOpBatch(raw: unknown): WireResult<TlOpBatch<TlWork
   return batch(raw, workspaceOp);
 }
 
-/** `{opId, name, from?: {boardId, withRows}}` for POST /api/timelines/boards. */
+/** `{opId, name, from?: {boardId, withRows, reset?: {dates, owners, progress}}}` for POST /api/timelines/boards. */
 export function parseBoardCreate(raw: unknown): WireResult<BoardCreateBody> {
   const e = collector();
   if (!isRecord(raw)) return { ok: false, errors: ['body must be an object'] };
@@ -681,8 +682,27 @@ export function parseBoardCreate(raw: unknown): WireResult<BoardCreateBody> {
     } else {
       const boardId = field(raw.from.boardId, id(), 'from.boardId', e);
       const withRows = field(raw.from.withRows, bool, 'from.withRows', e);
+      let reset: BoardCopyReset | undefined;
+      const rawReset = raw.from.reset;
+      if (rawReset !== undefined && rawReset !== null) {
+        if (!isRecord(rawReset)) {
+          e.push('from.reset must be {dates, owners, progress}');
+        } else {
+          const dates = field(rawReset.dates, bool, 'from.reset.dates', e);
+          const owners = field(rawReset.owners, bool, 'from.reset.owners', e);
+          const progress = field(rawReset.progress, bool, 'from.reset.progress', e);
+          if (dates !== undefined && owners !== undefined && progress !== undefined) {
+            reset = {
+              dates: dates as boolean,
+              owners: owners as boolean,
+              progress: progress as boolean,
+            };
+          }
+        }
+      }
       if (boardId !== undefined && withRows !== undefined) {
         from = { boardId: boardId as string, withRows: withRows as boolean };
+        if (reset !== undefined) from.reset = reset;
       }
     }
   }

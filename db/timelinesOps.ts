@@ -90,6 +90,7 @@ import {
   type TlScope,
 } from './timelines.ts';
 import type {
+  BoardCopyReset,
   TlArea,
   TlBaselineMeta,
   TlBoard,
@@ -1946,7 +1947,7 @@ export interface CreateBoardInput {
   opId: string;
   name: string;
   /** Duplicate this live board: with every live row, or its groups only. */
-  from: { boardId: string; withRows: boolean } | null;
+  from: { boardId: string; withRows: boolean; reset?: BoardCopyReset } | null;
   actor: string | null;
   now: string;
 }
@@ -2043,6 +2044,12 @@ async function runCreateBoard(
       remap.set(r.id, newTlId());
       return true;
     });
+    // `reset` clears values while the arrays are built, so the copy is written once.
+    // Dependencies below never read dates, owners or progress, so all stay.
+    const reset = input.from.reset;
+    const keepDates = reset?.dates !== true;
+    const keepOwners = reset?.owners !== true;
+    const keepProgress = reset?.progress !== true;
     if (copied.length > 0) {
       await tx.query(
         `INSERT INTO tl_row (id, board_id, parent_id, level, position, num, name, color, owner_id,
@@ -2067,13 +2074,13 @@ async function runCreateBoard(
           copied.map((r) => r.num),
           copied.map((r) => r.name),
           copied.map((r) => r.color),
-          copied.map((r) => r.owner_id),
-          copied.map((r) => r.co_owner_id),
-          copied.map((r) => r.status),
-          copied.map((r) => r.status_override),
-          copied.map((r) => r.start_date),
-          copied.map((r) => r.end_date),
-          copied.map((r) => r.pct),
+          copied.map((r) => (keepOwners ? r.owner_id : null)),
+          copied.map((r) => (keepOwners ? r.co_owner_id : null)),
+          copied.map((r) => (keepProgress ? r.status : 'not-started')),
+          copied.map((r) => (keepProgress ? r.status_override : null)),
+          copied.map((r) => (keepDates ? r.start_date : null)),
+          copied.map((r) => (keepDates ? r.end_date : null)),
+          copied.map((r) => (keepProgress ? r.pct : 0)),
           copied.map((r) => r.effort_tenths),
           copied.map((r) => r.milestone),
           copied.map((r) => r.tags),
@@ -2113,7 +2120,9 @@ async function runCreateBoard(
  * Create a blank board, or duplicate a live one: rows get new ids, parents and
  * internal links are remapped, baselines and links to quotations are not
  * copied, DevOps ids are dropped (they are unique per work item), and a copy
- * named like its source gets " (copy)". Idempotent by opId.
+ * named like its source gets " (copy)". `from.reset` clears dates, owners
+ * (owner and co-owner) and/or progress (status, override, %) on the copy; links
+ * are kept whatever is cleared. Idempotent by opId.
  */
 export async function createBoard(
   db: PgDatabase,

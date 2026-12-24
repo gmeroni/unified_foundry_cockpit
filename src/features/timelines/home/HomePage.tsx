@@ -23,6 +23,9 @@ import { PortfolioView } from '../portfolio/PortfolioView';
 import { useTlToasts } from '../ui/toastContext';
 import { plural } from '../ui/toastModel';
 import { BoardNameDialog } from './BoardNameDialog';
+import { DuplicateOptions } from './DuplicateOptions';
+import { DEFAULT_DUPLICATE, duplicateFrom } from './duplicateChoice';
+import type { DuplicateChoice } from './duplicateChoice';
 import { BoardTable } from './BoardTable';
 import { archivedCount, filterBoards, homeHeadline, movePositions, sortBoards } from './homeModel';
 import type { HomeSort, HomeSortKey } from './homeModel';
@@ -54,7 +57,7 @@ export function HomePage() {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
-  const [scope, setScope] = useState<'groups' | 'items'>('items');
+  const [choice, setChoice] = useState<DuplicateChoice>(DEFAULT_DUPLICATE);
 
   // Quotation names exist only for cockpit writers: the picker endpoint is theirs.
   const quotations = useJsonGet<TlQuotation[]>(
@@ -119,10 +122,7 @@ export function HomePage() {
       setBusy(false);
       return setDialogError(r.message);
     }
-    const from =
-      dialog.kind === 'duplicate'
-        ? { boardId: dialog.board.id, withRows: scope === 'items' }
-        : undefined;
+    const from = dialog.kind === 'duplicate' ? duplicateFrom(dialog.board.id, choice) : undefined;
     const r = await list.create(name, from);
     if (!r.ok) {
       setBusy(false);
@@ -270,7 +270,7 @@ export function HomePage() {
               }}
               onRename={(b) => setDialog({ kind: 'rename', board: b })}
               onDuplicate={(b) => {
-                setScope('items');
+                setChoice(DEFAULT_DUPLICATE);
                 setDialog({ kind: 'duplicate', board: b });
               }}
               onMove={(b, dir) => void move(b, dir)}
@@ -314,30 +314,7 @@ export function HomePage() {
           onSubmit={(n) => void submitName(n)}
           onClose={closeDialog}
         >
-          <fieldset className="tl-form__group">
-            <legend className="tl-form__legend">Copy</legend>
-            <label className="tl-form__radio">
-              <input
-                type="radio"
-                name="scope"
-                checked={scope === 'groups'}
-                onChange={() => setScope('groups')}
-              />
-              Groups only
-            </label>
-            <label className="tl-form__radio">
-              <input
-                type="radio"
-                name="scope"
-                checked={scope === 'items'}
-                onChange={() => setScope('items')}
-              />
-              Groups and items
-            </label>
-            <p className="tl-form__help">
-              New ids, internal dependencies remapped, no baselines or ADO ids.
-            </p>
-          </fieldset>
+          <DuplicateOptions value={choice} onChange={setChoice} />
         </BoardNameDialog>
       ) : null}
       <ConfirmDialog

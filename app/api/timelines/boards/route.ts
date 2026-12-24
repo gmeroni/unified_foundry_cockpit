@@ -9,7 +9,8 @@
 //
 // CREATE IS IDEMPOTENT BY opId (db/timelinesOps.ts createBoard), so a client
 // that lost the response can resend the same body and get the same board.
-// `from` duplicates a live board; a missing source is 404.
+// `from` duplicates a live board (`from.reset` clears dates, owners, progress on the
+// copy); a missing source is 404.
 
 import type { NextRequest } from 'next/server';
 import { parseBoardCreate } from '../../../../db/timelinesWire.ts';
