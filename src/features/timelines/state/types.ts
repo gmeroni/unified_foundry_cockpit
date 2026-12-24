@@ -125,6 +125,12 @@ export interface UserPrefs {
   /** Board ids and group row ids collapsed in the portfolio timeline (the Levels buttons rewrite it whole). */
   portfolioCollapsed: string[];
   /**
+   * The Portfolio columns that are OFF (RQ-0020), in the same "list what is off" form as
+   * `ViewPrefs.hiddenColumns`, so a column added later starts hidden. Only keys in
+   * `PORTFOLIO_COLUMN_KEYS` are kept. The factory set hides all of them.
+   */
+  portfolioHiddenColumns: ColumnKey[];
+  /**
    * The column set the person last chose on any board: the starting set for a
    * board where they have no stored prefs. Null until they first pick one.
    */

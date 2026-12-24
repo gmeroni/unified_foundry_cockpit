@@ -21,6 +21,8 @@ import {
   formatSpan,
   highlightSegments,
   autoFitWidth,
+  bandWidth,
+  portfolioColumns,
   nameOnly,
   revealDelta,
   splitLayout,
@@ -379,5 +381,30 @@ describe('columnText', () => {
 
   it("follows the person's date format", () => {
     expect(columnText('end', full, { ...ctx, dateFormat: 'dmy' })).toBe('13/03/2026');
+  });
+});
+
+describe('portfolioColumns and bandWidth (RQ-0020)', () => {
+  it('offers the six Portfolio columns, in the order of the menu', () => {
+    expect(portfolioColumns().map((c) => c.key)).toEqual([
+      'owner',
+      'coOwner',
+      'status',
+      'start',
+      'end',
+      'pct',
+    ]);
+  });
+
+  it('reuses the board catalogue definitions', () => {
+    for (const c of portfolioColumns()) expect(c).toBe(COLUMN_BY_KEY.get(c.key));
+  });
+
+  it('the band is as wide as the sum of the shown columns, and empty is 0', () => {
+    const all = portfolioColumns();
+    const pick = (...k: string[]) => all.filter((c) => k.includes(c.key));
+    expect(bandWidth([])).toBe(0);
+    expect(bandWidth(pick('owner', 'end'))).toBe(136 + 96);
+    expect(bandWidth(all)).toBe(136 + 144 + 176 + 96 + 96 + 104);
   });
 });

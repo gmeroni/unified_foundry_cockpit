@@ -314,6 +314,36 @@ test.describe('the board list', () => {
     await expect(item).toBeVisible();
   });
 
+  // RQ-0020. The unit tests pin the text and the gutter sum; only a browser proves the band
+  // renders beside the windowed rows and the choice survives a reload.
+  test('Portfolio Columns shows Owner, Start and End on every line and keeps them across a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Columns');
+    await page.goto(`${TIMELINES_URL}?view=portfolio`);
+    await page.getByRole('button', { name: 'Boards' }).click();
+    await page.getByRole('checkbox', { name: board.name, exact: true }).check();
+    await page.keyboard.press('Escape');
+    const portfolio = page.getByRole('table', { name: 'Portfolio timeline' });
+    const group = portfolio.getByRole('row').filter({ hasText: SEEDED_ROW_NAMES.gDisc });
+    await expect(group).toBeVisible();
+    await expect(portfolio.getByRole('columnheader', { name: 'Owner' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    for (const label of ['Owner', 'Start', 'End'])
+      await page.getByRole('menuitemcheckbox', { name: label, exact: true }).click();
+    await page.keyboard.press('Escape');
+    for (const label of ['Owner', 'Start', 'End'])
+      await expect(portfolio.getByRole('columnheader', { name: label, exact: true })).toBeVisible();
+    // Three band cells and the track; the name cell is the row header.
+    await expect(group.getByRole('gridcell')).toHaveCount(4);
+
+    await page.reload();
+    await expect(portfolio.getByRole('columnheader', { name: 'Start', exact: true })).toBeVisible();
+  });
+
   test('a board opened from List returns to the List', async ({ page, playwright, baseURL }) => {
     const { board } = await seed(playwright, baseURL as string, 'Harbour Origin');
     await page.goto(TIMELINES_URL);

@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
+import { person } from '@/features/timelines/engine/testkit';
 import { fakeServer, payloadOf } from '@/features/timelines/state/testkit';
 import { PortfolioView } from './PortfolioView';
 
@@ -74,18 +75,27 @@ const portfolio = {
   deps: [],
 };
 
-async function mount(sub = 'u1') {
+async function mount(sub = 'u1', feedData: unknown = portfolio, canWrite = false) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) =>
       url.endsWith('/access')
-        ? new Response(JSON.stringify({ level: 'read', cockpit: false, admin: false, sub }), {
-            status: 200,
-          })
-        : new Response(JSON.stringify(portfolio), { status: 200 }),
+        ? new Response(
+            JSON.stringify({
+              level: canWrite ? 'write' : 'read',
+              cockpit: false,
+              admin: false,
+              sub,
+            }),
+            {
+              status: 200,
+            },
+          )
+        : new Response(JSON.stringify(feedData), { status: 200 }),
     ),
   );
   const server = fakeServer(payloadOf([]));
+  server.workspace.people = [person('p1', 'Person A'), person('p2', 'Person B')];
   const ws = createWorkspaceStore({ api: server.api });
   await ws.getState().load();
   return render(
@@ -222,5 +232,119 @@ describe('PortfolioView', () => {
     fireEvent.click(screen.getByLabelText('Pier Works'));
     expect(screen.queryByText('Quay wall')).toBeNull();
     expect(screen.getByText('Rail')).toBeInTheDocument();
+  });
+});
+
+describe('Portfolio columns (RQ-0020)', () => {
+  const feed = {
+    ...portfolio,
+    boards: portfolio.boards.map((b) => (b.id === 'b1' ? { ...b, leadId: 'p2' } : b)),
+    rows: portfolio.rows.map((row) =>
+      row.id === 'Foundations'
+        ? { ...row, ownerId: 'p1' }
+        : row.id === 'Quay wall'
+          ? { ...row, ownerId: 'p2' }
+          : row,
+    ),
+  };
+  const headers = (c: HTMLElement) =>
+    [...c.querySelectorAll('.tl-pf__col--head')].map((el) => el.textContent);
+  const cells = (c: HTMLElement) => c.querySelectorAll('.tl-pf__row .tl-pf__col').length;
+  const pick = (label: string) =>
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: label }));
+  const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+  const gutter = (c: HTMLElement) =>
+    (c.querySelector('.tl-pf') as HTMLElement).style.getPropertyValue('--tl-pf-gutter');
+
+  it('with the factory set there is no band, the badge and the avatar stay, the gutter is 320', async () => {
+    const { container } = await mount('pc-a', feed);
+    await screen.findByText('Quay wall');
+    expect(headers(container)).toEqual([]);
+    expect(cells(container)).toBe(0);
+    expect(container.querySelector('.tl-pf__name [aria-label="Person A"]')).not.toBeNull();
+    expect(gutter(container)).toBe('320px');
+  });
+
+  it('the menu offers the six columns and no Reset column widths row', async () => {
+    await mount('pc-b', feed);
+    await screen.findByText('Quay wall');
+    openMenu();
+    const items = screen.getAllByRole('menuitemcheckbox').map((el) => el.textContent);
+    expect(items).toEqual(['Owner', 'Co-owner', 'Status', 'Start', 'End', '% done']);
+    expect(screen.queryByRole('menuitem', { name: 'Reset column widths' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Show default columns' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+  });
+
+  it('ticking Owner and End adds headers and a cell per line, and the avatar leaves the name cell', async () => {
+    const { container } = await mount('pc-c', feed);
+    await screen.findByText('Quay wall');
+    openMenu();
+    pick('Owner');
+    pick('End');
+    expect(headers(container)).toEqual(['Owner', 'End']);
+    expect(cells(container)).toBe(2 * 6);
+    expect(container.querySelector('.tl-pf__name [aria-label="Person A"]')).toBeNull();
+    const rows = [...container.querySelectorAll('.tl-pf__row')];
+    const ownerOf = (i: number) => rows[i].querySelector('.tl-pf__col')?.textContent;
+    expect(ownerOf(0)).toBe('Person B');
+    expect(ownerOf(1)).toBe('Person A');
+    expect(ownerOf(2)).toBe('Person B');
+    expect(rows[0].querySelector('.tl-pf__col')).toHaveAttribute('title', 'Project lead: Person B');
+    expect(rows[2].querySelectorAll('.tl-pf__col')[1]).toHaveTextContent('06/03/26');
+  });
+
+  it('Status replaces the badge in the name cell', async () => {
+    const { container } = await mount('pc-d', feed);
+    await screen.findByText('Quay wall');
+    const nameOf = () => container.querySelectorAll('.tl-pf__row')[2].querySelector('.tl-pf__name');
+    expect(nameOf()).toHaveTextContent('In progress');
+    openMenu();
+    pick('Status');
+    expect(nameOf()).not.toHaveTextContent('In progress');
+    expect(
+      container.querySelectorAll('.tl-pf__row')[2].querySelector('.tl-pf__col'),
+    ).toHaveTextContent('In progress');
+  });
+
+  it('the gutter, the track offset and the overlay follow 320 plus the band width', async () => {
+    const { container } = await mount('pc-e', feed);
+    await screen.findByText('Quay wall');
+    openMenu();
+    pick('Owner');
+    pick('Co-owner');
+    expect(gutter(container)).toBe(`${320 + 136 + 144}px`);
+    const offsets = [...container.querySelectorAll('.tl-pf__head .tl-pf__col')].map(
+      (el) => (el as HTMLElement).style.insetInlineStart,
+    );
+    expect(offsets).toEqual(['320px', `${320 + 136}px`]);
+  });
+
+  it('survives a remount, and Show default columns restores the factory set', async () => {
+    const first = await mount('pc-f', feed);
+    await screen.findByText('Quay wall');
+    openMenu();
+    pick('Start');
+    expect(JSON.parse(window.localStorage.getItem('tl:pc-f:prefs') ?? '{}')).toMatchObject({
+      portfolioHiddenColumns: ['owner', 'coOwner', 'status', 'end', 'pct'],
+    });
+    first.unmount();
+    const stored = window.localStorage.getItem('tl:pc-f:prefs') ?? '{}';
+    window.localStorage.setItem('tl:pc-g:prefs', stored);
+    const second = await mount('pc-g', feed);
+    await screen.findByText('Quay wall');
+    expect(headers(second.container)).toEqual(['Start']);
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show default columns' }));
+    expect(headers(second.container)).toEqual([]);
+    expect(gutter(second.container)).toBe('320px');
+  });
+
+  it('a reader still has the Columns button', async () => {
+    await mount('pc-h', feed, false);
+    await screen.findByText('Quay wall');
+    expect(screen.getByRole('button', { name: 'Columns' })).toBeInTheDocument();
   });
 });

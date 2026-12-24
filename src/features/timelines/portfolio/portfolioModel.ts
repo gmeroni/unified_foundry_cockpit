@@ -23,12 +23,29 @@
 // 2 = + groups, 3 = + items. Items are always leaves there, because sub-items are
 // not listed.
 //
+// THE COLUMN BAND (RQ-0020) prints the board grid's owner, coOwner, status, start,
+// end and pct beside each line. `portfolioColumnText` is its one text function: it
+// takes a `PColumnSource` (a plain value bag, so a PLine fits it and so does a
+// tabular row), and calls the board's own `personText` / `formatPct` / `formatDate`
+// so the text matches the board. A board line carries its rolled-up values and the
+// project lead as owner.
+//
 // THE AXIS IS CALENDAR DAYS at a fixed pixel scale, padded to whole weeks, so
 // every line shares one x scale and the sticky header never moves a bar.
 
-import type { IsoDate, TlRow, TlStatus } from '@/domain/timelines';
-import { buildTree, deriveAll, fromDay, isViolated, toDay } from '@/features/timelines/engine';
-import type { TlDerived } from '@/features/timelines/engine';
+import { TL_STATUS_LABEL } from '@/domain/timelines';
+import type { IsoDate, TlPerson, TlRow, TlStatus } from '@/domain/timelines';
+import {
+  buildTree,
+  deriveAll,
+  formatDate,
+  fromDay,
+  isViolated,
+  toDay,
+} from '@/features/timelines/engine';
+import type { DateFormat, TlDerived } from '@/features/timelines/engine';
+import type { ColumnKey } from '@/features/timelines/state';
+import { formatPct, personText } from '../table/columns';
 import { colorIndex } from '../gantt/paneModel';
 import type { LevelTree } from '../board/levels';
 
@@ -108,12 +125,59 @@ export interface PLine {
   late: boolean;
   milestone: boolean;
   ownerId: string | null;
+  /** Group and item lines: their own co-owner. Board lines have none. */
+  coOwnerId: string | null;
   /** 1..8: the group hue this line's bar takes. */
   hue: number;
   /** Board and group lines: whether the rows beneath are hidden. Always false on items. */
   collapsed: boolean;
   /** Board lines: groups shown beneath; group lines: items shown beneath; items: 0. */
   childCount: number;
+}
+
+/** What a Portfolio column cell reads; a PLine satisfies it. */
+export interface PColumnSource {
+  ownerId: string | null;
+  coOwnerId: string | null;
+  status: TlStatus;
+  late: boolean;
+  start: IsoDate | null;
+  end: IsoDate | null;
+  pct: number;
+}
+
+export interface PColumnCtx {
+  people: ReadonlyMap<string, TlPerson>;
+  dateFormat: DateFormat;
+}
+
+/**
+ * The plain text of one Portfolio band column for one line; '' for no value or for
+ * a key the band does not offer. Status adds " \u00b7 Late" as the board's does.
+ */
+export function portfolioColumnText(
+  key: ColumnKey,
+  source: PColumnSource,
+  ctx: PColumnCtx,
+): string {
+  switch (key) {
+    case 'owner':
+      return personText(source.ownerId, ctx.people);
+    case 'coOwner':
+      return personText(source.coOwnerId, ctx.people);
+    case 'status':
+      return source.late
+        ? `${TL_STATUS_LABEL[source.status]} \u00b7 Late`
+        : TL_STATUS_LABEL[source.status];
+    case 'start':
+      return formatDate(source.start, ctx.dateFormat);
+    case 'end':
+      return formatDate(source.end, ctx.dateFormat);
+    case 'pct':
+      return formatPct(source.pct);
+    default:
+      return '';
+  }
 }
 
 const asRow = (r: PRow): TlRow => ({
@@ -223,6 +287,7 @@ export function buildPortfolioLines(
       late,
       milestone: false,
       ownerId: board.leadId,
+      coOwnerId: null,
       hue: 8,
       collapsed: isCollapsed,
       childCount: groups.length,
@@ -249,6 +314,7 @@ export function buildPortfolioLines(
           late: d.late,
           milestone: src.milestone && d.leaf,
           ownerId: src.ownerId,
+          coOwnerId: src.coOwnerId,
           // THE GROUP'S OWN TOKEN, as the board's Gantt reads it (colorIndex: slate when unset),
           // so a group keeps its hue across the board and the portfolio.
           hue: groupColor === undefined ? hueOf(gi) : colorIndex(groupColor),

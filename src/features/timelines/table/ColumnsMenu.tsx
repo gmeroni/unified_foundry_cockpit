@@ -7,6 +7,10 @@
  * while it is already showing) and "Reset column widths" drops every width the
  * person set.
  *
+ * THE PORTFOLIO REUSES IT (RQ-0020). `columns` replaces the offered list and
+ * `defaultHidden` the factory set; the reset-widths row shows only when
+ * `onResetWidths` is passed. With none of the three the menu is the board's.
+ *
  * ONE MENU PER BOARD, SEVERAL TRIGGERS (RQ-0007). `useColumnsMenu`
  * (useColumnsMenu.tsx) holds the open state and renders the menu; the board frame calls it once and hands `open` to
  * the toolbar's Columns button, the board "⋯" menu and the table header's corner
@@ -21,15 +25,21 @@ import type { ColumnKey } from '@/features/timelines/state';
 import { Popup } from '../ui/Popup';
 import type { PopupAnchor } from '../ui/Popup';
 import { toggleableColumns } from './columns';
+import type { ColumnDef } from './columns';
 
 export interface ColumnsMenuProps {
   anchor: PopupAnchor;
   hidden: readonly ColumnKey[];
   cockpit: boolean;
   onChange(hidden: ColumnKey[]): void;
+  /** The columns to offer; the board's toggleable set when absent. */
+  columns?: readonly ColumnDef[];
+  /** The factory hidden set; the board's when absent. */
+  defaultHidden?: readonly ColumnKey[];
   /** Any column has a stored width (the reset item is disabled otherwise). */
-  canReset: boolean;
-  onResetWidths(): void;
+  canReset?: boolean;
+  /** The "Reset column widths" row is shown only when this is passed. */
+  onResetWidths?(): void;
   onClose(): void;
 }
 
@@ -38,13 +48,15 @@ export function ColumnsMenu({
   hidden,
   cockpit,
   onChange,
-  canReset,
+  columns,
+  defaultHidden = DEFAULT_HIDDEN_COLUMNS,
+  canReset = false,
   onResetWidths,
   onClose,
 }: ColumnsMenuProps) {
-  const cols = toggleableColumns({ cockpit });
+  const cols = columns ?? toggleableColumns({ cockpit });
   const off = new Set(hidden);
-  const defaultOff = new Set<ColumnKey>(DEFAULT_HIDDEN_COLUMNS);
+  const defaultOff = new Set<ColumnKey>(defaultHidden);
   const isDefault = cols.every((c) => off.has(c.key) === defaultOff.has(c.key));
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const [active, setActive] = useState(0);
@@ -57,7 +69,7 @@ export function ColumnsMenu({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const last = cols.length + 1;
+    const last = cols.length + (onResetWidths ? 1 : 0);
     const move = (i: number): void => {
       const k = Math.max(0, Math.min(last, i));
       setActive(k);
@@ -133,28 +145,30 @@ export function ColumnsMenu({
           className="tl-menu__item tl-menu__item--sep focus-ring-inset"
           onClick={() => {
             if (isDefault) return;
-            onChange([...DEFAULT_HIDDEN_COLUMNS]);
+            onChange([...defaultHidden]);
           }}
         >
           <span className="tl-menu__text">Show default columns</span>
         </button>
-        <button
-          ref={(el) => {
-            refs.current[cols.length + 1] = el;
-          }}
-          type="button"
-          role="menuitem"
-          tabIndex={active === cols.length + 1 ? 0 : -1}
-          aria-disabled={!canReset || undefined}
-          className="tl-menu__item focus-ring-inset"
-          onClick={() => {
-            if (!canReset) return;
-            onResetWidths();
-            onClose();
-          }}
-        >
-          <span className="tl-menu__text">Reset column widths</span>
-        </button>
+        {onResetWidths ? (
+          <button
+            ref={(el) => {
+              refs.current[cols.length + 1] = el;
+            }}
+            type="button"
+            role="menuitem"
+            tabIndex={active === cols.length + 1 ? 0 : -1}
+            aria-disabled={!canReset || undefined}
+            className="tl-menu__item focus-ring-inset"
+            onClick={() => {
+              if (!canReset) return;
+              onResetWidths();
+              onClose();
+            }}
+          >
+            <span className="tl-menu__text">Reset column widths</span>
+          </button>
+        ) : null}
       </div>
     </Popup>
   );

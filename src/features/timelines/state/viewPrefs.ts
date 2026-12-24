@@ -28,6 +28,11 @@
 // read, a list from an older version gets those keys appended. A later column
 // bumps COLUMNS_VERSION and adds one entry; nothing else changes.
 //
+// THE PORTFOLIO'S COLUMNS (RQ-0020) are one more per-user list in UserPrefs,
+// `portfolioHiddenColumns`, in the same "list what is off" form and sanitised
+// against `PORTFOLIO_COLUMN_KEYS` (owner, coOwner, status, start, end, pct). The
+// factory set hides all six; a record without the field reads as the factory set.
+//
 // THE LAST CHOICE CARRIES ACROSS BOARDS (RQ-0007). Picking columns on one board
 // also stores the set in UserPrefs (`lastColumns`), and a board with no stored
 // prefs starts from it rather than from the factory default. A board the person
@@ -73,6 +78,19 @@ export const COLUMNS_ADDED: readonly { version: number; key: ColumnKey }[] = [
 /** The factory hidden set: what a person with no stored choice does not see. */
 export const DEFAULT_HIDDEN_COLUMNS: readonly ColumnKey[] = ['ado', 'devops', 'successors'];
 
+/** The board columns the Portfolio band can show (RQ-0020), in the order its menu lists them. */
+export const PORTFOLIO_COLUMN_KEYS: readonly ColumnKey[] = [
+  'owner',
+  'coOwner',
+  'status',
+  'start',
+  'end',
+  'pct',
+];
+
+/** The Portfolio factory set: every band column off, so the view reads as it always did. */
+export const DEFAULT_PORTFOLIO_HIDDEN: readonly ColumnKey[] = [...PORTFOLIO_COLUMN_KEYS];
+
 export const ZOOM_MIN = 0.4;
 export const ZOOM_MAX = 8;
 export const SPLIT_MIN = 160;
@@ -101,7 +119,12 @@ export function defaultViewPrefs(): ViewPrefs {
 }
 
 export function defaultUserPrefs(): UserPrefs {
-  return { dateFormat: 'dmy2', portfolioCollapsed: [], lastColumns: null };
+  return {
+    dateFormat: 'dmy2',
+    portfolioCollapsed: [],
+    portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
+    lastColumns: null,
+  };
 }
 
 export const viewPrefsKey = (sub: string, boardId: string): string => `tl:${sub}:${boardId}`;
@@ -232,6 +255,9 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
       ? (raw.dateFormat as DateFormat)
       : d.dateFormat,
     portfolioCollapsed: strings(raw.portfolioCollapsed),
+    portfolioHiddenColumns: Array.isArray(raw.portfolioHiddenColumns)
+      ? PORTFOLIO_COLUMN_KEYS.filter((k) => (raw.portfolioHiddenColumns as unknown[]).includes(k))
+      : d.portfolioHiddenColumns,
     lastColumns:
       isRecord(raw.lastColumns) && Array.isArray(raw.lastColumns.hidden)
         ? {

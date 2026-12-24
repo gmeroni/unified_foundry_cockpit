@@ -8,8 +8,10 @@ import {
   buildPortfolioLines,
   chunkRanges,
   emptyFilter,
+  portfolioColumnText,
   portfolioLevelTree,
 } from './portfolioModel';
+import { person } from '@/features/timelines/engine/testkit';
 import type { PBoard, PRow, PortfolioData } from './portfolioModel';
 import { collapsedForLevel, shownLevel } from '../board/levels';
 
@@ -262,5 +264,57 @@ describe('axis and links', () => {
       { from: 2, to: 4 },
       { from: 4, to: 5 },
     ]);
+  });
+});
+
+describe('portfolioColumnText (RQ-0020)', () => {
+  const people = new Map([
+    ['p1', person('p1', 'Person A')],
+    ['p2', person('p2', 'Person B')],
+    ['lead', person('lead', 'Lead L')],
+  ]);
+  const ctx = { people, dateFormat: 'iso' as const };
+  const withLead: PortfolioData = {
+    ...data,
+    boards: data.boards.map((b) => (b.id === 'b1' ? { ...b, leadId: 'lead' } : b)),
+    rows: data.rows.map((r) => (r.id === 'g1' ? { ...r, coOwnerId: 'p2', ownerId: 'p1' } : r)),
+  };
+  const ls = buildPortfolioLines(withLead, emptyFilter(), new Set(), '2026-03-04');
+  const text = (i: number, k: Parameters<typeof portfolioColumnText>[0]) =>
+    portfolioColumnText(k, ls[i], ctx);
+
+  it('a board line reads the earliest start, the latest end, the mean percent and the lead', () => {
+    expect(text(0, 'start')).toBe('2026-03-02');
+    expect(text(0, 'end')).toBe('2026-03-13');
+    expect(text(0, 'pct')).toBe('70%');
+    expect(text(0, 'owner')).toBe('Lead L');
+    expect(text(0, 'coOwner')).toBe('');
+  });
+
+  it('a group line shows its own owner and co-owner', () => {
+    expect(text(1, 'owner')).toBe('Person A');
+    expect(text(1, 'coOwner')).toBe('Person B');
+  });
+
+  it('an item line shows its own owner', () => {
+    expect(text(3, 'owner')).toBe('Person B');
+  });
+
+  it('status reads the label, with the Late mark when late', () => {
+    expect(text(2, 'status')).toBe('Completed');
+    const late = { ...ls[3], status: 'in-progress' as const, late: true };
+    expect(portfolioColumnText('status', late, ctx)).toBe('In progress \u00b7 Late');
+  });
+
+  it('dates follow the date format', () => {
+    expect(portfolioColumnText('start', ls[0], { people, dateFormat: 'dmy' })).toBe('02/03/2026');
+  });
+
+  it('no owner, no dates and a key the band does not offer give an empty string', () => {
+    expect(portfolioColumnText('owner', ls[4], ctx)).toBe('');
+    const none = { ...ls[0], start: null, end: null };
+    expect(portfolioColumnText('start', none, ctx)).toBe('');
+    expect(portfolioColumnText('end', none, ctx)).toBe('');
+    expect(portfolioColumnText('effort', ls[0], ctx)).toBe('');
   });
 });

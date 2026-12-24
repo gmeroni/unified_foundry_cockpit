@@ -12,6 +12,11 @@
  * cockpit readers only, so it is dropped when the viewer is not one, whatever
  * their prefs say.
  *
+ * THE PORTFOLIO BAND (RQ-0020) reuses the catalogue's owner, coOwner, status, start,
+ * end and pct definitions (`portfolioColumns`, `bandWidth`); its cell text is
+ * `portfolioColumnText` in portfolio/portfolioModel.ts, built on `personText` and
+ * `formatPct` from here.
+ *
  * THE CATALOGUE IS THE SHARED COLUMN DEFINITION, for views and exports alike. A
  * consumer that renders the person's columns without the React cells (the PDF
  * export of a selection) needs only `visibleColumns(prefs.hiddenColumns, …)` for
@@ -25,6 +30,7 @@ import { EFFORT_TENTHS_SCALE, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlDepType, TlPerson, TlRow } from '@/domain/timelines';
 import { formatDate, sprintLabel } from '@/features/timelines/engine';
 import type { DateFormat, TlDerived } from '@/features/timelines/engine';
+import { PORTFOLIO_COLUMN_KEYS } from '@/features/timelines/state';
 import type { ColumnKey } from '@/features/timelines/state';
 
 export interface ColumnDef {
@@ -120,6 +126,19 @@ export function visibleColumns(
 /** Columns the Columns menu may toggle (everything but the frozen two, DevOps only for cockpit readers). */
 export function toggleableColumns(opts: { cockpit: boolean }): ColumnDef[] {
   return COLUMNS.filter((c) => !c.frozen && (c.key !== 'devops' || opts.cockpit));
+}
+
+/**
+ * The Portfolio band's columns (RQ-0020): the board catalogue's own definitions for
+ * `PORTFOLIO_COLUMN_KEYS`, so labels, widths and alignment match the board grid.
+ */
+export function portfolioColumns(): ColumnDef[] {
+  return PORTFOLIO_COLUMN_KEYS.map((k) => COLUMN_BY_KEY.get(k) as ColumnDef);
+}
+
+/** The width of the Portfolio band for the shown columns: the sum of their catalogue widths. */
+export function bandWidth(visible: readonly ColumnDef[]): number {
+  return visible.reduce((s, c) => s + c.width, 0);
 }
 
 export function columnWidth(key: ColumnKey, widths: Partial<Record<ColumnKey, number>>): number {
@@ -390,7 +409,7 @@ export interface ColumnTextEntry {
   d: TlDerived;
 }
 
-function personText(id: string | null, people: ReadonlyMap<string, TlPerson>): string {
+export function personText(id: string | null, people: ReadonlyMap<string, TlPerson>): string {
   if (!id) return '';
   const p = people.get(id);
   return p ? p.name.trim() || p.name : 'Former user';
