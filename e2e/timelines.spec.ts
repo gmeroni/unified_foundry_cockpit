@@ -377,7 +377,8 @@ test.describe('the board page', () => {
       .getByRole('button', { name: 'Sprint', exact: true });
     await expect(sprintHeader).toBeVisible();
     const reqsSprint = tableCell(page, board.rows.reqs, 'sprint');
-    await expect(reqsSprint).toHaveText(expectedSprint(workday(-9)));
+    // Requirements is a container: its Sprint derives from its sub-item Notes (workday(-8)).
+    await expect(reqsSprint).toHaveText(expectedSprint(workday(-8)));
     await reqsSprint.dblclick();
     await expect(reqsSprint.locator('input')).toHaveCount(0);
   });
