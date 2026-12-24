@@ -99,6 +99,7 @@ import type {
   TlChange,
   TlDependency,
   TlEntity,
+  TlKeyContactField,
   TlOpBatch,
   TlOpConflict,
   TlOpResult,
@@ -109,6 +110,7 @@ import type {
   TlWorkspaceOp,
   TlWorkspaceSettings,
 } from '../src/domain/timelines.ts';
+import { TL_KEY_CONTACT_ROLES } from '../src/domain/timelines.ts';
 
 // ---------------------------------------------------------------------------
 // Sentences. One each: what happened, whether the work is safe, what to do.
@@ -149,8 +151,8 @@ export const SAY = {
   baselineIdTaken: 'A baseline with this id already exists. Nothing was changed; reload the board.',
   linkNeedsCockpit:
     'Linking quotations needs access to the cockpit. Nothing was changed; ask an admin for viewer access.',
-  unknownLead:
-    'The board lead is no longer in the people list. Nothing was changed; pick someone else.',
+  unknownContact:
+    'That key contact is no longer in the people list. Nothing was changed; pick someone else.',
   unknownBudgetGroup:
     'That budget group no longer exists. Nothing was changed; pick another one or none.',
   personIdTaken:
@@ -535,9 +537,16 @@ const ROW_COLUMN: Record<string, string> = {
   adoId: 'ado_id',
 };
 
+/** Each key contact role's column on tl_board (0017). */
+const CONTACT_COLUMN = {
+  functionalContactId: 'functional_contact_id',
+  backendContactId: 'backend_contact_id',
+  frontendContactId: 'frontend_contact_id',
+} as const satisfies Record<TlKeyContactField, keyof DbTlBoard>;
+
 const BOARD_COLUMN: Record<string, string> = {
   name: 'name',
-  leadId: 'lead_id',
+  ...CONTACT_COLUMN,
   plannedMdTenths: 'planned_md_tenths',
   budgetGroupId: 'budget_group_id',
   dependencyMode: 'dependency_mode',
@@ -1126,8 +1135,11 @@ async function boardUpdate(
   for (const [key, pair] of Object.entries(m.apply)) {
     (next as unknown as Record<string, unknown>)[key] = pair.to;
   }
-  if (m.apply.leadId !== undefined && next.leadId !== null && !state.people.has(next.leadId)) {
-    return rejected(SAY.unknownLead);
+  for (const { field } of TL_KEY_CONTACT_ROLES) {
+    const personId = next[field];
+    if (m.apply[field] !== undefined && personId !== null && !state.people.has(personId)) {
+      return rejected(SAY.unknownContact);
+    }
   }
   if (
     m.apply.budgetGroupId !== undefined &&
@@ -1562,9 +1574,10 @@ async function personUpdate(
 /**
  * Delete a person and hand every reference to `reassignTo` (or clear it):
  * owners, co-owners (cleared where they would equal the new owner) and board
- * leads, on every board, soft-deleted rows included so a later restore does
- * not bring back a name that is gone. Each touched board gets its own rev and
- * feed entries, so a tab open on it sees the change.
+ * key contacts (each role the person fills), on every board, soft-deleted rows
+ * included so a later restore does not bring back a name that is gone. Each
+ * touched board gets its own rev and feed entries, so a tab open on it sees
+ * the change.
  */
 async function personDelete(
   ctx: WsCtx,
@@ -1577,7 +1590,8 @@ async function personDelete(
 
   const touched = await tx.query<{ board_id: string }>(
     `SELECT board_id FROM tl_row WHERE owner_id = $1 OR co_owner_id = $1
-     UNION SELECT id AS board_id FROM tl_board WHERE lead_id = $1
+     UNION SELECT id AS board_id FROM tl_board
+      WHERE functional_contact_id = $1 OR backend_contact_id = $1 OR frontend_contact_id = $1
      ORDER BY board_id`,
     [op.id],
   );
@@ -1624,9 +1638,19 @@ async function personDelete(
         after,
       });
     }
-    if (board.lead_id === op.id) {
+    // lead_id is left to its foreign key (ON DELETE SET NULL): it is no longer read (0017).
+    const roles = TL_KEY_CONTACT_ROLES.filter(
+      ({ field }) => board[CONTACT_COLUMN[field]] === op.id,
+    );
+    if (roles.length > 0) {
+      const fields: Fields = {};
+      const next: DbTlBoard = { ...board, rev: bump.newRev, updated_at: ctx.now };
+      for (const { field } of roles) {
+        fields[field] = { from: op.id, to };
+        next[CONTACT_COLUMN[field]] = to;
+      }
       await updateById(tx, 'tl_board', boardId, [
-        ['lead_id', to],
+        ...roles.map(({ field }) => [CONTACT_COLUMN[field], to] as const),
         ['updated_at', ctx.now],
       ]);
       if (live) {
@@ -1636,8 +1660,8 @@ async function personDelete(
           entity: 'board',
           entityId: boardId,
           op: 'update',
-          fields: { leadId: { from: op.id, to } },
-          after: boardFromDb({ ...board, lead_id: to, rev: bump.newRev, updated_at: ctx.now }),
+          fields,
+          after: boardFromDb(next),
         });
       }
     }
@@ -2009,14 +2033,18 @@ async function runCreateBoard(
 
   const id = newTlId();
   await tx.query(
-    `INSERT INTO tl_board (id, name, lead_id, planned_md_tenths, budget_group_id, dependency_mode,
-       working_days, ado_feature_id, ado_area_path, position, rev, legacy_id, archived_at,
-       deleted_at, deleted_by, created_at, created_by, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9, 0, NULL, NULL, NULL, NULL, $10, $11, $10)`,
+    `INSERT INTO tl_board (id, name, functional_contact_id, backend_contact_id, frontend_contact_id,
+       planned_md_tenths, budget_group_id, dependency_mode, working_days, ado_feature_id,
+       ado_area_path, position, rev, legacy_id, archived_at, deleted_at, deleted_by, created_at,
+       created_by, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10, $11, 0, NULL, NULL, NULL, NULL, $12, $13, $12)`,
     [
       id,
       name,
-      source?.lead_id ?? null,
+      // The key contacts are copied whatever `reset` says: it resets rows, not the board.
+      source?.functional_contact_id ?? null,
+      source?.backend_contact_id ?? null,
+      source?.frontend_contact_id ?? null,
       source?.planned_md_tenths ?? null,
       source?.budget_group_id ?? null,
       source?.dependency_mode ?? 'flexible',

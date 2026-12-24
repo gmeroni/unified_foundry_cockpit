@@ -1,13 +1,14 @@
 // The board header's claim sentence (design.md §11.2), computed from the tree and
-// the derived values: "Ends 30 Apr 2027 with 13 items late · Lead Person A · 46%
-// done". Same sentence logic as the cockpit's `timelineHead`, over leaves only.
+// the derived values: "Ends 30 Apr 2027 with 13 items late · 46% done". Same
+// sentence logic as the cockpit's `timelineHead`, over leaves only.
 //
 // A CLAIM, NOT A LABEL. It leads with the end date and what is wrong with it; a
 // board with nothing late says it is on schedule; a finished one says so. The tail
-// carries the lead and the plain average of leaf % so the header answers "who and
-// how far" without a click.
+// carries the plain average of leaf % so the header answers "how far" without a
+// click. "Who" is the UF Key Contacts, shown beside the claim (BoardHeader), not
+// in it: three names do not fit a sentence (RQ-0018 retired the single Lead).
 
-import type { IsoDate, TlPerson } from '@/domain/timelines';
+import type { IsoDate } from '@/domain/timelines';
 import { formatDate } from '@/features/timelines/engine';
 import type { DateFormat, TlDerived, TlTree } from '@/features/timelines/engine';
 import { plural } from '../ui/toastModel';
@@ -17,7 +18,6 @@ export interface ClaimInput {
   derived: ReadonlyMap<string, TlDerived>;
   today: IsoDate;
   dateFormat: DateFormat;
-  lead: TlPerson | null;
 }
 
 export interface ClaimFacts {
@@ -61,7 +61,6 @@ export function boardClaim(input: ClaimInput): string {
         : `${verb} ${date} and is on schedule`;
   }
   const tail: string[] = [];
-  if (input.lead) tail.push(`Lead ${input.lead.name}`);
   if (f.leaves > 0) tail.push(`${f.pct}% done`);
   return [head, ...tail].join(' \u00b7 ');
 }

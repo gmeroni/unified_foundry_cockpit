@@ -66,7 +66,9 @@ export function versionWhen(
 
 const BOARD_FIELD_LABEL: Record<string, string> = {
   name: 'name',
-  leadId: 'lead',
+  functionalContactId: 'functional contact',
+  backendContactId: 'backend contact',
+  frontendContactId: 'frontend contact',
   plannedMdTenths: 'planned MD',
   budgetGroupId: 'budget group',
   dependencyMode: 'dependency mode',

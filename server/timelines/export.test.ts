@@ -11,7 +11,9 @@ import { boardCsv, boardJson, csvCell, defuse, dmy, exportFilename } from './exp
 const BOARD: TlBoard = {
   id: 'board-0001',
   name: 'Harbour Intake',
-  leadId: null,
+  functionalContactId: null,
+  backendContactId: null,
+  frontendContactId: null,
   plannedMdTenths: null,
   budgetGroupId: null,
   dependencyMode: 'flexible',
@@ -223,7 +225,7 @@ describe('boardJson', () => {
     const out = boardJson(DATA, '2026-12-18T10:00:00.000Z');
     expect(out).toMatchObject({
       format: 'timelines-board',
-      version: 1,
+      version: 2,
       exportedAt: '2026-12-18T10:00:00.000Z',
       board: { id: BOARD.id },
       links: [{ projectId: 'prj-01' }],

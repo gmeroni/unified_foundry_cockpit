@@ -14,6 +14,7 @@ import { readActivity, readBoardPayload, readChanges } from './timelines.ts';
 import {
   SESSION_GAP_MS,
   capturePayload,
+  describeOp,
   diffToOps,
   listVersions,
   readVersion,
@@ -345,7 +346,9 @@ const r = (id: string, num: number, extra: Partial<TlRow> = {}): TlRow => ({
 });
 const BOARD = {
   name: 'Harbour Intake',
-  leadId: null,
+  functionalContactId: null,
+  backendContactId: null,
+  frontendContactId: null,
   plannedMdTenths: null,
   budgetGroupId: null,
   dependencyMode: 'flexible' as const,
@@ -503,18 +506,69 @@ describe('diffToOps', () => {
     ]);
   });
 
-  it('puts board fields back, with the lead and budget group in ops of their own', () => {
-    const ops = diffToOps(
-      { ...cur([]), board: { ...BOARD, name: 'Now', leadId: 'p2', workingDays: 127 } },
-      { ...tgt([]), board: { ...BOARD, name: 'Then', leadId: 'p1' } },
-    );
+  it('puts board fields back, with each key contact and the budget group in ops of their own', () => {
+    const current: DiffCurrent = {
+      ...cur([]),
+      board: {
+        ...BOARD,
+        name: 'Now',
+        functionalContactId: 'p2',
+        frontendContactId: null,
+        budgetGroupId: 'g2',
+        workingDays: 127,
+      },
+    };
+    const target: TlVersionPayload = {
+      ...tgt([]),
+      board: {
+        ...BOARD,
+        name: 'Then',
+        functionalContactId: 'p1',
+        frontendContactId: 'p3',
+        budgetGroupId: 'g1',
+      },
+    };
+    const ops = diffToOps(current, target);
     expect(ops).toEqual([
-      { kind: 'board.update', fields: { leadId: { from: 'p2', to: 'p1' } } },
+      { kind: 'board.update', fields: { functionalContactId: { from: 'p2', to: 'p1' } } },
+      { kind: 'board.update', fields: { frontendContactId: { from: null, to: 'p3' } } },
+      { kind: 'board.update', fields: { budgetGroupId: { from: 'g2', to: 'g1' } } },
       {
         kind: 'board.update',
         fields: { name: { from: 'Now', to: 'Then' }, workingDays: { from: 127, to: 31 } },
       },
     ]);
+    expect(ops.slice(0, 3).map((o) => describeOp(o, current, target))).toEqual([
+      'Functional contact',
+      'Frontend contact',
+      'Budget group',
+    ]);
+  });
+
+  it('leaves the key contacts alone when the version predates them, and ignores its lead', () => {
+    // A version taken before migration 0017: a leadId, no contact fields.
+    const { functionalContactId, backendContactId, frontendContactId, ...rest } = BOARD;
+    void [functionalContactId, backendContactId, frontendContactId];
+    const old = { ...rest, leadId: 'p9' } as unknown as TlVersionPayload['board'];
+    const current: DiffCurrent = {
+      ...cur([]),
+      board: { ...BOARD, functionalContactId: 'p1', backendContactId: 'p2' },
+    };
+    expect(diffToOps(current, { ...tgt([]), board: old })).toEqual([]);
+    const meta = {
+      id: 'v0',
+      boardId: 'board-1',
+      rev: 1,
+      takenAt: T0,
+      actor: ACTOR,
+      actorName: 'Person A',
+      reason: 'session' as const,
+      rowCount: 0,
+    };
+    expect(
+      versionSummary(meta, { ...tgt([]), board: current.board }, { ...tgt([]), board: old })
+        .boardFields,
+    ).toEqual([]);
   });
 
   it('creates parents before children', () => {
@@ -670,6 +724,10 @@ describe('restoreBoardVersion', () => {
       [
         group('group-g1', 1000, { ownerId: 'person-aa' }),
         { kind: 'link.add', projectId: 'proj-alpha' },
+        {
+          kind: 'board.update',
+          fields: { backendContactId: { from: null, to: 'person-aa' } },
+        },
       ],
       {
         now: at(0),
@@ -703,6 +761,7 @@ describe('restoreBoardVersion', () => {
     const result = restored(await restore(b, v.id, { canLink: false }));
     expect(result.refused).toEqual([
       { what: 'Row #1 "Group group-g1", owner', reason: SAY.unknownPerson },
+      { what: 'Backend contact', reason: SAY.unknownContact },
       { what: 'Quotation link', reason: SAY.linkNeedsCockpit },
     ]);
     expect(result.applied).toBeGreaterThan(0);

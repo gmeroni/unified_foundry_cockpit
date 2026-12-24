@@ -101,9 +101,23 @@ const FIELD_LABEL: Record<string, string> = {
   adoId: 'ADO',
   position: 'Position',
   parentId: 'Group',
+  // Board fields that name a person (RQ-0018). `leadId` is the retired board Lead:
+  // changes recorded before migration 0017 still carry it.
+  functionalContactId: 'Functional contact',
+  backendContactId: 'Backend contact',
+  frontendContactId: 'Frontend contact',
+  leadId: 'Lead (retired)',
 };
 
 export const fieldLabel = (f: string): string => FIELD_LABEL[f] ?? f;
+
+/** Board fields naming a person: Activity spells each change out, with names. */
+const BOARD_PERSON_FIELDS: ReadonlySet<string> = new Set([
+  'functionalContactId',
+  'backendContactId',
+  'frontendContactId',
+  'leadId',
+]);
 
 const NONE = 'none';
 
@@ -118,6 +132,10 @@ export function formatValue(field: string, v: unknown, ctx: ActivityContext): st
       return TL_STATUS_LABEL[v as keyof typeof TL_STATUS_LABEL] ?? String(v);
     case 'ownerId':
     case 'coOwnerId':
+    case 'functionalContactId':
+    case 'backendContactId':
+    case 'frontendContactId':
+    case 'leadId':
       return typeof v === 'string' ? (ctx.person(v)?.name ?? 'Former person') : String(v);
     case 'pct':
       return `${String(v)}%`;
@@ -282,6 +300,28 @@ export function buildLines(
         }),
       );
       continue;
+    }
+
+    if (e.entity === 'board' && e.op === 'update') {
+      // A key contact change reads "changed Functional contact on the board from A to B";
+      // any other board field still reads "changed the board".
+      const named = Object.entries(e.fields).filter(([f]) => BOARD_PERSON_FIELDS.has(f));
+      for (const [field, ft] of named) {
+        out.push(
+          blank({
+            key: `${e.rev}:${e.seq}:${field}`,
+            at: e.at,
+            actor,
+            kind: 'field',
+            rowName: 'the board',
+            field,
+            fieldLabel: fieldLabel(field),
+            from: formatValue(field, ft.from, ctx),
+            to: formatValue(field, ft.to, ctx),
+          }),
+        );
+      }
+      if (named.length > 0 && named.length === Object.keys(e.fields).length) continue;
     }
 
     if (e.entity !== 'row') {

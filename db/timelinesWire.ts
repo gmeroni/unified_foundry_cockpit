@@ -270,7 +270,9 @@ export const ROW_FIELDS: Spec<TlRowEditable> = {
 
 export const BOARD_FIELDS: Spec<TlBoardEditable> = {
   name: text(NAME_MAX, { required: true }),
-  leadId: id({ nullable: true }),
+  functionalContactId: id({ nullable: true }),
+  backendContactId: id({ nullable: true }),
+  frontendContactId: id({ nullable: true }),
   plannedMdTenths: int(0, INT32_MAX, { nullable: true }),
   budgetGroupId: id({ nullable: true }),
   dependencyMode: oneOf(['none', 'flexible', 'strict']),

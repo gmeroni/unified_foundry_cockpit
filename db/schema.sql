@@ -552,6 +552,10 @@ CREATE TABLE tl_board (
   created_at        text    NOT NULL,
   created_by        text,
   updated_at        text    NOT NULL,
+  -- 0017: UF Key Contacts. lead_id above is kept but no longer read.
+  functional_contact_id text REFERENCES tl_person (id) ON DELETE SET NULL,
+  backend_contact_id    text REFERENCES tl_person (id) ON DELETE SET NULL,
+  frontend_contact_id   text REFERENCES tl_person (id) ON DELETE SET NULL,
   CONSTRAINT tl_board_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 255),
   CONSTRAINT tl_board_md_non_negative CHECK (planned_md_tenths IS NULL OR planned_md_tenths >= 0),
   CONSTRAINT tl_board_dependency_mode_known CHECK (dependency_mode IN ('none', 'flexible', 'strict')),

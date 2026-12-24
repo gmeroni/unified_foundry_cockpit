@@ -1,14 +1,16 @@
 'use client';
 
-// Board settings (design.md §11.2): name, lead, planned MD, budget group, how
-// dependencies schedule, the working week, ADO ids and the linked quotations.
+// Board settings (design.md §11.2): name, the UF Key Contacts (Functional, Backend,
+// Frontend, each optional: RQ-0018), planned MD, budget group, how dependencies
+// schedule, the working week, ADO ids and the linked quotations.
 //
 // SCHEDULING IS TWO CHOICES OVER ONE COLUMN (tl_board.dependency_mode). "Record
 // only" is 'none'. "Automatic" is 'flexible' or 'strict', and the second choice,
 // "New dependencies are", is which: the strictness NEW links start with (each
 // link can then be switched on its own, in the item drawer). Switching to Record
 // only and back keeps the default the person had picked. One `updateBoard` with only the fields that changed, so the
-// whole dialog is one undo step and an untouched field is never overwritten.
+// whole dialog is one batch and an untouched field is never overwritten. (Board
+// fields are a plain commit in the store: Ctrl+Z does not take them back.)
 //
 // MOUNTED OPEN ONLY, so the form starts from the board each time without an effect
 // that copies store values into state. Quotation links apply at once (they are
@@ -17,7 +19,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Field, Modal } from '@/components/ui';
-import type { TlBoard, TlDependencyMode } from '@/domain/timelines';
+import { TL_KEY_CONTACT_ROLES } from '@/domain/timelines';
+import type { TlBoard, TlDependencyMode, TlKeyContactField } from '@/domain/timelines';
 import { useBoardApi, useWorkspace } from '@/features/timelines/state';
 import type { TlBoardEditable } from '@/domain/timelines';
 import { PersonPicker } from '../ui/PersonPicker';
@@ -74,7 +77,11 @@ export function BoardSettingsDialog({
   const api = useBoardApi();
   const groups = useWorkspace((s) => s.budgetGroups);
   const [name, setName] = useState(board.name);
-  const [leadId, setLeadId] = useState<string | null>(board.leadId);
+  const [contacts, setContacts] = useState<Record<TlKeyContactField, string | null>>(() => ({
+    functionalContactId: board.functionalContactId,
+    backendContactId: board.backendContactId,
+    frontendContactId: board.frontendContactId,
+  }));
   const [planned, setPlanned] = useState(mdFromTenths(board.plannedMdTenths));
   const [groupId, setGroupId] = useState(board.budgetGroupId ?? '');
   const [scheduling, setScheduling] = useState<Scheduling>(
@@ -95,7 +102,9 @@ export function BoardSettingsDialog({
     const trimmed = name.trim();
     if (trimmed === '') problems.name = 'Every board needs a name.';
     else if (trimmed !== board.name) patch.name = trimmed;
-    if (leadId !== board.leadId) patch.leadId = leadId;
+    for (const { field } of TL_KEY_CONTACT_ROLES) {
+      if (contacts[field] !== board[field]) patch[field] = contacts[field];
+    }
     const tenths = tenthsFromMd(planned);
     if (Number.isNaN(tenths)) problems.planned = 'Enter a number of man-days, such as 120 or 12.5.';
     else if (tenths !== board.plannedMdTenths) patch.plannedMdTenths = tenths;
@@ -151,12 +160,20 @@ export function BoardSettingsDialog({
           onChange={(e) => setName(e.target.value)}
           error={errors.name}
         />
-        <div className="tl-form__field">
-          <span className="ui-field-label" id="tl-lead-label">
-            Lead
-          </span>
-          <PersonPicker value={leadId} onChange={setLeadId} label="Lead" allowEmpty />
-        </div>
+        <fieldset className="tl-form__group">
+          <legend className="tl-form__legend">UF Key Contacts</legend>
+          {TL_KEY_CONTACT_ROLES.map(({ field, label }) => (
+            <div key={field} className="tl-form__field">
+              <span className="ui-field-label">{label}</span>
+              <PersonPicker
+                value={contacts[field]}
+                onChange={(id) => setContacts((prev) => ({ ...prev, [field]: id }))}
+                label={`${label} contact`}
+                allowEmpty
+              />
+            </div>
+          ))}
+        </fieldset>
         <Field
           label="Planned MD"
           value={planned}

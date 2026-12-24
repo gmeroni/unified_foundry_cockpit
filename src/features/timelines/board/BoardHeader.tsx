@@ -4,7 +4,10 @@
 // "← Portfolio", whichever Home tab the plan was opened from), the board name
 // (inline rename for writers), the "Switch board" menu, and on the right the SavePill (or "View only")
 // and the "⋯" board menu; row 2 is the claim sentence and, for a writer with
-// cockpit access and no quotation links, the "Link a quotation" ghost button.
+// cockpit access and no quotation links, the "Link a quotation" ghost button,
+// then the UF Key Contacts (RQ-0018): Functional, Backend and Frontend, each a
+// label with an avatar and name, or "Not set". Read-only here; writers change
+// them in Board settings.
 //
 // RENAME IS AN INPUT WITH THE h1's METRICS, so nothing shifts. Enter commits (an
 // IME's composing Enter does not: `isComposing` is checked), Esc restores, blur
@@ -32,11 +35,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button, ChevronIcon, Menu, MoreIcon } from '@/components/ui';
 import type { MenuItem } from '@/components/ui';
-import type { TlBoardSummary } from '@/domain/timelines';
+import type { TlBoardSummary, TlPerson } from '@/domain/timelines';
 import { useBoard, useBoardApi, useWorkspace } from '@/features/timelines/state';
 import { activityHref, boardHref, homeBackLabel, homeHref } from '../home/homeModel';
 import type { HomeOrigin } from '../home/homeModel';
 import { useJsonGet } from '../hooks/useJsonGet';
+import { Avatar } from '../ui/Avatar';
 import { SavePill } from '../ui/SavePill';
 import { useTlToasts } from '../ui/toastContext';
 import { LinkIcon } from './boardIcons';
@@ -49,6 +53,8 @@ export interface BoardHeaderProps {
   /** The Home tab the plan was opened from, for the back link. */
   origin: HomeOrigin;
   claim: string;
+  /** The UF Key Contacts in role order; a null person is an empty role. */
+  contacts: readonly { label: string; person: TlPerson | null }[];
   canEdit: boolean;
   /** Archived or gone: the board cannot be edited whoever the person is. */
   archived: boolean;
@@ -269,23 +275,42 @@ export function BoardHeader(p: BoardHeaderProps) {
           items={menu}
         />
       </div>
-      <p className="tl-boardhead__claim">
-        {p.claim}
-        {p.showLinkButton ? (
-          <>
-            <span aria-hidden="true"> · </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="tl-boardhead__link"
-              onClick={p.onLinkQuotation}
-            >
-              <LinkIcon />
-              Link a quotation
-            </Button>
-          </>
-        ) : null}
-      </p>
+      <div className="tl-boardhead__meta">
+        <p className="tl-boardhead__claim">
+          {p.claim}
+          {p.showLinkButton ? (
+            <>
+              <span aria-hidden="true"> · </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="tl-boardhead__link"
+                onClick={p.onLinkQuotation}
+              >
+                <LinkIcon />
+                Link a quotation
+              </Button>
+            </>
+          ) : null}
+        </p>
+        <dl className="tl-boardhead__contacts" title="UF Key Contacts">
+          {p.contacts.map((c) => (
+            <div key={c.label} className="tl-boardhead__contact">
+              <dt>{c.label}</dt>
+              <dd>
+                {c.person ? (
+                  <>
+                    <Avatar person={c.person} size={20} />
+                    <span className="tl-boardhead__contact-name">{c.person.name}</span>
+                  </>
+                ) : (
+                  <span className="tl-boardhead__contact-empty">Not set</span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </header>
   );
 }

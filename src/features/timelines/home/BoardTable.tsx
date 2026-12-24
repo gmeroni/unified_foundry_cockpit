@@ -26,7 +26,8 @@ import type { MenuItem } from '@/components/ui';
 import type { TlBoardSummary, TlPerson } from '@/domain/timelines';
 import { formatDate } from '@/features/timelines/engine';
 import type { DateFormat } from '@/features/timelines/engine';
-import { Avatar } from '../ui/Avatar';
+import { keyContactsOf } from '@/domain/timelines';
+import { KeyContactAvatars } from '../ui/KeyContactAvatars';
 import { plural } from '../ui/toastModel';
 import { formatEffort } from '../table/columns';
 import type { HomeSort, HomeSortKey } from './homeModel';
@@ -62,7 +63,7 @@ export interface BoardTableProps {
 
 const COLUMNS: { key: HomeSortKey; label: string; align?: 'right' }[] = [
   { key: 'name', label: 'Board' },
-  { key: 'lead', label: 'Lead' },
+  { key: 'contacts', label: 'Key contacts' },
   { key: 'dates', label: 'Dates' },
   { key: 'pct', label: '% done' },
   { key: 'overdue', label: 'Overdue', align: 'right' },
@@ -187,7 +188,7 @@ export function BoardTable(p: BoardTableProps) {
                 <th
                   key={c.key}
                   scope="col"
-                  className={`tl-home__th${c.key === 'name' ? ' tl-home__th--board' : ''}${c.align === 'right' ? ' is-right' : ''}`}
+                  className={`tl-home__th${c.key === 'name' ? ' tl-home__th--board' : ''}${c.key === 'contacts' ? ' tl-home__th--wrap' : ''}${c.align === 'right' ? ' is-right' : ''}`}
                   aria-sort={
                     active ? (p.sort?.direction === 'asc' ? 'ascending' : 'descending') : undefined
                   }
@@ -214,7 +215,10 @@ export function BoardTable(p: BoardTableProps) {
         <tbody>
           {p.state === 'loading' && p.boards.length === 0 ? <SkeletonRows cols={cols} /> : null}
           {p.boards.map((b) => {
-            const lead = b.leadId ? (p.people.get(b.leadId) ?? null) : null;
+            const contacts = keyContactsOf(b).map((c) => ({
+              label: c.label,
+              person: p.people.get(c.personId) ?? null,
+            }));
             const names = b.quotationIds
               .map((id) => p.quotationNames?.get(id))
               .filter((n): n is string => n !== undefined);
@@ -227,13 +231,10 @@ export function BoardTable(p: BoardTableProps) {
                   {b.archived ? <span className="tl-chip tl-chip--quiet">Archived</span> : null}
                 </th>
                 <td>
-                  {b.leadId ? (
-                    <span className="tl-home__lead">
-                      <Avatar person={lead} size={20} />
-                      <span>{lead ? lead.name : 'Former user'}</span>
-                    </span>
+                  {contacts.length > 0 ? (
+                    <KeyContactAvatars contacts={contacts} />
                   ) : (
-                    <span className="tl-muted">No lead</span>
+                    <span className="tl-muted">Not set</span>
                   )}
                 </td>
                 <td className="tl-home__num">

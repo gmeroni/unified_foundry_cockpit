@@ -25,7 +25,10 @@
 //
 // THE JSON NAMES ONLY THE PEOPLE THE BOARD USES (and their areas), never the
 // whole people list, and carries `format` and `version` so a later importer
-// can refuse what it does not understand.
+// can refuse what it does not understand. Version 2 (RQ-0018, migration 0017):
+// the board carries the three key contacts (`functionalContactId`,
+// `backendContactId`, `frontendContactId`) and no `leadId`; the people list
+// names the key contacts instead of the lead.
 
 import type { TlBoardExportData } from '../../db/timelines.ts';
 import {
@@ -146,7 +149,7 @@ export function boardCsv(data: TlBoardExportData, today: IsoDate): string {
 }
 
 export const BOARD_EXPORT_FORMAT = 'timelines-board';
-export const BOARD_EXPORT_VERSION = 1;
+export const BOARD_EXPORT_VERSION = 2;
 
 /** The board payload plus the people and areas it names, versioned. */
 export function boardJson(data: TlBoardExportData, exportedAt: IsoInstant) {

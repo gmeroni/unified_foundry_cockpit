@@ -4,9 +4,11 @@
 // USAGE COUNTS COME FROM THE PORTFOLIO FEED (every live board's light rows), the
 // only place that sees all boards at once. A person is "used in" a row when they
 // are its owner or co-owner (counted once if both), and a board when they own a
-// row on it or lead it. Deleting a person reassigns exactly those references.
+// row on it or are one of its UF Key Contacts (any role; a board counts once).
+// Deleting a person reassigns exactly those references.
 
-import type { TlArea, TlPerson } from '@/domain/timelines';
+import { keyContactsOf } from '@/domain/timelines';
+import type { TlArea, TlKeyContactField, TlPerson } from '@/domain/timelines';
 
 export interface UsageRow {
   boardId: string;
@@ -14,22 +16,20 @@ export interface UsageRow {
   coOwnerId: string | null;
 }
 
-export interface UsageBoard {
-  id: string;
-  leadId: string | null;
-}
+export type UsageBoard = { id: string } & Record<TlKeyContactField, string | null>;
 
 export interface Usage {
   owner: number;
   coOwner: number;
   /** Rows where the person is owner or co-owner (once per row). */
   rows: number;
-  /** Boards holding at least one such row, or led by the person. */
+  /** Boards holding at least one such row, or naming the person as a key contact. */
   boards: number;
-  lead: number;
+  /** Boards naming the person as a key contact, in one role or several. */
+  contact: number;
 }
 
-const EMPTY: Usage = { owner: 0, coOwner: 0, rows: 0, boards: 0, lead: 0 };
+const EMPTY: Usage = { owner: 0, coOwner: 0, rows: 0, boards: 0, contact: 0 };
 
 export function usageCounts(
   rows: readonly UsageRow[],
@@ -63,9 +63,9 @@ export function usageCounts(
     for (const id of ids) get(id).rows += 1;
   }
   for (const b of boards) {
-    if (b.leadId) {
-      get(b.leadId).lead += 1;
-      touch(b.leadId, b.id);
+    for (const id of new Set(keyContactsOf(b).map((c) => c.personId))) {
+      get(id).contact += 1;
+      touch(id, b.id);
     }
   }
   for (const [id, s] of boardSets) get(id).boards = s.size;
@@ -143,6 +143,6 @@ export function peopleHeading(people: number, areas: number): string {
 export function deleteBody(name: string, u: Usage): string {
   const a = `${u.owner} ${u.owner === 1 ? 'row' : 'rows'}`;
   const b = `${u.coOwner} ${u.coOwner === 1 ? 'row' : 'rows'}`;
-  const c = `${u.lead} ${u.lead === 1 ? 'board' : 'boards'}`;
-  return `${name} is owner on ${a}, co-owner on ${b} and lead of ${c}.`;
+  const c = `${u.contact} ${u.contact === 1 ? 'board' : 'boards'}`;
+  return `${name} is owner on ${a}, co-owner on ${b} and key contact on ${c}.`;
 }

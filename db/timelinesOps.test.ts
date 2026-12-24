@@ -713,18 +713,21 @@ describe('board ops, baselines and links', () => {
     expect(payload!.board).toMatchObject({ archivedAt: null, deletedAt: null, rev: back.rev });
   });
 
-  it('checks a board lead against the people list and records the board in the feed', async () => {
+  it('checks every key contact against the people list and records the board in the feed', async () => {
     const b = await seeded();
     await applyWs([{ kind: 'person.create', person: { id: 'person-aa', name: 'Person A' } }]);
-    const bad = await apply(b, [
-      { kind: 'board.update', fields: { leadId: { from: null, to: 'person-zz' } } },
-    ]);
-    expect(bad.rejected).toEqual([{ opIndex: 0, reason: SAY.unknownLead }]);
+    for (const field of ['functionalContactId', 'backendContactId', 'frontendContactId']) {
+      const bad = await apply(b, [
+        { kind: 'board.update', fields: { [field]: { from: null, to: 'person-zz' } } },
+      ]);
+      expect(bad.rejected).toEqual([{ opIndex: 0, reason: SAY.unknownContact }]);
+    }
     const good = await apply(b, [
       {
         kind: 'board.update',
         fields: {
-          leadId: { from: null, to: 'person-aa' },
+          functionalContactId: { from: null, to: 'person-aa' },
+          frontendContactId: { from: null, to: 'person-aa' },
           dependencyMode: { from: 'flexible', to: 'strict' },
         },
       },
@@ -733,7 +736,43 @@ describe('board ops, baselines and links', () => {
     const feed = await readChanges(db, 'board', b, good.rev - 1);
     expect(feed!.changes[0]).toMatchObject({
       entity: 'board',
-      after: { leadId: 'person-aa', dependencyMode: 'strict', rev: good.rev },
+      after: {
+        functionalContactId: 'person-aa',
+        backendContactId: null,
+        frontendContactId: 'person-aa',
+        dependencyMode: 'strict',
+        rev: good.rev,
+      },
+    });
+    const stored = await db.query<{ lead_id: string | null; frontend_contact_id: string | null }>(
+      'SELECT lead_id, frontend_contact_id FROM tl_board WHERE id = $1',
+      [b],
+    );
+    // The retired lead_id is neither read nor written.
+    expect(stored).toEqual([{ lead_id: null, frontend_contact_id: 'person-aa' }]);
+  });
+
+  it('merges two people editing different key contacts, and conflicts on the same one', async () => {
+    const b = await seeded();
+    await applyWs([
+      { kind: 'person.create', person: { id: 'person-aa', name: 'Person A' } },
+      { kind: 'person.create', person: { id: 'person-bb', name: 'Person B' } },
+    ]);
+    const one = await apply(b, [
+      { kind: 'board.update', fields: { functionalContactId: { from: null, to: 'person-aa' } } },
+    ]);
+    const two = await apply(b, [
+      { kind: 'board.update', fields: { backendContactId: { from: null, to: 'person-bb' } } },
+    ]);
+    expect([one.applied, two.applied]).toEqual([[0], [0]]);
+    const late = await apply(b, [
+      { kind: 'board.update', fields: { functionalContactId: { from: null, to: 'person-bb' } } },
+    ]);
+    expect(late.applied).toEqual([]);
+    expect((await readBoardPayload(db, b))!.board).toMatchObject({
+      functionalContactId: 'person-aa',
+      backendContactId: 'person-bb',
+      frontendContactId: null,
     });
   });
 });
@@ -762,7 +801,7 @@ describe('careful mode', () => {
 });
 
 describe('workspace ops', () => {
-  it('reassigns owners, co-owners and leads on person.delete, clearing a co-owner equal to the new owner', async () => {
+  it('reassigns owners, co-owners and key contacts on person.delete, clearing a co-owner equal to the new owner', async () => {
     const b = await seeded();
     const w = await applyWs([
       { kind: 'person.create', person: { id: 'person-aa', name: 'Person A' } },
@@ -771,7 +810,14 @@ describe('workspace ops', () => {
     ]);
     expect(w.applied).toEqual([0, 1, 2]);
     await apply(b, [
-      { kind: 'board.update', fields: { leadId: { from: null, to: 'person-aa' } } },
+      {
+        kind: 'board.update',
+        fields: {
+          functionalContactId: { from: null, to: 'person-aa' },
+          backendContactId: { from: null, to: 'person-cc' },
+          frontendContactId: { from: null, to: 'person-aa' },
+        },
+      },
       {
         kind: 'row.update',
         id: 'item-aaa',
@@ -809,7 +855,12 @@ describe('workspace ops', () => {
       coOwnerId: 'person-bb',
     });
     const payload = await readBoardPayload(db, b);
-    expect(payload!.board.leadId).toBe('person-bb');
+    expect(payload!.board).toMatchObject({
+      functionalContactId: 'person-bb',
+      backendContactId: 'person-cc',
+      frontendContactId: 'person-bb',
+      rev: revBefore + 1,
+    });
     expect(payload!.rev).toBe(revBefore + 1);
     const feed = await readChanges(db, 'board', b, revBefore);
     expect(feed!.changes.map((c) => [c.entity, c.entityId])).toEqual([
@@ -818,6 +869,11 @@ describe('workspace ops', () => {
       ['row', 'subitem-a1'],
       ['board', b],
     ]);
+    // One board entry naming each role that moved, and only those.
+    expect(feed!.changes[3]!.fields).toEqual({
+      functionalContactId: { from: 'person-aa', to: 'person-bb' },
+      frontendContactId: { from: 'person-aa', to: 'person-bb' },
+    });
     const ws = await readWorkspace(db);
     expect(ws.people.map((p) => p.id)).toEqual(['person-bb', 'person-cc']);
     expect(ws.wrev).toBe(del.rev);
@@ -1121,12 +1177,25 @@ describe('createBoard', () => {
       expect(byNum(copy, 4).parentId).toBe(byNum(copy, 2).id);
     });
 
-    it('clears owners and co-owners but not the board lead', async () => {
+    it('clears owners and co-owners but not the key contacts', async () => {
       const b = await filled();
+      await apply(b, [
+        {
+          kind: 'board.update',
+          fields: {
+            functionalContactId: { from: null, to: 'person-aa' },
+            frontendContactId: { from: null, to: 'person-bb' },
+          },
+        },
+      ]);
       const copy = await copyOf(b, true, { dates: false, owners: true, progress: false });
       expect(copy.rows.every((r) => r.ownerId === null && r.coOwnerId === null)).toBe(true);
       expect(byNum(copy, 3).start).toBe('2026-03-02');
-      expect(copy.board.leadId).toBe((await readBoardPayload(db, b))!.board.leadId);
+      expect(copy.board).toMatchObject({
+        functionalContactId: 'person-aa',
+        backendContactId: null,
+        frontendContactId: 'person-bb',
+      });
     });
 
     it('clears progress including a container override', async () => {

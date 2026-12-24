@@ -6,7 +6,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TlAccess, TlBoardSummary } from '@/domain/timelines';
+import type { TlAccess, TlBoardSummary, TlPerson } from '@/domain/timelines';
 import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
 import { fakeServer, payloadOf, WRITE } from '@/features/timelines/state/testkit';
 import { TimelinesAccessContext } from '../hooks/accessContext';
@@ -42,7 +42,9 @@ const READ: TlAccess = {
 function summary(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary {
   return {
     name: over.id,
-    leadId: null,
+    functionalContactId: null,
+    backendContactId: null,
+    frontendContactId: null,
     position: 1000,
     start: '2027-01-12',
     end: '2027-04-30',
@@ -100,9 +102,11 @@ function stubServer(boards: TlBoardSummary[] | 'error', calls: Calls[] = []) {
   return fn;
 }
 
-function mount(access: TlAccess = WRITE) {
+function mount(access: TlAccess = WRITE, people: TlPerson[] = []) {
   const server = fakeServer(payloadOf([]));
+  server.workspace = { ...server.workspace, people };
   const ws = createWorkspaceStore({ api: server.api });
+  if (people.length > 0) void ws.getState().load();
   return render(
     <TimelinesAccessContext.Provider value={access}>
       <WorkspaceProvider store={ws}>
@@ -165,7 +169,7 @@ describe('HomePage', () => {
     const headers = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
     expect(headers.slice(0, 7)).toEqual([
       'Board',
-      'Lead',
+      'Key contacts',
       'Dates',
       '% done',
       'Overdue',
@@ -269,6 +273,45 @@ describe('HomePage', () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it('shows one avatar per filled key contact, each naming its role, and "Not set" for none', async () => {
+    const person = (id: string, name: string): TlPerson => ({
+      id,
+      name,
+      fullName: null,
+      areaId: null,
+      role: null,
+      kind: 'member',
+      color: null,
+      active: true,
+    });
+    stubServer([
+      summary({
+        id: 'Harbour Intake',
+        functionalContactId: 'p1',
+        frontendContactId: 'p2',
+        position: 1000,
+      }),
+      summary({ id: 'Claims Portal', position: 2000 }),
+    ]);
+    mount(READ, [person('p1', 'Person A'), person('p2', 'Person B')]);
+    await screen.findByRole('link', { name: 'Harbour Intake' });
+    const rows = screen.getAllByRole('row').slice(1);
+    await waitFor(() =>
+      expect(within(rows[0]!).getByRole('img', { name: 'Functional: Person A' })).toHaveAttribute(
+        'title',
+        'Functional: Person A',
+      ),
+    );
+    expect(within(rows[0]!).getByRole('img', { name: 'Frontend: Person B' })).toBeInTheDocument();
+    expect(within(rows[0]!).queryByRole('img', { name: /^Backend/ })).not.toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Not set')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Key contacts/ }));
+    expect(screen.getAllByRole('rowheader').map((r) => r.textContent)).toEqual([
+      'Harbour Intake',
+      'Claims Portal',
+    ]);
   });
 
   it('sorting by a header reorders for the viewer and says so with aria-sort', async () => {

@@ -47,6 +47,39 @@ function entry(over: Partial<TlActivityEntry> & { at: string }): TlActivityEntry
 }
 
 describe('buildLines', () => {
+  it('spells out a key contact change on the board, with names (RQ-0018)', () => {
+    const lines = buildLines(
+      [
+        entry({
+          at: '2026-03-04T10:00:00Z',
+          entity: 'board',
+          entityId: 'b1',
+          fields: {
+            backendContactId: { from: null, to: 'p1' },
+            leadId: { from: 'p1', to: 'gone' },
+          },
+        }),
+        entry({
+          at: '2026-03-04T09:00:00Z',
+          entity: 'board',
+          entityId: 'b1',
+          fields: {
+            frontendContactId: { from: 'p1', to: null },
+            name: { from: 'Old', to: 'New' },
+          },
+        }),
+      ],
+      ctx,
+    );
+    expect(lines.map(lineText)).toEqual([
+      'Person A changed Backend contact on the board from none to Person A',
+      'Person A changed Lead (retired) on the board from Person A to Former person',
+      'Person A changed Frontend contact on the board from Person A to none',
+      'Person A changed the board',
+    ]);
+    expect(lines.every((l) => l.rowId === null)).toBe(true);
+  });
+
   it('writes a field change as "field: from -> to"', () => {
     const [l] = buildLines(
       [

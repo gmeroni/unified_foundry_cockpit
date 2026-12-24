@@ -32,29 +32,43 @@ describe('usageCounts', () => {
     { boardId: 'b1', ownerId: 'p1', coOwnerId: 'p1' },
     { boardId: 'b2', ownerId: 'p1', coOwnerId: null },
   ];
+  const none = { functionalContactId: null, backendContactId: null, frontendContactId: null };
   const boards = [
-    { id: 'b1', leadId: 'p2' },
-    { id: 'b3', leadId: 'p2' },
+    // Two roles on one board count that board once.
+    { ...none, id: 'b1', functionalContactId: 'p2', frontendContactId: 'p2' },
+    { ...none, id: 'b3', backendContactId: 'p2' },
   ];
   const u = usageCounts(rows, boards);
 
   it('counts owner and co-owner rows once per row, and boards once', () => {
-    expect(usageOf(u, 'p1')).toMatchObject({ owner: 3, coOwner: 1, rows: 3, boards: 2, lead: 0 });
-    expect(usageOf(u, 'p2')).toMatchObject({ owner: 0, coOwner: 1, rows: 1, lead: 2, boards: 2 });
+    expect(usageOf(u, 'p1')).toMatchObject({
+      owner: 3,
+      coOwner: 1,
+      rows: 3,
+      boards: 2,
+      contact: 0,
+    });
+    expect(usageOf(u, 'p2')).toMatchObject({
+      owner: 0,
+      coOwner: 1,
+      rows: 1,
+      contact: 2,
+      boards: 2,
+    });
     expect(usageOf(u, 'nobody')).toMatchObject({ rows: 0, boards: 0 });
   });
 
   it('prints rows and boards, plural-aware', () => {
     expect(usageText(usageOf(u, 'p1'))).toBe('3 rows · 2 boards');
     expect(usageText(usageOf(u, 'nobody'))).toBe('0 rows');
-    expect(usageText({ owner: 1, coOwner: 0, rows: 1, boards: 1, lead: 0 })).toBe(
+    expect(usageText({ owner: 1, coOwner: 0, rows: 1, boards: 1, contact: 0 })).toBe(
       '1 row · 1 board',
     );
   });
 
   it('words the delete body from the three counts', () => {
     expect(deleteBody('Person A', usageOf(u, 'p2'))).toBe(
-      'Person A is owner on 0 rows, co-owner on 1 row and lead of 2 boards.',
+      'Person A is owner on 0 rows, co-owner on 1 row and key contact on 2 boards.',
     );
   });
 });

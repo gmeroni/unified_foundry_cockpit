@@ -68,12 +68,12 @@ export function HomePage() {
     [quotations.data],
   );
 
-  const leadName = (id: string | null): string => (id ? (people.get(id)?.name ?? '') : '');
+  const personName = (id: string): string => people.get(id)?.name ?? '';
   const headline = homeHeadline(list.boards);
   const shared = useMemo(() => sortBoards(list.boards, null, () => ''), [list.boards]);
   const shown = useMemo(
-    () => sortBoards(filterBoards(list.boards, { query, showArchived }), sort, leadName),
-    // leadName closes over `people`.
+    () => sortBoards(filterBoards(list.boards, { query, showArchived }), sort, personName),
+    // personName closes over `people`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [list.boards, query, showArchived, sort, people],
   );

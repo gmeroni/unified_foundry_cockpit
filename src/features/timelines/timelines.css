@@ -649,6 +649,14 @@
   white-space: nowrap;
 }
 
+/* "Key contacts" breaks onto two lines (RQ-0018) so the column is as narrow as
+   its avatars, about the width the one-word "Lead" header had: one header word
+   wider overflowed the list at 1280 px with a long board name. */
+.tl-root .tl-home__th--wrap {
+  white-space: normal;
+  line-height: 1.2;
+}
+
 .tl-root .tl-home__th.is-right {
   text-align: end;
 }
@@ -712,11 +720,19 @@
   text-underline-offset: 0.2em;
 }
 
-.tl-root .tl-home__lead {
+/* UF Key Contacts as a row of avatars (ui/KeyContactAvatars.tsx, RQ-0018). A
+   tight row, not an overlapping stack: overlap hid the initials (tried, 6px), and
+   each avatar keeps a whole 20px tooltip target. */
+.tl-root .tl-contacts {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--sp-2);
-  white-space: nowrap;
+  gap: 2px;
+  vertical-align: middle;
+}
+
+.tl-root .tl-contacts__one {
+  display: inline-flex;
 }
 
 .tl-root .tl-home__num {
@@ -927,6 +943,48 @@
   min-block-size: 20px;
   color: var(--c-text-muted);
   font-size: var(--fs-md);
+}
+
+/* Row 2: the claim, then the UF Key Contacts (RQ-0018). They wrap below the
+   claim when the two do not fit one line, so neither is ever truncated. */
+.tl-root .tl-boardhead__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-5);
+  row-gap: var(--sp-1);
+}
+
+.tl-root .tl-boardhead__contacts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-4);
+  row-gap: var(--sp-1);
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-boardhead__contact {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-block-size: 20px;
+}
+
+.tl-root .tl-boardhead__contact dt {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-boardhead__contact dd {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+}
+
+.tl-root .tl-boardhead__contact-empty {
+  color: var(--c-text-muted);
 }
 
 .tl-root .tl-toolbar {

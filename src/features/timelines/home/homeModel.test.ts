@@ -19,7 +19,9 @@ import {
 function board(over: Partial<TlBoardSummary> & { id: string }): TlBoardSummary {
   return {
     name: over.id,
-    leadId: null,
+    functionalContactId: null,
+    backendContactId: null,
+    frontendContactId: null,
     position: 1000,
     start: null,
     end: null,
@@ -124,6 +126,21 @@ describe('sortBoards', () => {
       sortBoards(efforts, { key: 'effort', direction }, none).map((b) => b.id);
     expect(ids('asc')).toEqual(['w', 'z', 'y', 'x']);
     expect(ids('desc')).toEqual(['y', 'z', 'w', 'x']);
+  });
+  it('sorts by the first filled key contact (Functional, Backend, Frontend), none last', () => {
+    const names: Record<string, string> = { p1: 'Bea', p2: 'Ada', p3: 'Cy' };
+    const name = (id: string) => names[id] ?? '';
+    const list = [
+      board({ id: 'none', position: 1000 }),
+      // Backend Ada sorts here only because Functional is empty.
+      board({ id: 'back', position: 2000, backendContactId: 'p2', frontendContactId: 'p3' }),
+      board({ id: 'func', position: 3000, functionalContactId: 'p1', backendContactId: 'p2' }),
+      board({ id: 'front', position: 4000, frontendContactId: 'p3' }),
+    ];
+    const ids = (direction: 'asc' | 'desc') =>
+      sortBoards(list, { key: 'contacts', direction }, name).map((b) => b.id);
+    expect(ids('asc')).toEqual(['back', 'func', 'front', 'none']);
+    expect(ids('desc')).toEqual(['front', 'func', 'back', 'none']);
   });
 });
 
