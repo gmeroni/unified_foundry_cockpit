@@ -45,7 +45,14 @@ async function mount(
       ? // Planning settings edit follows the old write level: migration 0012 granted it.
         { ...access, cockpit: true, settings: access.level === 'write', sub: 'u1' }
       : {
-          boards: [{ id: 'b1', leadId: 'p2' }],
+          boards: [
+            {
+              id: 'b1',
+              functionalContactId: 'p2',
+              backendContactId: null,
+              frontendContactId: null,
+            },
+          ],
           rows: [
             { boardId: 'b1', ownerId: 'p1', coOwnerId: null },
             { boardId: 'b1', ownerId: 'p1', coOwnerId: 'p2' },
@@ -174,7 +181,7 @@ describe('PeoplePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Person A' }));
     expect(
       await screen.findByText(
-        'Person A is owner on 2 rows, co-owner on 0 rows and lead of 0 boards.',
+        'Person A is owner on 2 rows, co-owner on 0 rows and key contact on 0 boards.',
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reassign and delete' }));

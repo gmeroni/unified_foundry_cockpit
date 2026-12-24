@@ -266,6 +266,11 @@ describe('GET export', () => {
 
   it('is the versioned board JSON with only the people the board names', async () => {
     const id = await boardWithPeople();
+    // A key contact who owns no row is still named, through the board.
+    await applyWs([{ kind: 'person.create', person: { id: 'person-dd', name: 'Person D' } }]);
+    await apply(id, [
+      { kind: 'board.update', fields: { frontendContactId: { from: null, to: 'person-dd' } } },
+    ]);
     const res = await call(id, '?format=json');
     expect(res.status).toBe(200);
     expect(res.headers.get('Content-Type')).toMatch(/^application\/json/);
@@ -273,11 +278,22 @@ describe('GET export', () => {
       /^attachment; filename="timelines-Harbour-Intake-\d{4}-\d{2}-\d{2}\.json"$/,
     );
     const body = await res.json();
-    expect(body).toMatchObject({ format: 'timelines-board', version: 1 });
+    expect(body).toMatchObject({ format: 'timelines-board', version: 2 });
     expect(body.exportedAt).toEqual(expect.any(String));
-    expect(body.board).toMatchObject({ id, name: 'Harbour Intake' });
+    expect(body.board).toMatchObject({
+      id,
+      name: 'Harbour Intake',
+      functionalContactId: null,
+      backendContactId: null,
+      frontendContactId: 'person-dd',
+    });
+    expect(body.board).not.toHaveProperty('leadId');
     expect(body.rows.map((r: TlRow) => r.id).sort()).toEqual(['group-g1', 'item-aaa']);
-    expect(body.people.map((p: { id: string }) => p.id).sort()).toEqual(['person-aa', 'person-bb']);
+    expect(body.people.map((p: { id: string }) => p.id).sort()).toEqual([
+      'person-aa',
+      'person-bb',
+      'person-dd',
+    ]);
     expect(JSON.stringify(body)).not.toContain('Person C');
   });
 

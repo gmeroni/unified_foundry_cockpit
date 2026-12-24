@@ -31,8 +31,9 @@
 // end and pct beside each line. `portfolioColumnText` is its one text function: it
 // takes a `PColumnSource` (a plain value bag, so a PLine fits it and so does a
 // tabular row), and calls the board's own `personText` / `formatPct` / `formatDate`
-// so the text matches the board. A board line carries its rolled-up values and the
-// project lead as owner.
+// so the text matches the board. A board line carries its rolled-up values and, in
+// the Owner column, the board's UF Key Contacts (RQ-0018): it has no owner of its own
+// (`ownerId` null), so the owner and co-owner filters keep acting on rows only.
 //
 // TABULAR MODE (RQ-0019) is the second layout: `buildTabularLines` emits one flat row per
 // LEAF task (any level 1 to 3, so sub-items ARE listed here), each a PLine plus its
@@ -46,7 +47,7 @@
 // THE AXIS IS CALENDAR DAYS at a fixed pixel scale, padded to whole weeks, so
 // every line shares one x scale and the sticky header never moves a bar.
 
-import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
+import { keyContactsOf, TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { IsoDate, TlPerson, TlRow, TlStatus } from '@/domain/timelines';
 import {
   buildTree,
@@ -67,7 +68,9 @@ import type { LevelTree } from '../board/levels';
 export interface PBoard {
   id: string;
   name: string;
-  leadId: string | null;
+  functionalContactId: string | null;
+  backendContactId: string | null;
+  frontendContactId: string | null;
   position: number;
   archived: boolean;
   workingDays: number;
@@ -139,9 +142,12 @@ export interface PLine {
   status: TlStatus;
   late: boolean;
   milestone: boolean;
+  /** Group and item lines: their own owner. Board lines have none (see `contacts`). */
   ownerId: string | null;
   /** Group and item lines: their own co-owner. Board lines have none. */
   coOwnerId: string | null;
+  /** Board lines: the UF Key Contacts in role order, filled roles only. Rows: []. */
+  contacts: readonly PContact[];
   /** 1..8: the group hue this line's bar takes. */
   hue: number;
   /** Board and group lines: whether the rows beneath are hidden. Always false on items. */
@@ -190,9 +196,20 @@ function rollUp(leaves: readonly { id: string }[], derived: ReadonlyMap<string, 
   return { start, end, pct, status, late };
 }
 
+/** One filled key contact role on a board line. */
+export interface PContact {
+  label: string;
+  personId: string;
+}
+
+const contactsOf = (board: PBoard): PContact[] =>
+  keyContactsOf(board).map(({ label, personId }) => ({ label, personId }));
+
 /** What a Portfolio column cell reads; a PLine satisfies it. */
 export interface PColumnSource {
   ownerId: string | null;
+  /** A board line's key contacts: the Owner cell lists them (`ownerId` is null there). */
+  contacts?: readonly PContact[];
   coOwnerId: string | null;
   status: TlStatus;
   late: boolean;
@@ -217,6 +234,9 @@ export function portfolioColumnText(
 ): string {
   switch (key) {
     case 'owner':
+      if (source.contacts !== undefined && source.contacts.length > 0) {
+        return source.contacts.map((c) => personText(c.personId, ctx.people)).join(', ');
+      }
       return personText(source.ownerId, ctx.people);
     case 'coOwner':
       return personText(source.coOwnerId, ctx.people);
@@ -324,8 +344,9 @@ export function buildPortfolioLines(
       status,
       late,
       milestone: false,
-      ownerId: board.leadId,
+      ownerId: null,
       coOwnerId: null,
+      contacts: contactsOf(board),
       hue: 8,
       collapsed: isCollapsed,
       childCount: groups.length,
@@ -367,6 +388,7 @@ export function buildPortfolioLines(
           milestone: src.milestone && d.leaf,
           ownerId: src.ownerId,
           coOwnerId: src.coOwnerId,
+          contacts: [],
           // THE GROUP'S OWN TOKEN, as the board's Gantt reads it (colorIndex: slate when unset),
           // so a group keeps its hue across the board and the portfolio.
           hue: groupColor === undefined ? hueOf(gi) : colorIndex(groupColor),
@@ -483,6 +505,7 @@ export function buildTabularLines(
         milestone: r.milestone,
         ownerId: r.ownerId,
         coOwnerId: r.coOwnerId,
+        contacts: [],
         hue: color === undefined ? hueOf(0) : colorIndex(color),
         collapsed: false,
         childCount: 0,
@@ -505,8 +528,9 @@ export function buildTabularLines(
         status: 'not-started',
         late: false,
         milestone: false,
-        ownerId: board.leadId,
+        ownerId: null,
         coOwnerId: null,
+        contacts: contactsOf(board),
         hue: 8,
         collapsed: false,
         childCount: 0,

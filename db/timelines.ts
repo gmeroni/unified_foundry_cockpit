@@ -67,6 +67,7 @@ import type {
   TlWorkspacePayload,
   TlWorkspaceSettings,
 } from '../src/domain/timelines.ts';
+import { keyContactsOf } from '../src/domain/timelines.ts';
 
 /** More changes than this since `since` and the client is told to refetch instead. */
 export const MAX_FEED_CHANGES = 5000;
@@ -95,7 +96,10 @@ export function boardFromDb(r: DbTlBoard): TlBoard {
   return {
     id: r.id,
     name: r.name,
-    leadId: r.lead_id,
+    // lead_id is no longer read (0017); the key contacts replace it.
+    functionalContactId: r.functional_contact_id,
+    backendContactId: r.backend_contact_id,
+    frontendContactId: r.frontend_contact_id,
     plannedMdTenths: r.planned_md_tenths,
     budgetGroupId: r.budget_group_id,
     dependencyMode: r.dependency_mode as TlDependencyMode,
@@ -419,7 +423,9 @@ export interface TlPortfolio {
   boards: {
     id: string;
     name: string;
-    leadId: string | null;
+    functionalContactId: string | null;
+    backendContactId: string | null;
+    frontendContactId: string | null;
     position: number;
     archived: boolean;
     workingDays: number;
@@ -448,7 +454,9 @@ export async function readPortfolio(db: Queryable): Promise<TlPortfolio> {
     boards: boards.map((b) => ({
       id: b.id,
       name: b.name,
-      leadId: b.leadId,
+      functionalContactId: b.functionalContactId,
+      backendContactId: b.backendContactId,
+      frontendContactId: b.frontendContactId,
       position: b.position,
       archived: b.archivedAt !== null,
       workingDays: b.workingDays,
@@ -637,7 +645,7 @@ export interface TlBoardExportData {
   settings: TlWorkspaceSettings;
 }
 
-/** A live board's payload plus the people its rows and lead name, and their areas. */
+/** A live board's payload plus the people its rows and key contacts name, and their areas. */
 export async function readBoardForExport(
   db: Queryable,
   boardId: string,
@@ -646,7 +654,7 @@ export async function readBoardForExport(
   if (payload === null) return null;
   const ws = await readWorkspace(db);
   const ids = new Set<string>();
-  if (payload.board.leadId !== null) ids.add(payload.board.leadId);
+  for (const c of keyContactsOf(payload.board)) ids.add(c.personId);
   for (const r of payload.rows) {
     if (r.ownerId !== null) ids.add(r.ownerId);
     if (r.coOwnerId !== null) ids.add(r.coOwnerId);

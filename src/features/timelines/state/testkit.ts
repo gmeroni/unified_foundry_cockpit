@@ -33,7 +33,9 @@ export function makeBoard(over: Partial<TlBoard> = {}): TlBoard {
   return {
     id: 'b1',
     name: 'Harbour Intake',
-    leadId: null,
+    functionalContactId: null,
+    backendContactId: null,
+    frontendContactId: null,
     plannedMdTenths: null,
     budgetGroupId: null,
     dependencyMode: 'flexible',

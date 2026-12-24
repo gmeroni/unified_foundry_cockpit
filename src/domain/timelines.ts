@@ -81,10 +81,40 @@ export const EFFORT_TENTHS_SCALE: readonly number[] = [
 // Entities
 // ---------------------------------------------------------------------------
 
+/**
+ * UF KEY CONTACTS: the person who owns each kind of work on a board. A fixed
+ * set, in this order everywhere it is shown (settings, header, Home, Portfolio).
+ * One person per role; one person may fill several roles. They replace the
+ * board "Lead" (tl_board.lead_id, kept in the table but no longer read: see
+ * db/migrations/0017_board_key_contacts.sql). Adding a role is one column plus
+ * one entry here.
+ */
+export type TlKeyContactField = 'functionalContactId' | 'backendContactId' | 'frontendContactId';
+
+export const TL_KEY_CONTACT_ROLES: readonly { field: TlKeyContactField; label: string }[] = [
+  { field: 'functionalContactId', label: 'Functional' },
+  { field: 'backendContactId', label: 'Backend' },
+  { field: 'frontendContactId', label: 'Frontend' },
+];
+
+/** A board's filled key contacts in role order, with the role label. */
+export function keyContactsOf(
+  board: Readonly<Record<TlKeyContactField, string | null>>,
+): { field: TlKeyContactField; label: string; personId: string }[] {
+  const out: { field: TlKeyContactField; label: string; personId: string }[] = [];
+  for (const r of TL_KEY_CONTACT_ROLES) {
+    const personId = board[r.field];
+    if (personId !== null) out.push({ ...r, personId });
+  }
+  return out;
+}
+
 export interface TlBoard {
   id: string;
   name: string;
-  leadId: string | null;
+  functionalContactId: string | null;
+  backendContactId: string | null;
+  frontendContactId: string | null;
   plannedMdTenths: number | null;
   budgetGroupId: string | null;
   dependencyMode: TlDependencyMode;
@@ -210,7 +240,9 @@ export type FieldPatch<T> = { [K in keyof T]?: { from: T[K]; to: T[K] } };
 
 export interface TlBoardEditable {
   name: string;
-  leadId: string | null;
+  functionalContactId: string | null;
+  backendContactId: string | null;
+  frontendContactId: string | null;
   plannedMdTenths: number | null;
   budgetGroupId: string | null;
   dependencyMode: TlDependencyMode;
@@ -450,7 +482,7 @@ export interface TlVersionSummary {
 
 /** One part of a restore the applier refused, with its sentence. */
 export interface TlRestoreRefusal {
-  /** What it was about, e.g. 'Row #12 "Design"' or 'Board lead'. */
+  /** What it was about, e.g. 'Row #12 "Design"' or 'Backend contact'. */
   what: string;
   reason: string;
 }
@@ -495,7 +527,9 @@ export interface TlWorkspacePayload {
 export interface TlBoardSummary {
   id: string;
   name: string;
-  leadId: string | null;
+  functionalContactId: string | null;
+  backendContactId: string | null;
+  frontendContactId: string | null;
   position: number;
   start: IsoDate | null;
   end: IsoDate | null;

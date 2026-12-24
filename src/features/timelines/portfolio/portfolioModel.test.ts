@@ -20,7 +20,9 @@ import { collapsedForLevel, shownLevel } from '../board/levels';
 const board = (id: string, name: string, position: number, over: Partial<PBoard> = {}): PBoard => ({
   id,
   name,
-  leadId: null,
+  functionalContactId: null,
+  backendContactId: null,
+  frontendContactId: null,
   position,
   archived: false,
   workingDays: 31,
@@ -346,24 +348,40 @@ describe('portfolioColumnText (RQ-0020)', () => {
   const people = new Map([
     ['p1', person('p1', 'Person A')],
     ['p2', person('p2', 'Person B')],
-    ['lead', person('lead', 'Lead L')],
+    ['fx', person('fx', 'Functional F')],
+    ['fe', person('fe', 'Frontend E')],
   ]);
   const ctx = { people, dateFormat: 'iso' as const };
-  const withLead: PortfolioData = {
+  const withContacts: PortfolioData = {
     ...data,
-    boards: data.boards.map((b) => (b.id === 'b1' ? { ...b, leadId: 'lead' } : b)),
+    boards: data.boards.map((b) =>
+      b.id === 'b1' ? { ...b, functionalContactId: 'fx', frontendContactId: 'fe' } : b,
+    ),
     rows: data.rows.map((r) => (r.id === 'g1' ? { ...r, coOwnerId: 'p2', ownerId: 'p1' } : r)),
   };
-  const ls = buildPortfolioLines(withLead, emptyFilter(), new Set(), '2026-03-04');
+  const ls = buildPortfolioLines(withContacts, emptyFilter(), new Set(), '2026-03-04');
   const text = (i: number, k: Parameters<typeof portfolioColumnText>[0]) =>
     portfolioColumnText(k, ls[i], ctx);
 
-  it('a board line reads the earliest start, the latest end, the mean percent and the lead', () => {
+  it('a board line reads the earliest start, the latest end, the mean percent and the key contacts', () => {
     expect(text(0, 'start')).toBe('2026-03-02');
     expect(text(0, 'end')).toBe('2026-03-13');
     expect(text(0, 'pct')).toBe('70%');
-    expect(text(0, 'owner')).toBe('Lead L');
+    expect(text(0, 'owner')).toBe('Functional F, Frontend E');
     expect(text(0, 'coOwner')).toBe('');
+    expect(ls[0]).toMatchObject({
+      ownerId: null,
+      contacts: [
+        { label: 'Functional', personId: 'fx' },
+        { label: 'Frontend', personId: 'fe' },
+      ],
+    });
+    expect(ls[1]!.contacts).toEqual([]);
+  });
+
+  it('owner filters still act on rows, never on a board line', () => {
+    const f = { ...emptyFilter(), owners: ['fx'] };
+    expect(buildPortfolioLines(withContacts, f, new Set(), '2026-03-04')).toEqual([]);
   });
 
   it('a group line shows its own owner and co-owner', () => {

@@ -43,7 +43,8 @@
 // The gutter the scale, the `--tl-pf-gutter` variable and the dependency overlay use is
 // GUTTER + the band's width, so bars stay under their lines. A shown Status or Owner
 // column replaces the badge or avatar in the name cell (the value would print twice).
-// Cell text is `portfolioColumnText`; a board line's owner is the project lead.
+// Cell text is `portfolioColumnText`; a board line's Owner cell lists the board's UF Key
+// Contacts (RQ-0018), titled "Key contacts", and its name cell shows them as avatars.
 //
 // TABULAR MODE (RQ-0019). A Hierarchy / Tabular switch in the toolbar (SegSwitch) sets
 // `portfolioMode` in the user prefs (localStorage, no server call; readers get it too).
@@ -74,6 +75,7 @@ import { useElementWidth } from '../hooks/useElementWidth';
 import { collapsedForLevel, shownLevel } from '../board/levels';
 import type { ShownLevel } from '../board/levels';
 import { Avatar } from '../ui/Avatar';
+import { KeyContactAvatars } from '../ui/KeyContactAvatars';
 import { LevelButtons } from '../ui/LevelButtons';
 import { PeopleFilter } from '../ui/PersonPicker';
 import { Popup } from '../ui/Popup';
@@ -234,6 +236,10 @@ function Line({
   const people = useWorkspace((s) => s.people);
   const shows = (k: ColumnKey): boolean => cols.some((c) => c.key === k);
   const person = line.ownerId === null ? null : (people.get(line.ownerId) ?? null);
+  const contacts = line.contacts.map((c) => ({
+    label: c.label,
+    person: people.get(c.personId) ?? null,
+  }));
   const box = axis ? barBox(axis, line) : null;
   const hue = { '--tl-bar': `var(--tl-group-${line.hue})` } as CSSProperties;
   return (
@@ -278,12 +284,13 @@ function Line({
         </span>
         {shows('status') ? null : <StatusBadge status={line.status} late={line.late} size="sm" />}
         {person && !shows('owner') ? <Avatar person={person} size={20} /> : null}
+        {contacts.length > 0 && !shows('owner') ? <KeyContactAvatars contacts={contacts} /> : null}
       </div>
       {cols.map((c, i) => {
         const text = portfolioColumnText(c.key, line, { people, dateFormat });
         const title =
-          c.key === 'owner' && line.kind === 'board' && text !== ''
-            ? `Project lead: ${text}`
+          c.key === 'owner' && line.kind === 'board' && contacts.length > 0
+            ? `Key contacts: ${contacts.map((k) => `${k.person?.name ?? 'Former user'} (${k.label})`).join(', ')}`
             : text;
         return (
           <div

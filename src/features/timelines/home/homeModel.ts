@@ -18,6 +18,7 @@
 // hand drops the origin and the plan quietly falls back to "← Boards". Only
 // `list` and `portfolio` are read, so the link can never leave /timelines.
 
+import { keyContactsOf } from '@/domain/timelines';
 import type { TlBoardSummary } from '@/domain/timelines';
 import { plural } from '../ui/toastModel';
 
@@ -45,7 +46,7 @@ export function homeHeadline(boards: readonly TlBoardSummary[]): HomeHeadline {
 
 export type HomeSortKey =
   | 'name'
-  | 'lead'
+  | 'contacts'
   | 'dates'
   | 'pct'
   | 'overdue'
@@ -77,7 +78,7 @@ export function filterBoards(boards: readonly TlBoardSummary[], f: HomeFilter): 
 export function sortBoards(
   boards: readonly TlBoardSummary[],
   sort: HomeSort | null,
-  leadName: (id: string | null) => string,
+  personName: (id: string) => string,
 ): TlBoardSummary[] {
   const byPosition = [...boards].sort(
     (a, b) => a.position - b.position || a.name.localeCompare(b.name),
@@ -88,8 +89,11 @@ export function sortBoards(
     switch (sort.key) {
       case 'name':
         return b.name.toLowerCase();
-      case 'lead':
-        return leadName(b.leadId).toLowerCase();
+      case 'contacts': {
+        // The first filled key contact in role order (Functional, Backend, Frontend).
+        const first = keyContactsOf(b)[0];
+        return first === undefined ? '' : personName(first.personId).toLowerCase();
+      }
       case 'dates':
         return b.end ?? '';
       case 'pct':
@@ -107,7 +111,7 @@ export function sortBoards(
   return byPosition.sort((a, b) => {
     const x = value(a);
     const y = value(b);
-    // Blanks (no dates, no lead, no estimate) go last in both directions, as in the table.
+    // Blanks (no dates, no key contact, no estimate) go last in both directions, as in the table.
     if (x === '' && y !== '') return 1;
     if (y === '' && x !== '') return -1;
     return x < y ? -sign : x > y ? sign : 0;

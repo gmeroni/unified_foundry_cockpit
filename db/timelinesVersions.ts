@@ -45,6 +45,7 @@ import type {
   TlVersionRowRef,
   TlVersionSummary,
 } from '../src/domain/timelines.ts';
+import { TL_KEY_CONTACT_ROLES } from '../src/domain/timelines.ts';
 
 /** An editing session ends after this long without a write by the same person. */
 export const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -52,10 +53,16 @@ export const SESSION_GAP_MS = 30 * 60 * 1000;
 /** Versions are kept, and listed, for this many days. Matches TRASH_RETENTION_DAYS. */
 export const VERSION_RETENTION_DAYS = 30;
 
-/** The board fields a version keeps, in display order. */
+/**
+ * The board fields a version keeps, in display order. Versions taken before
+ * 0017 hold a `leadId` and no key contacts: `leadId` is not listed, so it is
+ * ignored, and a field the version lacks is left as it is (`boardFieldDiffers`).
+ */
 export const VERSION_BOARD_FIELDS: readonly (keyof TlVersionBoard)[] = [
   'name',
-  'leadId',
+  'functionalContactId',
+  'backendContactId',
+  'frontendContactId',
   'plannedMdTenths',
   'budgetGroupId',
   'dependencyMode',
@@ -63,6 +70,23 @@ export const VERSION_BOARD_FIELDS: readonly (keyof TlVersionBoard)[] = [
   'adoFeatureId',
   'adoAreaPath',
 ];
+
+/** Board fields that name a person or group: each is restored in an op of its own. */
+const BOARD_OWN_OP_FIELDS: ReadonlySet<keyof TlVersionBoard> = new Set([
+  ...TL_KEY_CONTACT_ROLES.map((r) => r.field),
+  'budgetGroupId' as const,
+]);
+
+/**
+ * Whether a versioned board field differs between the live board and a
+ * version. A field the version does not hold (taken before the field existed)
+ * never differs: restoring an old version leaves it alone.
+ */
+const boardFieldDiffers = (
+  current: TlVersionBoard,
+  target: TlVersionBoard,
+  f: keyof TlVersionBoard,
+): boolean => target[f] !== undefined && !same(current[f], target[f]);
 
 /** Row fields a restore writes with row.update. Owners and the ADO id go separately. */
 const ROW_PLAIN_FIELDS: readonly (keyof TlRowEditable)[] = [
@@ -106,7 +130,9 @@ export function capturePayload(state: {
   const b = state.board;
   const board: TlVersionBoard = {
     name: b.name,
-    leadId: b.leadId,
+    functionalContactId: b.functionalContactId,
+    backendContactId: b.backendContactId,
+    frontendContactId: b.frontendContactId,
     plannedMdTenths: b.plannedMdTenths,
     budgetGroupId: b.budgetGroupId,
     dependencyMode: b.dependencyMode,
@@ -306,7 +332,9 @@ export function versionSummary(
       added: target.links.map((l) => l.projectId).filter((p) => !linksNow.has(p)),
       removed: current.links.map((l) => l.projectId).filter((p) => !linksThen.has(p)),
     },
-    boardFields: VERSION_BOARD_FIELDS.filter((f) => !same(current.board[f], target.board[f])),
+    boardFields: VERSION_BOARD_FIELDS.filter((f) =>
+      boardFieldDiffers(current.board, target.board, f),
+    ),
   };
 }
 
@@ -471,7 +499,7 @@ const samePlacement = (a: TlPlacement, b: TlPlacement): boolean =>
  * (cleared, then set, so a swap never trips the uniqueness rule); board fields;
  * dependency creations and updates; quotation links.
  *
- * Owners, co-owners, the board lead and the budget group each get an op of
+ * Owners, co-owners, each board key contact and the budget group get an op of
  * their own, so a person or group that no longer exists refuses only that
  * field and the rest of the row still comes back.
  */
@@ -668,11 +696,11 @@ export function diffToOps(current: DiffCurrent, target: TlVersionPayload): TlBoa
   }
   ops.push(...fieldOps, ...personOps, ...adoClear, ...adoSet);
 
-  // 6. Board fields; the lead and the budget group on their own.
+  // 6. Board fields; each key contact and the budget group on their own.
   const plain: Record<string, { from: unknown; to: unknown }> = {};
   for (const f of VERSION_BOARD_FIELDS) {
-    if (same(current.board[f], target.board[f])) continue;
-    if (f === 'leadId' || f === 'budgetGroupId') {
+    if (!boardFieldDiffers(current.board, target.board, f)) continue;
+    if (BOARD_OWN_OP_FIELDS.has(f)) {
       ops.push({
         kind: 'board.update',
         fields: { [f]: { from: current.board[f], to: target.board[f] } },
@@ -777,7 +805,8 @@ export function describeOp(op: TlBoardOp, current: DiffCurrent, target: TlVersio
     }
     case 'board.update': {
       const keys = Object.keys(op.fields);
-      if (keys.length === 1 && keys[0] === 'leadId') return 'Board lead';
+      const role = TL_KEY_CONTACT_ROLES.find((r) => keys.length === 1 && r.field === keys[0]);
+      if (role !== undefined) return `${role.label} contact`;
       if (keys.length === 1 && keys[0] === 'budgetGroupId') return 'Budget group';
       return 'Board settings';
     }

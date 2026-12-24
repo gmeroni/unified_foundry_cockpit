@@ -234,6 +234,9 @@ export interface DbTlBoard {
   created_at: string;
   created_by: string | null;
   updated_at: string;
+  functional_contact_id: string | null;
+  backend_contact_id: string | null;
+  frontend_contact_id: string | null;
 }
 
 export interface DbTlBoardQuotation {

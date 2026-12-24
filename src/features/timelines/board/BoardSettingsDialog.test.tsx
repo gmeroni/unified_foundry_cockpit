@@ -1,22 +1,38 @@
 // The board settings dialog's scheduling choice: two questions over the one
 // dependency_mode column. "Record only" is none; "Automatic" plus "New
-// dependencies are" is flexible or strict.
+// dependencies are" is flexible or strict. And the UF Key Contacts (RQ-0018):
+// three optional pickers, saved with the rest of the dialog in one board.update.
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { TlDependencyMode } from '@/domain/timelines';
+import type { TlBoard, TlDependencyMode, TlPerson } from '@/domain/timelines';
 import { BoardProvider, WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
 import { leaf, loadedStore, row } from '@/features/timelines/state/testkit';
 import { BoardSettingsDialog } from './BoardSettingsDialog';
 
 afterEach(cleanup);
 
-async function open(mode: TlDependencyMode) {
+const person = (id: string, name: string): TlPerson => ({
+  id,
+  name,
+  fullName: null,
+  areaId: null,
+  role: null,
+  kind: 'member',
+  color: null,
+  active: true,
+});
+
+async function open(mode: TlDependencyMode, over: Partial<TlBoard> = {}) {
   const h = await loadedStore(
     [row({ id: 'g', level: 1, num: 1 }), leaf('a', 'g', 0, 1, { num: 2 })],
     [],
-    { dependencyMode: mode },
+    { dependencyMode: mode, ...over },
   );
+  h.server.workspace = {
+    ...h.server.workspace,
+    people: [person('p1', 'Person A'), person('p2', 'Person B')],
+  };
   const ws = createWorkspaceStore({ api: h.server.api });
   await ws.getState().load();
   const board = h.store.getState().board!;
@@ -88,5 +104,47 @@ describe('BoardSettingsDialog scheduling', () => {
     expect(screen.getByRole('radio', { name: 'Flexible' })).toBeChecked();
     save();
     expect(h.store.getState().board?.dependencyMode).toBe('flexible');
+  });
+});
+
+describe('BoardSettingsDialog UF Key Contacts', () => {
+  const pick = async (role: string, from: string, name: string) => {
+    fireEvent.click(screen.getByRole('button', { name: `${role} contact: ${from}` }));
+    fireEvent.click(await screen.findByRole('option', { name: new RegExp(`^${name}`) }));
+  };
+
+  it('shows Functional, Backend and Frontend under UF Key Contacts, with no Lead', async () => {
+    await open('flexible', { functionalContactId: 'p1' });
+    const group = screen.getByRole('group', { name: 'UF Key Contacts' });
+    expect(
+      within(group).getByRole('button', { name: 'Functional contact: Person A' }),
+    ).toBeVisible();
+    expect(within(group).getByRole('button', { name: 'Backend contact: Not set' })).toBeVisible();
+    expect(within(group).getByRole('button', { name: 'Frontend contact: Not set' })).toBeVisible();
+    expect(screen.queryByText('Lead')).toBeNull();
+  });
+
+  it('saves only the roles that changed, in the one board.update of the dialog', async () => {
+    const { h } = await open('flexible', { functionalContactId: 'p1' });
+    await pick('Backend', 'Not set', 'Person B');
+    await pick('Functional', 'Person A', 'Not set');
+    save();
+    expect(h.store.getState().board).toMatchObject({
+      functionalContactId: null,
+      backendContactId: 'p2',
+      frontendContactId: null,
+    });
+    await waitFor(() => expect(h.server.posted).toHaveLength(1));
+    expect(h.server.posted[0]!.ops).toEqual([
+      {
+        kind: 'board.update',
+        fields: {
+          functionalContactId: { from: 'p1', to: null },
+          backendContactId: { from: null, to: 'p2' },
+        },
+      },
+    ]);
+    // Board settings are a plain commit, as before: not on the row undo stack.
+    expect(h.store.getState().canUndo).toBe(false);
   });
 });

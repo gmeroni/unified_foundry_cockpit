@@ -38,7 +38,9 @@ const portfolio = {
     {
       id: 'b1',
       name: 'Harbour Intake',
-      leadId: null,
+      functionalContactId: null,
+      backendContactId: null,
+      frontendContactId: null,
       position: 1000,
       archived: false,
       workingDays: 31,
@@ -46,7 +48,9 @@ const portfolio = {
     {
       id: 'b2',
       name: 'Pier Works',
-      leadId: null,
+      functionalContactId: null,
+      backendContactId: null,
+      frontendContactId: null,
       position: 2000,
       archived: false,
       workingDays: 31,
@@ -275,7 +279,7 @@ describe('PortfolioView', () => {
 describe('Portfolio columns (RQ-0020)', () => {
   const feed = {
     ...portfolio,
-    boards: portfolio.boards.map((b) => (b.id === 'b1' ? { ...b, leadId: 'p2' } : b)),
+    boards: portfolio.boards.map((b) => (b.id === 'b1' ? { ...b, backendContactId: 'p2' } : b)),
     rows: portfolio.rows.map((row) =>
       row.id === 'Foundations'
         ? { ...row, ownerId: 'p1' }
@@ -299,6 +303,10 @@ describe('Portfolio columns (RQ-0020)', () => {
     expect(headers(container)).toEqual([]);
     expect(cells(container)).toBe(0);
     expect(container.querySelector('.tl-pf__name [aria-label="Person A"]')).not.toBeNull();
+    // A board line shows its key contacts, each titled with its role.
+    expect(
+      container.querySelector('.tl-pf__row--board [aria-label="Backend: Person B"]'),
+    ).toHaveAttribute('title', 'Backend: Person B');
     expect(gutter(container)).toBe('320px');
   });
 
@@ -324,12 +332,16 @@ describe('Portfolio columns (RQ-0020)', () => {
     expect(headers(container)).toEqual(['Owner', 'End']);
     expect(cells(container)).toBe(2 * 6);
     expect(container.querySelector('.tl-pf__name [aria-label="Person A"]')).toBeNull();
+    expect(container.querySelector('.tl-pf__name [aria-label="Backend: Person B"]')).toBeNull();
     const rows = [...container.querySelectorAll('.tl-pf__row')];
     const ownerOf = (i: number) => rows[i].querySelector('.tl-pf__col')?.textContent;
     expect(ownerOf(0)).toBe('Person B');
     expect(ownerOf(1)).toBe('Person A');
     expect(ownerOf(2)).toBe('Person B');
-    expect(rows[0].querySelector('.tl-pf__col')).toHaveAttribute('title', 'Project lead: Person B');
+    expect(rows[0].querySelector('.tl-pf__col')).toHaveAttribute(
+      'title',
+      'Key contacts: Person B (Backend)',
+    );
     expect(rows[2].querySelectorAll('.tl-pf__col')[1]).toHaveTextContent('06/03/26');
   });
 

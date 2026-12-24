@@ -36,7 +36,9 @@ export async function listBoardSummaries(
     return {
       id: board.id,
       name: board.name,
-      leadId: board.leadId,
+      functionalContactId: board.functionalContactId,
+      backendContactId: board.backendContactId,
+      frontendContactId: board.frontendContactId,
       position: board.position,
       start: s.start,
       end: s.end,

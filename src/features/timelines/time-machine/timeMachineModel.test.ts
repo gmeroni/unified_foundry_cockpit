@@ -85,7 +85,7 @@ describe('summaryParts', () => {
         rows: { added: [{ id: 'a', num: 4, name: 'Quay wall' }], removed: many, changed: [] },
         deps: { added: 1, removed: 2, changed: 0 },
         links: { added: ['p1'], removed: [] },
-        boardFields: ['name', 'leadId'],
+        boardFields: ['name', 'backendContactId'],
       }),
     );
     expect(parts.map((p) => p.sentence)).toEqual([
@@ -93,7 +93,7 @@ describe('summaryParts', () => {
       `Removes ${ROW_NAMES_SHOWN + 3} rows`,
       'Brings back 1 dependency, removes 2 dependencies',
       'Relinks 1 quotation',
-      "Sets the board's name, lead back",
+      "Sets the board's name, backend contact back",
     ]);
     expect(parts[1]!.rows).toHaveLength(ROW_NAMES_SHOWN);
     expect(parts[1]!.more).toBe(3);
@@ -109,7 +109,9 @@ describe('confirm and refusals', () => {
   });
 
   it('writes a refusal as "what: reason"', () => {
-    expect(refusalText({ what: 'Board lead', reason: 'Gone.' })).toBe('Board lead: Gone.');
+    expect(refusalText({ what: 'Backend contact', reason: 'Gone.' })).toBe(
+      'Backend contact: Gone.',
+    );
   });
 
   it('builds the restore URL with encoded ids', () => {

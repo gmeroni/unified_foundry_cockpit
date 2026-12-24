@@ -61,6 +61,7 @@ import {
 } from '@/features/timelines/state';
 import { COLUMNS_VERSION } from '@/features/timelines/state';
 import type { ColumnKey, ViewMode, ViewPrefs } from '@/features/timelines/state';
+import { TL_KEY_CONTACT_ROLES } from '@/domain/timelines';
 import type { TlQuotation } from '@/domain/timelines';
 import { plural } from '../ui/toastModel';
 import { CommercialStrip } from '../commercial/CommercialStrip';
@@ -342,8 +343,11 @@ export function BoardFrame({ boardId }: { boardId: string }) {
     );
   }
 
-  const lead = board.leadId ? (people.get(board.leadId) ?? null) : null;
-  const claim = boardClaim({ tree, derived, today, dateFormat, lead });
+  const claim = boardClaim({ tree, derived, today, dateFormat });
+  const contacts = TL_KEY_CONTACT_ROLES.map(({ field, label }) => {
+    const id = board[field];
+    return { label, person: id === null ? null : (people.get(id) ?? null) };
+  });
   const showStrip = access.cockpit && links.length > 0;
   const showLinkButton = canLinkQuotation && links.length === 0;
   const goneBySomeoneElse = goneEvent !== null;
@@ -364,6 +368,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         boardId={boardId}
         origin={origin}
         claim={claim}
+        contacts={contacts}
         canEdit={canEdit}
         archived={archived || deleted}
         isWriter={isWriter}

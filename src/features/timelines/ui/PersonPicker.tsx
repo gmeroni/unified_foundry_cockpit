@@ -34,6 +34,7 @@ export interface PersonPickerProps {
 }
 
 function emptyLabel(label: string): string {
+  if (/contact/i.test(label)) return 'Not set';
   return /co-?owner/i.test(label) ? 'No co-owner' : 'No owner';
 }
 

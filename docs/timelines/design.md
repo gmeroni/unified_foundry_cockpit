@@ -256,16 +256,18 @@ It carries navigation only. No save state, no board controls.
 │ List │ Portfolio │  ⌕ Find a board     ☐ Show archived (2)   [+ New project plan]  ⋯   40
                                                                           12
 ┌───────────────────────────────────────────────────────────────────────────────┐ r12 keyline
-│ ⠿  Board ↓           Lead          Dates                  % done        Overdue  Due in 14 d  Items  Quotations          ⋯ │ 40
+│ ⠿  Board ↓           Key contacts  Dates                  % done        Overdue  Due in 14 d  Items  Quotations          ⋯ │ 40
 ├───────────────────────────────────────────────────────────────────────────────┤
-│ ⠿  Harbour Intake    (PA) Person A 12 Jan – 30 Apr 2027   ▮▮▮▮▯▯ 46%    ⚑ 13         4     42  [Harbour Intake T1 · WO06]  ⋯ │ 44
-│ ⠿  Claims Portal     (PB) Person B 03 Feb – 18 Jun 2027   ▮▯▯▯▯▯ 12%       0         2     31  —                   ⋯ │
+│ ⠿  Harbour Intake    (PA)(PB)(PC)  12 Jan – 30 Apr 2027   ▮▮▮▮▯▯ 46%    ⚑ 13         4     42  [Harbour Intake T1 · WO06]  ⋯ │ 44
+│ ⠿  Claims Portal     Not set       03 Feb – 18 Jun 2027   ▮▯▯▯▯▯ 12%       0         2     31  —                   ⋯ │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - Built on `DataGrid` (flat rows, sticky header, sticky Board column).
 - Columns (min width, align): grip 32 (writers only) · Board 240+, left, link, 14/500 ·
-  Lead 160, avatar + name · Dates 184 · % done 136: house `.meter` 64×6 + figure ·
+  Key contacts 160: one 20px avatar per filled UF Key Contact role in role order
+  (Functional, Backend, Frontend), each titled "{Role}: {name}", muted "Not set" when none;
+  sorts by the first filled contact's name (RQ-0018) · Dates 184 · % done 136: house `.meter` 64×6 + figure ·
   Overdue 96 right: flag icon + count in `--tl-late` when > 0, "0" in muted ·
   Due in 14 d 104 right · Items 72 right (leaf count) · Effort MD 88 right (sum of
   leaf effort over every status, the commercial strip's Planned MD rule; "—" when no
@@ -308,8 +310,9 @@ It carries navigation only. No save state, no board controls.
   menu (§5.2) over six columns: Owner, Co-owner, Status, Start, End, % done. A shown column
   is a header cell and a value on every line between the name cell and the timeline; the
   band is sticky-left and the timeline offset grows by its width. Board lines print the
-  rolled-up value (project lead as Owner, titled "Project lead"); group and item lines their
-  own. A shown Status or Owner replaces the badge or avatar in the name cell. What is off
+  rolled-up value, and in Owner the board's UF Key Contacts (names joined, titled "Key
+  contacts: {name} ({Role}), …"; the name cell shows them as avatars when Owner is off;
+  RQ-0018); group and item lines their own. Owner and co-owner filters act on rows only. A shown Status or Owner replaces the badge or avatar in the name cell. What is off
   is the per-user `portfolioHiddenColumns` pref (localStorage, no server call; readers get
   it); the factory set hides all six, so the view is unchanged until opened. No Reset widths row.
 - Hierarchy / Tabular (RQ-0019): a segmented switch ("Portfolio layout", tab pattern) after the
@@ -340,7 +343,7 @@ rows `auto auto auto 1fr`, body `min-height: 320px`.
 ```
 1440 × 900 · content 1376
 Harbour Intake ⌄                                          ● All changes saved    ⋯     40
-Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                         20
+Ends 30 Apr 2027 with 13 items late · 46% done   Functional (PA) Person A  Backend (PB) Person B  Frontend Not set   20
                                                                                       12
 ┌ strip (cockpit readers with ≥1 link), r12 keyline, 56 ──────────────────────────────┐
 │ Forecast finish 12 Mar 2027 · 3 weeks late vs plan  120 MD   134 MD   61 MD   58 MD   6.5 MD/wk  [Harbour Intake T1 · WO06] [Burn-up] │
@@ -380,7 +383,10 @@ Ends 30 Apr 2027 with 13 items late · Lead Person A · 46% done                
   with identical metrics; Enter commits (IME-safe, ime-safe-enter-submit.md), Esc
   restores, blur commits. Trimmed; an empty name is refused; a duplicate gets " (2)".
 - Row 2, 20px: the claim, 14px `--c-text-muted`, computed (same sentence logic as
-  `timelineHead`): see §11.2. Lead and % follow after " · ".
+  `timelineHead`): see §11.2. % follows after " · ". Then the UF Key Contacts (RQ-0018):
+  Functional, Backend, Frontend, each a muted label, a 20px avatar and the name, or
+  muted "Not set"; read-only (writers change them in Board settings). They wrap below
+  the claim when the row is too narrow.
 - A writer with cockpit access and no links sees a ghost button "Link a quotation" at
   the end of row 2 instead of a strip.
 
@@ -1355,7 +1361,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Home note              | {B} boards · {L} items · {D} due in the next 14 days                                                                                                                                                                                                                                       |
 | Home tabs              | List · Portfolio                                                                                                                                                                                                                                                                           |
 | Home toolbar           | Find a board (placeholder) · Show archived ({N}) · New project plan                                                                                                                                                                                                                        |
-| Home columns           | Board · Lead · Dates · % done · Overdue · Due in 14 d · Items · Effort MD · Quotations                                                                                                                                                                                                     |
+| Home columns           | Board · Key contacts · Dates · % done · Overdue · Due in 14 d · Items · Effort MD · Quotations                                                                                                                                                                                             |
 | Home row menu          | Open · Rename · Duplicate… · Move up · Move down · Archive board · Restore board · Delete board… · Export CSV                                                                                                                                                                              |
 | Home "⋯" menu          | Deleted boards · Workspace settings                                                                                                                                                                                                                                                        |
 | Portfolio filters      | Boards · Owner · Co-owner · Status · Dependencies                                                                                                                                                                                                                                          |
@@ -1377,11 +1383,11 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Claim, ended          | Ended {date} with {N} item\|items late                                                                                                                                                                                       |
 | Claim, complete       | All {N} items completed                                                                                                                                                                                                      |
 | Claim, undated        | No item has dates yet                                                                                                                                                                                                        |
-| Claim tail            | · Lead {person} · {P}% done                                                                                                                                                                                                  |
+| Claim tail            | · {P}% done, then the UF Key Contacts: Functional · Backend · Frontend, each {person} or Not set                                                                                                                             |
 | Header controls       | Switch board · Link a quotation · View only                                                                                                                                                                                  |
 | Board menu            | Rename · Duplicate… · Board settings · Activity · Deleted items · Columns · Export CSV · Export JSON · Print / Export PDF… · Keyboard shortcuts · Archive board · Restore board · Delete board…                              |
 | Board settings title  | Board settings                                                                                                                                                                                                               |
-| Board settings fields | Name · Lead · Planned MD · Budget group · Scheduling · New dependencies are · Working week · ADO feature id · ADO area path · Linked quotations                                                                              |
+| Board settings fields | Name · UF Key Contacts (Functional · Backend · Frontend, each optional) · Planned MD · Budget group · Scheduling · New dependencies are · Working week · ADO feature id · ADO area path · Linked quotations                  |
 | Scheduling            | Automatic ("Moving a task reschedules the tasks that wait for it.") · Record only ("Dependencies are recorded and broken ones are flagged. Nothing moves. Imported boards start here, so real dates never shift on import.") |
 | New dependencies are  | Flexible ("A task moves only when its dependency breaks, and only as far as needed.") · Strict ("A task keeps its gap: it moves whenever the task it waits for moves."); shown only when Automatic                           |
 | Mode help             | Imported boards start on the first option, so real dates never shift on import.                                                                                                                                              |
@@ -1472,35 +1478,35 @@ Drawer status line uses the same strings.
 
 ### 11.7 Confirms, dialogs and refusals
 
-| Key                        | String                                                                                                                                                                                                                                                                  |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Delete board               | Title: Delete “{name}”? · Body: It holds {N} rows. Deleted boards stay in the trash for 30 days, then they are gone for good. · Delete board · Keep board                                                                                                               |
-| Delete group (non-empty)   | Title: Delete “{name}” and its {N} items? · Body: You can undo this straight after, and deleted rows stay restorable for 30 days. · Delete group and items · Keep group                                                                                                 |
-| Delete person              | Title: Delete {name}? · Body: {name} is owner on {a} rows, co-owner on {b} rows and lead of {c} boards. · Reassign to (label) · Nobody: leave those fields empty · Where {new} is already the owner, the co-owner field is cleared. · Reassign and delete · Keep {name} |
-| Delete area                | Title: Delete the area “{name}”? · Body: Its {N} people stay, with no area. · Delete area · Keep area                                                                                                                                                                   |
-| Delete baseline            | Title: Delete the baseline “{name}”? · Body: The plan itself does not change. · Delete baseline · Keep baseline                                                                                                                                                         |
-| Create dialog              | Title: New project plan · Name (label) · Create project plan · Cancel                                                                                                                                                                                                   |
-| Duplicate board            | Title: Duplicate “{name}” · Name (label) · {name} (copy) · Groups only · Groups and items · New ids, internal dependencies remapped, no baselines or ADO ids. · Clear on the copy: dates · owners · progress (off) · Duplicate board · Cancel                           |
-| Unlink quotation           | applies at once with Undo: "Unlinked {quotation}."                                                                                                                                                                                                                      |
-| Refusal, self link         | An item cannot depend on itself.                                                                                                                                                                                                                                        |
-| Refusal, ancestor link     | An item cannot depend on its own group or sub-item.                                                                                                                                                                                                                     |
-| Refusal, cycle             | That link would make a loop: #{a} already depends on #{b}.                                                                                                                                                                                                              |
-| Refusal, depth             | Items go three levels deep at most. Outdent it first.                                                                                                                                                                                                                   |
-| Refusal, drag while sorted | Turn off sorting to drag rows. Alt+↑ and Alt+↓ still move them.                                                                                                                                                                                                         |
-| Refusal, weekend           | Saturdays and Sundays cannot be selected.                                                                                                                                                                                                                               |
-| Refusal, end before start  | The end date cannot be before the start date.                                                                                                                                                                                                                           |
-| Refusal, bad date          | Enter a date like {example in the user's format}.                                                                                                                                                                                                                       |
-| Refusal, container dates   | Dates on a group come from its items. Change an item instead.                                                                                                                                                                                                           |
-| Refusal, container %       | Progress on a group is the average of its items.                                                                                                                                                                                                                        |
-| Refusal, effort level      | Effort is set on items and sub-items only.                                                                                                                                                                                                                              |
-| Refusal, milestone         | Only items without sub-items can be milestones.                                                                                                                                                                                                                         |
-| Refusal, % range           | Use a value from 0 to 100.                                                                                                                                                                                                                                              |
-| Refusal, name              | Every row needs a name.                                                                                                                                                                                                                                                 |
-| Refusal, ADO format        | ADO ids are whole numbers.                                                                                                                                                                                                                                              |
-| Refusal, ADO duplicate     | ADO id {id} is already used by #{num} {name}.                                                                                                                                                                                                                           |
-| Refusal, tags              | A row holds up to 50 tags.                                                                                                                                                                                                                                              |
-| Refusal, delete changed    | Not deleted: someone changed “{name}” since your last sync. Check the change, then delete again.                                                                                                                                                                        |
-| Refusal, reader            | You have view-only access to Timelines.                                                                                                                                                                                                                                 |
+| Key                        | String                                                                                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Delete board               | Title: Delete “{name}”? · Body: It holds {N} rows. Deleted boards stay in the trash for 30 days, then they are gone for good. · Delete board · Keep board                                                                                                                      |
+| Delete group (non-empty)   | Title: Delete “{name}” and its {N} items? · Body: You can undo this straight after, and deleted rows stay restorable for 30 days. · Delete group and items · Keep group                                                                                                        |
+| Delete person              | Title: Delete {name}? · Body: {name} is owner on {a} rows, co-owner on {b} rows and key contact on {c} boards. · Reassign to (label) · Nobody: leave those fields empty · Where {new} is already the owner, the co-owner field is cleared. · Reassign and delete · Keep {name} |
+| Delete area                | Title: Delete the area “{name}”? · Body: Its {N} people stay, with no area. · Delete area · Keep area                                                                                                                                                                          |
+| Delete baseline            | Title: Delete the baseline “{name}”? · Body: The plan itself does not change. · Delete baseline · Keep baseline                                                                                                                                                                |
+| Create dialog              | Title: New project plan · Name (label) · Create project plan · Cancel                                                                                                                                                                                                          |
+| Duplicate board            | Title: Duplicate “{name}” · Name (label) · {name} (copy) · Groups only · Groups and items · New ids, internal dependencies remapped, no baselines or ADO ids. · Clear on the copy: dates · owners · progress (off) · Duplicate board · Cancel                                  |
+| Unlink quotation           | applies at once with Undo: "Unlinked {quotation}."                                                                                                                                                                                                                             |
+| Refusal, self link         | An item cannot depend on itself.                                                                                                                                                                                                                                               |
+| Refusal, ancestor link     | An item cannot depend on its own group or sub-item.                                                                                                                                                                                                                            |
+| Refusal, cycle             | That link would make a loop: #{a} already depends on #{b}.                                                                                                                                                                                                                     |
+| Refusal, depth             | Items go three levels deep at most. Outdent it first.                                                                                                                                                                                                                          |
+| Refusal, drag while sorted | Turn off sorting to drag rows. Alt+↑ and Alt+↓ still move them.                                                                                                                                                                                                                |
+| Refusal, weekend           | Saturdays and Sundays cannot be selected.                                                                                                                                                                                                                                      |
+| Refusal, end before start  | The end date cannot be before the start date.                                                                                                                                                                                                                                  |
+| Refusal, bad date          | Enter a date like {example in the user's format}.                                                                                                                                                                                                                              |
+| Refusal, container dates   | Dates on a group come from its items. Change an item instead.                                                                                                                                                                                                                  |
+| Refusal, container %       | Progress on a group is the average of its items.                                                                                                                                                                                                                               |
+| Refusal, effort level      | Effort is set on items and sub-items only.                                                                                                                                                                                                                                     |
+| Refusal, milestone         | Only items without sub-items can be milestones.                                                                                                                                                                                                                                |
+| Refusal, % range           | Use a value from 0 to 100.                                                                                                                                                                                                                                                     |
+| Refusal, name              | Every row needs a name.                                                                                                                                                                                                                                                        |
+| Refusal, ADO format        | ADO ids are whole numbers.                                                                                                                                                                                                                                                     |
+| Refusal, ADO duplicate     | ADO id {id} is already used by #{num} {name}.                                                                                                                                                                                                                                  |
+| Refusal, tags              | A row holds up to 50 tags.                                                                                                                                                                                                                                                     |
+| Refusal, delete changed    | Not deleted: someone changed “{name}” since your last sync. Check the change, then delete again.                                                                                                                                                                               |
+| Refusal, reader            | You have view-only access to Timelines.                                                                                                                                                                                                                                        |
 
 ### 11.8 Errors and banners (what happened · is work safe · what to do)
 

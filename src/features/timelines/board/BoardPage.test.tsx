@@ -225,6 +225,12 @@ describe('BoardFrame, ready', () => {
     expect(document.querySelector('.tl-boardhead__claim')).toHaveTextContent(
       /on schedule \u00b7 0% done/,
     );
+    // RQ-0018: no Lead in the claim; the three UF Key Contacts sit beside it.
+    expect(document.querySelector('.tl-boardhead__claim')).not.toHaveTextContent(/Lead/);
+    const contacts = document.querySelector('.tl-boardhead__contacts') as HTMLElement;
+    expect(
+      [...contacts.querySelectorAll('.tl-boardhead__contact')].map((c) => c.textContent),
+    ).toEqual(['FunctionalNot set', 'BackendNot set', 'FrontendNot set']);
     expect(screen.getByText('All changes saved')).toBeInTheDocument();
     expect(screen.getByRole('toolbar', { name: 'Board tools' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'New item' })).toBeInTheDocument();
