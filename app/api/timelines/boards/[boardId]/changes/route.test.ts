@@ -5,7 +5,7 @@
 // which leaves the real `timelinesGate`, `moduleLevelOf` and handler in the
 // path. The database behind it is a real PGlite one; names are invented.
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backfillPageGrants } from '../../../../../../db/pageAccess.ts';
 import { NextRequest } from 'next/server';
 import type { Access } from '../../../../../../server/auth/access.ts';
@@ -14,6 +14,9 @@ import type { AppUser } from '../../../../../../db/roles.ts';
 import { openMemoryDb, type PgDatabase } from '../../../../../../db/pg.ts';
 
 import { createBoard, applyBoardOps } from '../../../../../../db/timelinesOps.ts';
+import { touchPresence } from '../../../../../../db/timelinesPresence.ts';
+import { setLiveTimingForTests } from '../../../../../../server/timelines/live.ts';
+import { presenceKey } from '../../../../../../src/domain/presence.ts';
 import type { TlBoardOp, TlRow } from '../../../../../../src/domain/timelines.ts';
 
 const access = vi.fn<() => Promise<Access>>();
@@ -130,7 +133,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.script(`
-    DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board;
+    DELETE FROM tl_presence; DELETE FROM tl_change; DELETE FROM tl_op; DELETE FROM tl_board;
     DELETE FROM tl_person; DELETE FROM tl_area; DELETE FROM tl_budget_group;
     UPDATE tl_workspace SET rev = 0, timezone = 'Europe/Rome', ado_base_url = NULL, ado_iteration_pattern = NULL;
   `);
@@ -262,4 +265,191 @@ describe('a board that does not exist', () => {
     expect((await call('x')).status).toBe(404);
     expect(store).not.toHaveBeenCalled();
   });
+});
+
+// RQ-0022: presence and the held request. The hold is shortened to HOLD ms and
+// checks every CHECK ms; a colleague's tab is written straight to tl_presence.
+describe('live sync and presence', () => {
+  const HOLD = 400;
+  const CHECK = 20;
+  const MINE = 'tab-mine-00000001';
+  const THEIRS = 'tab-theirs-000001';
+  const COLLEAGUE = VIEWER_NONE.sub;
+
+  beforeEach(() => {
+    access.mockResolvedValue({ status: 'signed-in', user: READER });
+    setLiveTimingForTests({ holdMs: HOLD, checkMs: CHECK });
+  });
+  afterEach(() => {
+    setLiveTimingForTests(null);
+    vi.unstubAllEnvs();
+  });
+
+  const colleagueOn = (id: string, row: string | null = null) =>
+    touchPresence(db, id, THEIRS, COLLEAGUE, row, new Date());
+
+  async function timed(p: Promise<Response>): Promise<{
+    ms: number;
+    status: number;
+    body: Record<string, unknown> & {
+      presence: Array<{ name: string; rowIds: string[] }>;
+      changes: unknown[];
+      live: boolean;
+      rev: number;
+    };
+  }> {
+    const t = Date.now();
+    const res = await p;
+    return { ms: Date.now() - t, status: res.status, body: await res.json() };
+  }
+
+  it('answers as before when no tab is sent, and records no presence', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    expect(await (await call(id, `?since=${rev}&wait=1`)).json()).toEqual({
+      rev,
+      changes: [],
+      reset: false,
+    });
+    expect(await db.query('SELECT * FROM tl_presence')).toEqual([]);
+  });
+
+  it('records the tab and its selected row', async () => {
+    const id = await newBoard();
+    await call(id, `?since=0&tab=${MINE}&row=item-aaaa-01`);
+    expect(await db.query('SELECT tab_id, user_sub, row_id FROM tl_presence')).toEqual([
+      { tab_id: MINE, user_sub: READER.sub, row_id: 'item-aaaa-01' },
+    ]);
+  });
+
+  it('returns at once for a tab alone, even asked to wait, with live false', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    const out = await timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    expect(out.ms).toBeLessThan(HOLD / 2);
+    expect(out.body).toEqual({ rev, changes: [], reset: false, presence: [], live: false });
+  });
+
+  it('returns at once when the rev already moved, with the colleague listed', async () => {
+    const id = await newBoard();
+    const r0 = await revOf(id);
+    await apply(id, [group('group-g1')]);
+    await colleagueOn(id, 'group-g1');
+    const out = await timed(call(id, `?since=${r0}&tab=${MINE}&wait=1`));
+    expect(out.ms).toBeLessThan(HOLD / 2);
+    expect(out.body.changes).toHaveLength(1);
+    expect(out.body.live).toBe(true);
+    expect(out.body.presence).toEqual([{ name: 'Viewer None', rowIds: ['group-g1'] }]);
+  });
+
+  it('holds while a colleague is on the board and answers with their batch', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const held = timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    await new Promise((r) => setTimeout(r, 80));
+    await apply(id, [group('group-g1')], COLLEAGUE);
+    const out = await held;
+    expect(out.ms).toBeGreaterThanOrEqual(80);
+    expect(out.ms).toBeLessThan(HOLD);
+    expect(out.body.rev).toBe(rev + 1);
+    expect(out.body.changes).toEqual([
+      expect.objectContaining({ entity: 'row', entityId: 'group-g1', op: 'create' }),
+    ]);
+    expect(out.body.live).toBe(true);
+  });
+
+  it('answers when presence moves: the colleague selects a task', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const held = timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    await new Promise((r) => setTimeout(r, 80));
+    await colleagueOn(id, 'item-aaaa-01');
+    const out = await held;
+    expect(out.ms).toBeLessThan(HOLD);
+    expect(out.body.changes).toEqual([]);
+    expect(out.body.presence).toEqual([{ name: 'Viewer None', rowIds: ['item-aaaa-01'] }]);
+  });
+
+  it('does not answer just because the colleague polled again', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const held = timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    await new Promise((r) => setTimeout(r, 80));
+    await colleagueOn(id);
+    const out = await held;
+    expect(out.ms).toBeGreaterThanOrEqual(HOLD - CHECK);
+  });
+
+  it('answers with nothing when the hold runs out', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const out = await timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    expect(out.ms).toBeGreaterThanOrEqual(HOLD - CHECK);
+    expect(out.body).toEqual({
+      rev,
+      changes: [],
+      reset: false,
+      presence: [{ name: 'Viewer None', rowIds: [] }],
+      live: true,
+    });
+  });
+
+  it('answers at once when the presence the tab holds is not the current one', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const stale = presenceKey({ live: false, people: [] });
+    const out = await timed(call(id, `?since=${rev}&tab=${MINE}&wait=1&seen=${stale}`));
+    expect(out.ms).toBeLessThan(HOLD / 2);
+    expect(out.body.live).toBe(true);
+    const current = presenceKey({ live: true, people: out.body.presence });
+    const held = await timed(call(id, `?since=${rev}&tab=${MINE}&wait=1&seen=${current}`));
+    expect(held.ms).toBeGreaterThanOrEqual(HOLD - CHECK);
+  });
+
+  it('stops holding when the client leaves', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const leave = new AbortController();
+    const t = Date.now();
+    const held = GET(
+      new NextRequest(
+        `https://cockpit.test/api/timelines/boards/${id}/changes?since=${rev}&tab=${MINE}&wait=1`,
+        { signal: leave.signal },
+      ),
+      { params: Promise.resolve({ boardId: id }) },
+    );
+    setTimeout(() => leave.abort(), 60);
+    await held;
+    expect(Date.now() - t).toBeLessThan(HOLD / 2);
+  });
+
+  it('never holds with TL_LIVE_SYNC=off, and says live false', async () => {
+    vi.stubEnv('TL_LIVE_SYNC', 'off');
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const out = await timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    expect(out.ms).toBeLessThan(HOLD / 2);
+    expect(out.body.live).toBe(false);
+    expect(out.body.presence).toEqual([{ name: 'Viewer None', rowIds: [] }]);
+  });
+
+  for (const [name, query] of [
+    ['tab', '&tab=x'],
+    ['tab', '&tab=has%20space1'],
+    ['row', `&tab=${MINE}&row=bad`],
+  ] as const) {
+    it(`is 400 for a malformed ${name} (${query})`, async () => {
+      const id = await newBoard();
+      const res = await call(id, `?since=0${query}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: expect.stringContaining(name) });
+    });
+  }
 });

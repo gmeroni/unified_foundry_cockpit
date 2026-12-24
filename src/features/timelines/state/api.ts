@@ -81,11 +81,28 @@ export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;
 
 const lateFetch: FetchFn = (input, init) => globalThis.fetch(input, init);
 
+/** Live sync and presence (RQ-0022); the change-feed route's header explains each. */
+export interface BoardChangesOptions {
+  /** This tab's id: records presence and asks for `presence` and `live`. */
+  tab?: string;
+  /** The task this tab has selected. */
+  row?: string | null;
+  /** presenceKey of the presence this tab holds. */
+  seen?: string;
+  /** Ask the server to hold until something moves (it does only while others are here). */
+  wait?: boolean;
+  signal?: AbortSignal;
+}
+
 export interface TimelinesApi {
   fetchAccess(): Promise<TlAccess>;
   fetchBoard(boardId: string): Promise<TlBoardPayload>;
   postBoardOps(boardId: string, batch: TlOpBatch<TlBoardOp>): Promise<TlOpResult>;
-  fetchBoardChanges(boardId: string, since: number): Promise<TlChangesResponse>;
+  fetchBoardChanges(
+    boardId: string,
+    since: number,
+    opts?: BoardChangesOptions,
+  ): Promise<TlChangesResponse>;
   fetchBaseline(boardId: string, baselineId: string): Promise<TlBaselineRow[]>;
   fetchWorkspace(): Promise<TlWorkspacePayload>;
   postWorkspaceOps(batch: TlOpBatch<TlWorkspaceOp>): Promise<TlOpResult>;
@@ -137,8 +154,17 @@ export function createTimelinesApi(fetchFn: FetchFn = lateFetch): TimelinesApi {
     fetchAccess: () => send<TlAccess>('/access'),
     fetchBoard: (id) => send<TlBoardPayload>(board(id)),
     postBoardOps: (id, batch) => send<TlOpResult>(`${board(id)}/ops`, post(batch)),
-    fetchBoardChanges: (id, since) =>
-      send<TlChangesResponse>(`${board(id)}/changes?since=${since}`),
+    fetchBoardChanges: (id, since, opts = {}) => {
+      const q = new URLSearchParams({ since: String(since) });
+      if (opts.tab) q.set('tab', opts.tab);
+      if (opts.tab && opts.row) q.set('row', opts.row);
+      if (opts.tab && opts.wait) q.set('wait', '1');
+      if (opts.tab && opts.wait && opts.seen) q.set('seen', opts.seen);
+      return send<TlChangesResponse>(
+        `${board(id)}/changes?${q.toString()}`,
+        opts.signal ? { signal: opts.signal } : undefined,
+      );
+    },
     fetchBaseline: async (id, baselineId) => {
       const body = await send<TlBaselineRow[] | { rows: TlBaselineRow[] }>(
         `${board(id)}/baselines/${encodeURIComponent(baselineId)}`,

@@ -394,6 +394,24 @@ export interface TlChangesResponse {
   changes: TlChange[];
   /** True when `since` is older than the retained feed: refetch the whole board. */
   reset: boolean;
+  /**
+   * Board feed only, and only when the caller sent its `tab` (RQ-0022): the
+   * other PEOPLE on this board in the last 30 s. Absent on the workspace feed.
+   */
+  presence?: TlPresence[];
+  /**
+   * Board feed only (RQ-0022): true when the server will HOLD the next request
+   * that asks to wait, because another tab is on this board and live sync is on.
+   * Absent or false: keep the 15 s check.
+   */
+  live?: boolean;
+}
+
+/** Another person on a board (RQ-0022). The activity log's name, never an address. */
+export interface TlPresence {
+  name: string;
+  /** The rows (tasks) they have selected, one per open tab, sorted; empty when none. */
+  rowIds: string[];
 }
 
 // ---------------------------------------------------------------------------

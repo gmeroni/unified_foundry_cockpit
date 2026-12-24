@@ -9,6 +9,9 @@
  * ONE FOCUS STOP PER ROW, ONE ROW HOLDS IT. The cell that is the grid's roving
  * stop carries tabindex 0 (`activeCol`); every other cell is -1. Cells register
  * their elements with the pane so keyboard moves can focus them directly.
+ *
+ * SOMEONE ELSE ON THIS TASK (RQ-0022): a row another person has selected shows
+ * their initials at the end of its name cell, named "<name> is on this task".
  */
 
 import { memo, useState } from 'react';
@@ -19,6 +22,8 @@ import { announce } from '@/lib/announce';
 import { TL_STATUS_LABEL, TL_STATUSES } from '@/domain/timelines';
 import type { ColumnKey } from '@/features/timelines/state';
 import type { AddEntry, AddGroupEntry, FooterEntry, RowEntry } from '../board/rowModel';
+import { onTaskLabel } from '../board/presence';
+import type { PresenceChip } from '../board/presence';
 import { CellView } from './cells';
 import { formatEffort, formatPct, formatSpan } from './columns';
 import { CellEditor } from './editors';
@@ -48,6 +53,8 @@ export interface RowViewProps extends RowShared {
   editing: { col: ColumnKey; initial: string | null; pointer: boolean } | null;
   error: { col: ColumnKey; reason: string } | null;
   dragging: boolean;
+  /** Other people who have this row selected (RQ-0022); undefined for none. */
+  others?: readonly PresenceChip[];
 }
 
 function RowViewImpl(p: RowViewProps) {
@@ -122,6 +129,16 @@ function RowViewImpl(p: RowViewProps) {
         ) : (
           <CellView col={col} entry={entry} ctx={ctx} collapsible={p.collapsible} />
         )}
+        {col === 'name' && p.others && p.others.length > 0 && !isEditing ? (
+          <span
+            className="tl-onrow"
+            role="img"
+            aria-label={onTaskLabel(p.others)}
+            title={onTaskLabel(p.others)}
+          >
+            {p.others.length === 1 ? p.others[0]!.initials : `${p.others[0]!.initials}+`}
+          </span>
+        ) : null}
         {hasError && !(isEditing && (col === 'start' || col === 'end')) ? (
           <span id={msgId} role="alert" className="tl-cell__msg">
             {error.reason}

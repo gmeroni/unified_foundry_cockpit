@@ -8,6 +8,7 @@ import { addWork, fromDay, toDay } from '@/features/timelines/engine';
 import { TimelinesApiError } from './api';
 import { createBoardStore } from './boardStore';
 import { createEventBus } from './events';
+import { presenceKey } from '@/domain/presence';
 import type { Harness } from './testkit';
 import {
   change,
@@ -629,5 +630,202 @@ describe('performance', () => {
     expect(rows).toHaveLength(500);
     expect(dt).toBeLessThan(50);
     await settle(h);
+  });
+});
+
+// RQ-0022: one change-feed request in flight, presence, live mode, and the
+// held request ended on drag, selection change, leaving and before a batch
+// that needs the rev. A held request is faked the way fetch behaves: it never
+// answers on its own and rejects once its signal aborts.
+describe('live sync and presence', () => {
+  const BOB = { name: 'Bob Ray', rowIds: ['task-bbbb-01'] };
+
+  function liveFixture(): TlRow[] {
+    return [
+      row({ id: 'group-0001', level: 1, num: 1, position: 1000 }),
+      leaf('task-aaaa-01', 'group-0001', 0, 2, { num: 2, position: 1000, name: 'Quay wall' }),
+      leaf('task-bbbb-01', 'group-0001', 3, 4, { num: 3, position: 2000, name: 'Pier survey' }),
+    ];
+  }
+
+  async function liveStore(deps: Record<string, unknown> = {}): Promise<Harness> {
+    const h = await loadedStore(
+      liveFixture(),
+      [],
+      {},
+      {
+        deps: { tabId: 'tab-test-000001', reselectDelayMs: 0, ...deps },
+      },
+    );
+    h.server.onChanges = () => ({
+      rev: h.server.rev,
+      changes: [],
+      reset: false,
+      presence: [BOB],
+      live: true,
+    });
+    await state(h).sync();
+    return h;
+  }
+
+  /** The next change-feed request is held until aborted. Resolves when it is. */
+  function holdNext(h: Harness): { aborted: Promise<void> } {
+    let markAborted!: () => void;
+    const aborted = new Promise<void>((r) => (markAborted = r));
+    const previous = h.server.onChanges;
+    h.server.onChanges = (_since, opts) => {
+      h.server.onChanges = previous;
+      return new Promise((_resolve, reject) => {
+        opts.signal?.addEventListener('abort', () => {
+          markAborted();
+          reject(rejects('network'));
+        });
+      });
+    };
+    return { aborted };
+  }
+
+  it('sends its tab and selected task, and keeps who else is here and whether to go live', async () => {
+    const h = await loadedStore(liveFixture(), [], {}, { deps: { tabId: 'tab-test-000001' } });
+    state(h).select('task-aaaa-01', 'replace');
+    h.server.onChanges = () => ({ rev: 1, changes: [], reset: false, presence: [BOB], live: true });
+    expect(await state(h).sync({ wait: true })).toBe(true);
+    // Not live before this answer, so it did not ask the server to hold.
+    expect(h.server.changeCalls.at(-1)).toMatchObject({
+      tab: 'tab-test-000001',
+      row: 'task-aaaa-01',
+      wait: false,
+    });
+    expect(state(h).presence).toEqual([BOB]);
+    expect(state(h).live).toBe(true);
+  });
+
+  it('asks to wait only while live, with the key of the presence it holds', async () => {
+    const h = await liveStore();
+    await state(h).sync({ wait: true });
+    const call = h.server.changeCalls.at(-1)!;
+    expect(call.wait).toBe(true);
+    expect(call.seen).toBe(presenceKey({ live: true, people: [BOB] }));
+    h.server.onChanges = () => ({ rev: 1, changes: [], reset: false, presence: [], live: false });
+    await state(h).sync({ wait: true });
+    expect(state(h).live).toBe(false);
+    await state(h).sync({ wait: true });
+    expect(h.server.changeCalls.at(-1)!.wait).toBe(false);
+  });
+
+  it('reports no task for a multi-row selection without focus, or an id the feed would refuse', async () => {
+    const h = await loadedStore(fixture());
+    state(h).select('a', 'replace');
+    await state(h).sync();
+    expect(h.server.changeCalls.at(-1)!.row).toBeNull();
+  });
+
+  it('a sync called while one is in flight joins it: one request, not two', async () => {
+    const h = await liveStore();
+    let release!: () => void;
+    h.server.onChanges = () =>
+      new Promise((r) => {
+        release = () => r({ rev: 1, changes: [], reset: false, presence: [BOB], live: true });
+      });
+    const before = h.server.changeCalls.length;
+    const a = state(h).sync({ wait: true });
+    const b = state(h).sync();
+    release();
+    expect(await Promise.all([a, b])).toEqual([true, true]);
+    expect(h.server.changeCalls.length).toBe(before + 1);
+  });
+
+  it('before a batch that needs the rev, ends a held request and syncs, so baseRev is current', async () => {
+    const h = await liveStore();
+    const held = holdNext(h);
+    void state(h).sync({ wait: true });
+    // Our batch lands at 3: someone else wrote rev 2 in between.
+    h.server.onOps = (b) => result({ rev: 3, applied: b.ops.map((_, i) => i) });
+    state(h).updateField('task-aaaa-01', 'name', 'Quay A');
+    await settle(h);
+    expect(state(h).rev).toBe(1);
+
+    h.server.onChanges = () => ({
+      rev: 3,
+      reset: false,
+      changes: [
+        change({
+          entity: 'row',
+          entityId: 'task-bbbb-01',
+          rev: 2,
+          after: { ...liveFixture()[2]!, name: 'Pier remote' },
+          opId: 'remote-2',
+        }),
+      ],
+      presence: [BOB],
+      live: true,
+    });
+    h.server.onOps = (b) => result({ rev: 4, applied: b.ops.map((_, i) => i) });
+    state(h).updateField('task-aaaa-01', 'name', 'Quay B');
+    await held.aborted;
+    await settle(h);
+    expect(h.server.posted.at(-1)?.baseRev).toBe(3);
+    expect(h.server.changeCalls.at(-1)!.wait).toBe(false);
+    expect(rowOf(h, 'task-bbbb-01').name).toBe('Pier remote');
+  });
+
+  it('an ended held request counts as success, not a failure to back off from', async () => {
+    const h = await liveStore();
+    const held = holdNext(h);
+    const run = state(h).sync({ wait: true });
+    state(h).endLive();
+    await held.aborted;
+    expect(await run).toBe(true);
+    expect(h.events.filter((e) => e.kind === 'error')).toEqual([]);
+  });
+
+  it('a failing request resolves false', async () => {
+    const h = await liveStore();
+    h.server.onChanges = () => Promise.reject(rejects('network'));
+    expect(await state(h).sync({ wait: true })).toBe(false);
+  });
+
+  it('starting a drag ends the held request', async () => {
+    const h = await liveStore();
+    const held = holdNext(h);
+    void state(h).sync({ wait: true });
+    state(h).setDragging(true);
+    await held.aborted;
+  });
+
+  it('selecting another task ends the held request so the next carries it; the same task does not', async () => {
+    const h = await liveStore();
+    state(h).select('task-aaaa-01', 'replace');
+    let ended = false;
+    const held = holdNext(h);
+    void held.aborted.then(() => (ended = true));
+    void state(h).sync({ wait: true });
+    expect(h.server.changeCalls.at(-1)!.row).toBe('task-aaaa-01');
+    state(h).select('task-aaaa-01', 'replace');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ended).toBe(false);
+    state(h).select('task-bbbb-01', 'replace');
+    await held.aborted;
+  });
+
+  it('does not end a request that is not held', async () => {
+    const h = await loadedStore(
+      liveFixture(),
+      [],
+      {},
+      {
+        deps: { tabId: 'tab-test-000001', reselectDelayMs: 0 },
+      },
+    );
+    let aborted = false;
+    h.server.onChanges = (_s, opts) => {
+      opts.signal?.addEventListener('abort', () => (aborted = true));
+      return { rev: 1, changes: [], reset: false };
+    };
+    const run = state(h).sync();
+    state(h).setDragging(true);
+    state(h).endLive();
+    await run;
+    expect(aborted).toBe(false);
   });
 });

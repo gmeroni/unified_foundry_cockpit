@@ -318,6 +318,14 @@ export interface DbTlPersonEmail {
   updated_by: string | null;
 }
 
+export interface DbTlPresence {
+  board_id: string;
+  tab_id: string;
+  user_sub: string;
+  row_id: string | null;
+  seen_at: string;
+}
+
 export interface DbTlRow {
   id: string;
   board_id: string;
@@ -410,6 +418,7 @@ export interface TableRows {
   tl_op: DbTlOp;
   tl_person: DbTlPerson;
   tl_person_email: DbTlPersonEmail;
+  tl_presence: DbTlPresence;
   tl_row: DbTlRow;
   tl_workspace: DbTlWorkspace;
   user_module_permission: DbUserModulePermission;

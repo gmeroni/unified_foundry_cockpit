@@ -37,6 +37,12 @@
 //
 // READERS get no New item and no baseline save/delete; everything that only reads
 // (view, search, filters, levels, zoom, today) stays.
+//
+// WHO ELSE IS HERE (RQ-0022) ends the right group, after a seam, so it wraps with that
+// group and costs no group gap of its own: the initials of every other person
+// on the plan (board/presence.ts), name on hover, at most four then "+n". A
+// screen reader hears one sentence, "Also on this plan: ...". Neutral chips: no
+// per-person colour, status owns colour. Nothing renders when nobody else is here.
 
 import { useImperativeHandle, useRef, useState } from 'react';
 import type { Ref, RefObject } from 'react';
@@ -61,6 +67,7 @@ import {
 } from '@/features/timelines/engine';
 import type { ColourMode, DateFormat, TlTree } from '@/features/timelines/engine';
 import { useBoard, useBoardApi } from '@/features/timelines/state';
+import { presenceChips } from './presence';
 import type { TimeScale, ViewMode, ViewPrefs } from '@/features/timelines/state';
 import { useElementWidth } from '../hooks/useElementWidth';
 import { Legend } from '../ui/Legend';
@@ -234,6 +241,31 @@ function GoToDate({
         </div>
       )}
     </ToolPopover>
+  );
+}
+
+/** The other people on this plan, as initials chips (RQ-0022). */
+function PresenceChips() {
+  const people = useBoard((s) => s.presence);
+  const chips = presenceChips(people);
+  if (chips.shown.length === 0) return null;
+  return (
+    <>
+      <span className="tl-toolbar__seam" aria-hidden="true" />
+      <span className="tl-sr">{chips.label}</span>
+      <span className="tl-presence__chips" aria-hidden="true">
+        {chips.shown.map((c, i) => (
+          <span key={`${c.name}-${i}`} className="tl-presence__chip" title={c.name}>
+            {c.initials}
+          </span>
+        ))}
+        {chips.more > 0 ? (
+          <span className="tl-presence__chip" title={chips.moreNames.join(', ')}>
+            +{chips.more}
+          </span>
+        ) : null}
+      </span>
+    </>
   );
 }
 
@@ -642,6 +674,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
             </span>
           )}
           {legend}
+          <PresenceChips />
         </div>
       ) : (
         <div className="tl-toolbar__group tl-toolbar__group--gantt">
@@ -667,6 +700,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
             </>
           )}
           {legend}
+          <PresenceChips />
         </div>
       )}
 
