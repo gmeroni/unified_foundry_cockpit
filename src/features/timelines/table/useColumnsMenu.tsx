@@ -11,14 +11,20 @@ import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ColumnKey } from '@/features/timelines/state';
 import type { PopupAnchor } from '../ui/Popup';
+import type { ColumnDef } from './columns';
 import { ColumnsMenu } from './ColumnsMenu';
 
 export interface UseColumnsMenuOptions {
   hidden: readonly ColumnKey[];
-  columnWidths: Partial<Record<ColumnKey, number>>;
+  /** Absent on the Portfolio, which has no widths to reset. */
+  columnWidths?: Partial<Record<ColumnKey, number>>;
   cockpit: boolean;
+  /** The Portfolio's six columns and its factory set; the board's when absent (RQ-0020). */
+  columns?: readonly ColumnDef[];
+  defaultHidden?: readonly ColumnKey[];
   onChange(hidden: ColumnKey[]): void;
-  onResetWidths(): void;
+  /** Without it the menu has no "Reset column widths" row. */
+  onResetWidths?(): void;
 }
 
 export interface ColumnsMenuApi {
@@ -39,7 +45,9 @@ export function useColumnsMenu(o: UseColumnsMenuOptions): ColumnsMenuApi {
       hidden={o.hidden}
       cockpit={o.cockpit}
       onChange={o.onChange}
-      canReset={Object.keys(o.columnWidths).length > 0}
+      columns={o.columns}
+      defaultHidden={o.defaultHidden}
+      canReset={Object.keys(o.columnWidths ?? {}).length > 0}
       onResetWidths={o.onResetWidths}
       onClose={close}
     />

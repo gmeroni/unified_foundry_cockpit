@@ -23,6 +23,8 @@ export {
   defaultUserPrefs,
   COLUMNS_VERSION,
   DEFAULT_HIDDEN_COLUMNS,
+  DEFAULT_PORTFOLIO_HIDDEN,
+  PORTFOLIO_COLUMN_KEYS,
 } from './viewPrefs';
 export { createClipboard, parsePayload, serializePayload } from './clipboard';
 export { createTimelinesApi, toFailure } from './api';

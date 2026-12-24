@@ -5,6 +5,8 @@ import type { TlFilter } from '@/features/timelines/engine';
 import {
   COLUMNS_VERSION,
   DEFAULT_HIDDEN_COLUMNS,
+  DEFAULT_PORTFOLIO_HIDDEN,
+  PORTFOLIO_COLUMN_KEYS,
   defaultUserPrefs,
   defaultViewPrefs,
   filterFromSearchParams,
@@ -59,6 +61,7 @@ describe('defaults', () => {
     expect(defaultUserPrefs()).toEqual({
       dateFormat: 'dmy2',
       portfolioCollapsed: [],
+      portfolioHiddenColumns: [...PORTFOLIO_COLUMN_KEYS],
       lastColumns: null,
     });
   });
@@ -188,10 +191,41 @@ describe('storage', () => {
     expect(loadUserPrefs(s, 'u1')).toEqual({
       dateFormat: 'dmy2',
       portfolioCollapsed: ['b1'],
+      portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
       lastColumns: null,
     });
-    saveUserPrefs(s, 'u1', { dateFormat: 'iso', portfolioCollapsed: [], lastColumns: null });
+    saveUserPrefs(s, 'u1', {
+      dateFormat: 'iso',
+      portfolioCollapsed: [],
+      portfolioHiddenColumns: [],
+      lastColumns: null,
+    });
     expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
+  });
+
+  describe('portfolioHiddenColumns (RQ-0020)', () => {
+    it('drops unknown keys and keys outside the Portfolio list', () => {
+      expect(
+        sanitizeUserPrefs({ portfolioHiddenColumns: ['owner', 'nope', 'devops', 'effort', 'pct'] })
+          .portfolioHiddenColumns,
+      ).toEqual(['owner', 'pct']);
+    });
+
+    it('a record without the field, or with a non-list, gets the factory set', () => {
+      expect(sanitizeUserPrefs({ dateFormat: 'iso' }).portfolioHiddenColumns).toEqual([
+        ...DEFAULT_PORTFOLIO_HIDDEN,
+      ]);
+      expect(sanitizeUserPrefs({ portfolioHiddenColumns: 'owner' }).portfolioHiddenColumns).toEqual(
+        [...DEFAULT_PORTFOLIO_HIDDEN],
+      );
+    });
+
+    it('an empty list (everything shown) is kept, and the choice round-trips', () => {
+      const s = storage();
+      saveUserPrefs(s, 'u1', { ...defaultUserPrefs(), portfolioHiddenColumns: ['status', 'end'] });
+      expect(loadUserPrefs(s, 'u1').portfolioHiddenColumns).toEqual(['status', 'end']);
+      expect(sanitizeUserPrefs({ portfolioHiddenColumns: [] }).portfolioHiddenColumns).toEqual([]);
+    });
   });
 
   it('a board with nothing stored starts from the last column set; a stored board keeps its own', () => {

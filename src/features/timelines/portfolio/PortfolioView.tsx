@@ -33,6 +33,18 @@
 // FILTERS SHARE ONE SHELL: Boards and Status (CheckFilter) use the same sm Button + top-layer
 // Popup as the people filters, so Esc, outside click and focus return behave identically.
 //
+// THE COLUMN BAND (RQ-0020). A Columns button in the toolbar opens the board's own
+// Columns menu (table/ColumnsMenu.tsx) over the six `portfolioColumns()`: Owner,
+// Co-owner, Status, Start, End, % done. What is OFF persists per user in
+// `portfolioHiddenColumns` (localStorage, no server call; readers get it too). The
+// factory set hides all six, so the view is unchanged until someone opens the menu.
+// A shown column is a header cell plus one cell per line, between the name cell and
+// the track; each is sticky-left at its own offset so the band travels with the name.
+// The gutter the scale, the `--tl-pf-gutter` variable and the dependency overlay use is
+// GUTTER + the band's width, so bars stay under their lines. A shown Status or Owner
+// column replaces the badge or avatar in the name cell (the value would print twice).
+// Cell text is `portfolioColumnText`; a board line's owner is the project lead.
+//
 // BOARD ROWS ARE INK, NOT HUE (`--c-text-muted`): a board is a summary, and the
 // eight group hues belong to the groups and items beneath. Status is a word and
 // a shape (StatusBadge), never the bar's colour.
@@ -42,8 +54,10 @@ import type { CSSProperties } from 'react';
 import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlAccess } from '@/domain/timelines';
 import { todayIso } from '@/features/timelines/engine';
+import type { DateFormat } from '@/features/timelines/engine';
 import { Banner, Button, ChevronIcon, EmptyState, Toggle } from '@/components/ui';
-import { useUserPrefs, useWorkspace } from '@/features/timelines/state';
+import { DEFAULT_PORTFOLIO_HIDDEN, useUserPrefs, useWorkspace } from '@/features/timelines/state';
+import type { ColumnKey } from '@/features/timelines/state';
 import { useJsonResource } from '../activity/useJsonResource';
 import { boardHref } from '../home/homeModel';
 import { useElementWidth } from '../hooks/useElementWidth';
@@ -54,6 +68,9 @@ import { LevelButtons } from '../ui/LevelButtons';
 import { PeopleFilter } from '../ui/PersonPicker';
 import { Popup } from '../ui/Popup';
 import { StatusBadge } from '../ui/StatusBadge';
+import { bandWidth, portfolioColumns } from '../table/columns';
+import type { ColumnDef } from '../table/columns';
+import { useColumnsMenu } from '../table/useColumnsMenu';
 import {
   barBox,
   buildLinks,
@@ -63,6 +80,7 @@ import {
   chunkRanges,
   emptyFilter,
   isFiltered,
+  portfolioColumnText,
   portfolioLevelTree,
 } from './portfolioModel';
 import type {
@@ -76,12 +94,19 @@ import type {
 const ROW_H = 32;
 const BOARD_H = 36;
 const HEAD_H = 56;
+// The name cell's width; the column band adds its own width on top.
 const GUTTER = 320;
 const CHUNK = 40;
 // Breathing room kept right of the last week so the final bar is not flush with the frame.
 const FIT_MARGIN = 16;
 // Week labels need about this much room each; a narrower week keeps its tick but drops the number.
 const WEEK_LABEL_PX = 26;
+
+/** A band cell's width and its sticky-left offset (the name cell's width plus the cells before it). */
+const colBox = (cols: readonly ColumnDef[], i: number): CSSProperties => ({
+  inlineSize: cols[i].width,
+  insetInlineStart: GUTTER + bandWidth(cols.slice(0, i)),
+});
 
 const heightOf = (l: PLine): number => (l.kind === 'board' ? BOARD_H : ROW_H);
 
@@ -164,14 +189,19 @@ function Line({
   line,
   axis,
   index,
+  cols,
+  dateFormat,
   onToggle,
 }: {
   line: PLine;
   axis: PAxis | null;
   index: number;
+  cols: readonly ColumnDef[];
+  dateFormat: DateFormat;
   onToggle(id: string): void;
 }) {
   const people = useWorkspace((s) => s.people);
+  const shows = (k: ColumnKey): boolean => cols.some((c) => c.key === k);
   const person = line.ownerId === null ? null : (people.get(line.ownerId) ?? null);
   const box = axis ? barBox(axis, line) : null;
   const hue = { '--tl-bar': `var(--tl-group-${line.hue})` } as CSSProperties;
@@ -215,9 +245,27 @@ function Line({
             line.name
           )}
         </span>
-        <StatusBadge status={line.status} late={line.late} size="sm" />
-        {person ? <Avatar person={person} size={20} /> : null}
+        {shows('status') ? null : <StatusBadge status={line.status} late={line.late} size="sm" />}
+        {person && !shows('owner') ? <Avatar person={person} size={20} /> : null}
       </div>
+      {cols.map((c, i) => {
+        const text = portfolioColumnText(c.key, line, { people, dateFormat });
+        const title =
+          c.key === 'owner' && line.kind === 'board' && text !== ''
+            ? `Project lead: ${text}`
+            : text;
+        return (
+          <div
+            key={c.key}
+            className={`tl-pf__col${c.align === 'right' ? ' is-right' : ''}${i === cols.length - 1 ? ' is-last' : ''}`}
+            role="gridcell"
+            style={{ ...colBox(cols, i) }}
+            title={title || undefined}
+          >
+            {text}
+          </div>
+        );
+      })}
       <div className="tl-pf__track" role="gridcell" style={{ width: axis?.width ?? 0 }}>
         {box ? (
           line.milestone ? (
@@ -248,6 +296,20 @@ export function PortfolioView() {
   const { prefs, update } = useUserPrefs(access.data?.sub ?? '');
   const [filter, setFilter] = useState<PortfolioFilter>(emptyFilter);
   const [showDeps, setShowDeps] = useState(false);
+  const [columnsAnchor, setColumnsAnchor] = useState<HTMLButtonElement | null>(null);
+  const allCols = useMemo(() => portfolioColumns(), []);
+  const cols = useMemo(
+    () => allCols.filter((c) => !prefs.portfolioHiddenColumns.includes(c.key)),
+    [allCols, prefs.portfolioHiddenColumns],
+  );
+  const band = bandWidth(cols);
+  const columnsMenu = useColumnsMenu({
+    hidden: prefs.portfolioHiddenColumns,
+    cockpit: false,
+    columns: allCols,
+    defaultHidden: DEFAULT_PORTFOLIO_HIDDEN,
+    onChange: (hidden) => update({ portfolioHiddenColumns: hidden }),
+  });
 
   const today = todayIso(timeZone);
   const collapsed = useMemo(() => new Set(prefs.portfolioCollapsed), [prefs.portfolioCollapsed]);
@@ -260,7 +322,7 @@ export function PortfolioView() {
   // AUTO-FIT: a first pass at one px/day only counts the days; the scale then divides the
   // measured scroller width (less the name gutter) over them, as the board's Auto-fit does.
   const days = useMemo(() => buildPortfolioAxis(lines, today, 1)?.days ?? 0, [lines, today]);
-  const ppd = fitPpd(days, scrollerWidth - GUTTER - FIT_MARGIN);
+  const ppd = fitPpd(days, scrollerWidth - GUTTER - band - FIT_MARGIN);
   const axis = useMemo(() => buildPortfolioAxis(lines, today, ppd), [lines, today, ppd]);
   const links = useMemo(
     () => (data && axis && showDeps ? buildLinks(lines, data.deps, axis, data) : []),
@@ -353,7 +415,19 @@ export function PortfolioView() {
         />
         <Toggle checked={showDeps} onChange={setShowDeps} label="Dependencies" />
         <LevelButtons level={level} onLevel={setLevel} disabled={levelTree === null} />
+        <Button
+          ref={setColumnsAnchor}
+          variant="secondary"
+          size="sm"
+          title="Choose the columns to show"
+          aria-haspopup="menu"
+          aria-expanded={columnsMenu.isOpen}
+          onClick={() => columnsAnchor && columnsMenu.open(columnsAnchor)}
+        >
+          Columns
+        </Button>
       </div>
+      {columnsMenu.menu}
 
       <p className="tl-sr" role="status">
         {feed.status === 'loading'
@@ -385,7 +459,11 @@ export function PortfolioView() {
         <div
           className="tl-pf"
           style={
-            { '--tl-pf-gutter': `${GUTTER}px`, '--tl-pf-head': `${HEAD_H}px` } as CSSProperties
+            {
+              '--tl-pf-name': `${GUTTER}px`,
+              '--tl-pf-gutter': `${GUTTER + band}px`,
+              '--tl-pf-head': `${HEAD_H}px`,
+            } as CSSProperties
           }
         >
           <div className="tl-pf__scroller" ref={scrollerRef}>
@@ -399,6 +477,16 @@ export function PortfolioView() {
                 <div className="tl-pf__name tl-pf__name--head" role="columnheader">
                   Board
                 </div>
+                {cols.map((c, i) => (
+                  <div
+                    key={c.key}
+                    className={`tl-pf__col tl-pf__col--head${c.align === 'right' ? ' is-right' : ''}${i === cols.length - 1 ? ' is-last' : ''}`}
+                    role="columnheader"
+                    style={colBox(cols, i)}
+                  >
+                    {c.label}
+                  </div>
+                ))}
                 <div
                   className="tl-pf__axis"
                   role="columnheader"
@@ -440,6 +528,8 @@ export function PortfolioView() {
                             key={l.key}
                             line={l}
                             axis={axis}
+                            cols={cols}
+                            dateFormat={prefs.dateFormat}
                             index={c.from + i}
                             onToggle={toggleRow}
                           />
@@ -452,7 +542,7 @@ export function PortfolioView() {
                 {axis ? (
                   <svg
                     className="tl-pf__overlay"
-                    style={{ left: GUTTER, width: axis.width, height: offsets.total }}
+                    style={{ left: GUTTER + band, width: axis.width, height: offsets.total }}
                     aria-hidden="true"
                     focusable="false"
                   >

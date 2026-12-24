@@ -1195,7 +1195,7 @@
   flex: none;
   align-items: center;
   gap: var(--sp-2);
-  inline-size: var(--tl-pf-gutter);
+  inline-size: var(--tl-pf-name);
   padding: 0 var(--sp-3);
   border-inline-end: var(--keyline);
   background: var(--c-surface);
@@ -1206,6 +1206,45 @@
   color: var(--c-text-muted);
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+
+/* The column band (RQ-0020): one sticky-left cell per shown column, offset inline by the
+   view so the band travels with the name cell. */
+.tl-root .tl-pf__col {
+  position: sticky;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0 var(--sp-2);
+  overflow: hidden;
+  background: var(--c-surface);
+  font-size: var(--fs-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-root .tl-pf__col.is-right {
+  justify-content: flex-end;
+}
+
+.tl-root .tl-pf__col.is-last {
+  border-inline-end: var(--keyline);
+}
+
+.tl-root .tl-pf__col--head {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.tl-root .tl-pf__row--board .tl-pf__col {
+  font-weight: 600;
+}
+
+.tl-root .tl-pf__row:hover .tl-pf__col {
+  background: var(--tl-row-hover);
 }
 
 .tl-root .tl-pf__axis {

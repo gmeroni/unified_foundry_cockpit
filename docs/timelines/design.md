@@ -304,6 +304,14 @@ It carries navigation only. No save state, no board controls.
   rewrites the per-user `portfolioCollapsed` pref (board and group ids, localStorage,
   no server call). A chevron afterwards toggles its own row and the pressed button
   clears, as on the board (RQ-0009).
+- Columns (RQ-0020): a "Columns" button at the end of the toolbar opens the board's Columns
+  menu (§5.2) over six columns: Owner, Co-owner, Status, Start, End, % done. A shown column
+  is a header cell and a value on every line between the name cell and the timeline; the
+  band is sticky-left and the timeline offset grows by its width. Board lines print the
+  rolled-up value (project lead as Owner, titled "Project lead"); group and item lines their
+  own. A shown Status or Owner replaces the badge or avatar in the name cell. What is off
+  is the per-user `portfolioHiddenColumns` pref (localStorage, no server call; readers get
+  it); the factory set hides all six, so the view is unchanged until opened. No Reset widths row.
 - Board rows use the group-row geometry (36px) with an ink bracket; groups and items
   keep their colours. Boards start collapsed per user (seeded from UF `planClosed`).
 - Windowing without scroll listeners: each board block is one element with
