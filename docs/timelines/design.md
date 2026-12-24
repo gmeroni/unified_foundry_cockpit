@@ -285,7 +285,7 @@ It carries navigation only. No save state, no board controls.
 **Portfolio** replaces the table with a read-only Gantt (§4) of every board:
 
 ```
-│ List │ Portfolio │  Boards ⌄  Owner ⌄  Co-owner ⌄  Status ⌄   ☑ Dependencies  [1][2][3]   − Month ⌄ +  Today  Fit
+│ List │ Portfolio │  Boards ⌄  Owner ⌄  Co-owner ⌄  Status ⌄   [Hierarchy|Tabular]  ☑ Dependencies  [1][2][3]   − Month ⌄ +  Today  Fit
 ┌ gutter 280 ──────────────┬┬ timeline ───────────────────────────────────────────────┐
 │ Name                     ││ 2027                                                    │ 56
 │ ▸ Harbour Intake  42     ││   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓   (ink bracket)        │ 36
@@ -312,6 +312,18 @@ It carries navigation only. No save state, no board controls.
   own. A shown Status or Owner replaces the badge or avatar in the name cell. What is off
   is the per-user `portfolioHiddenColumns` pref (localStorage, no server call; readers get
   it); the factory set hides all six, so the view is unchanged until opened. No Reset widths row.
+- Hierarchy / Tabular (RQ-0019): a segmented switch ("Portfolio layout", tab pattern) after the
+  filters sets the per-user `portfolioMode` pref (localStorage, no server call; readers get
+  it); Hierarchy is the default and is everything above. Tabular is one flat 32px row per
+  LEAF task of every live board (any level, so sub-items are listed here): Project, L1, L2, L3
+  cells (ancestors placed by level, empty above the leaf's own level; a Project equal to the row
+  above is muted) in the sticky-left block, then the band columns, then the bar on the same
+  axis. The Boards, Owner, Co-owner and Status filters are shared with Hierarchy and a row shows
+  when it matches all of them; an unfiltered board with no rows keeps one Project-only row.
+  Levels are disabled (nothing folds) and `portfolioCollapsed` is untouched. Project, Owner,
+  Start, End and Status headers sort (`aria-sort`): ascending, descending, then the default
+  board order; empty values last; session only, never stored. The band follows the Columns
+  choice, except that the untouched factory set (all off) shows Owner, Start, End and Status.
 - Board rows use the group-row geometry (36px) with an ink bracket; groups and items
   keep their colours. Boards start collapsed per user (seeded from UF `planClosed`).
 - Windowing without scroll listeners: each board block is one element with

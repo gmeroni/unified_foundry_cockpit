@@ -119,11 +119,15 @@ export interface ViewPrefs {
   scroll: Partial<Record<string, number>>;
 }
 
+export type PortfolioMode = 'hierarchy' | 'tabular';
+
 /** Per user, across boards. */
 export interface UserPrefs {
   dateFormat: DateFormat;
   /** Board ids and group row ids collapsed in the portfolio timeline (the Levels buttons rewrite it whole). */
   portfolioCollapsed: string[];
+  /** Portfolio layout (RQ-0019): the grouped Hierarchy, or one flat row per leaf task. */
+  portfolioMode: PortfolioMode;
   /**
    * The Portfolio columns that are OFF (RQ-0020), in the same "list what is off" form as
    * `ViewPrefs.hiddenColumns`, so a column added later starts hidden. Only keys in

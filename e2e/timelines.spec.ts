@@ -344,6 +344,38 @@ test.describe('the board list', () => {
     await expect(portfolio.getByRole('columnheader', { name: 'Start', exact: true })).toBeVisible();
   });
 
+  // RQ-0019. The unit tests pin the rows and the sort; only a browser proves the flat table
+  // renders beside the windowed bars and the mode survives a reload.
+  test('Portfolio Tabular lists a sub-item with its ancestors, sorts by Owner and keeps the mode across a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Tabular');
+    await page.goto(`${TIMELINES_URL}?view=portfolio`);
+    await page.getByRole('button', { name: 'Boards' }).click();
+    await page.getByRole('checkbox', { name: board.name, exact: true }).check();
+    await page.keyboard.press('Escape');
+    await page.getByRole('tab', { name: 'Tabular' }).click();
+    const portfolio = page.getByRole('table', { name: 'Portfolio timeline' });
+    const leaf = portfolio.getByRole('row').filter({ hasText: SEEDED_ROW_NAMES.notes });
+    await expect(leaf).toBeVisible();
+    await expect(leaf.getByRole('rowheader')).toHaveText(board.name);
+    await expect(leaf.getByRole('gridcell').nth(0)).toHaveText(SEEDED_ROW_NAMES.gDisc);
+
+    await portfolio.getByRole('button', { name: 'Owner' }).click();
+    await expect(portfolio.getByRole('columnheader', { name: /Owner/ })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Tabular' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+  });
+
   test('a board opened from List returns to the List', async ({ page, playwright, baseURL }) => {
     const { board } = await seed(playwright, baseURL as string, 'Harbour Origin');
     await page.goto(TIMELINES_URL);

@@ -1239,6 +1239,31 @@
   font-weight: 600;
 }
 
+/* Tabular (RQ-0019): the path cells take the name cell's place; a repeated project is muted;
+   a sort header is a bare button that reads as the header text. */
+.tl-root .tl-pf__path a {
+  color: inherit;
+}
+
+.tl-root .tl-pf__path.is-repeat,
+.tl-root .tl-pf__path.is-repeat a {
+  color: var(--c-text-muted);
+}
+
+.tl-root .tl-pf__sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tl-root .tl-pf__sort:focus-visible {
+  outline: 2px solid var(--c-focus, currentColor);
+  outline-offset: 2px;
+}
+
 .tl-root .tl-pf__row--board .tl-pf__col {
   font-weight: 600;
 }

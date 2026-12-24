@@ -30,4 +30,14 @@ describe('useUserPrefs', () => {
     act(() => a.result.current.update({ dateFormat: 'iso' }));
     expect(b.result.current.prefs.dateFormat).not.toBe('iso');
   });
+
+  it('persists the portfolio mode and reads it back after a remount (RQ-0019)', () => {
+    const storage = memoryStorage();
+    const a = renderHook(() => useUserPrefs('sub-m', storage));
+    expect(a.result.current.prefs.portfolioMode).toBe('hierarchy');
+    act(() => a.result.current.update({ portfolioMode: 'tabular' }));
+    a.unmount();
+    const b = renderHook(() => useUserPrefs('sub-m', storage));
+    expect(b.result.current.prefs.portfolioMode).toBe('tabular');
+  });
 });

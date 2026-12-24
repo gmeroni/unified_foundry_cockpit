@@ -45,6 +45,16 @@
 // column replaces the badge or avatar in the name cell (the value would print twice).
 // Cell text is `portfolioColumnText`; a board line's owner is the project lead.
 //
+// TABULAR MODE (RQ-0019). A Hierarchy / Tabular switch in the toolbar (SegSwitch) sets
+// `portfolioMode` in the user prefs (localStorage, no server call; readers get it too).
+// Tabular is one flat row per leaf task (`buildTabularLines`): Project, L1, L2, L3 cells
+// replace the name cell, then the band columns, then the bars on the same axis. The
+// filters are the same state in both modes. Levels are disabled (nothing folds) and
+// `portfolioCollapsed` is left alone, so Hierarchy comes back as it was. Project, Owner,
+// Start, End and Status headers sort (click: ascending, again: descending, again: default
+// order); the sort is component state, not stored. The band follows the person's Columns
+// choice, except that the untouched factory set (all off) shows Owner, Start, End, Status.
+//
 // BOARD ROWS ARE INK, NOT HUE (`--c-text-muted`): a board is a summary, and the
 // eight group hues belong to the groups and items beneath. Status is a word and
 // a shape (StatusBadge), never the bar's colour.
@@ -55,7 +65,7 @@ import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlAccess } from '@/domain/timelines';
 import { todayIso } from '@/features/timelines/engine';
 import type { DateFormat } from '@/features/timelines/engine';
-import { Banner, Button, ChevronIcon, EmptyState, Toggle } from '@/components/ui';
+import { Banner, Button, ChevronIcon, EmptyState, SegSwitch, Toggle } from '@/components/ui';
 import { DEFAULT_PORTFOLIO_HIDDEN, useUserPrefs, useWorkspace } from '@/features/timelines/state';
 import type { ColumnKey } from '@/features/timelines/state';
 import { useJsonResource } from '../activity/useJsonResource';
@@ -77,11 +87,14 @@ import {
   buildPortfolioAxis,
   fitPpd,
   buildPortfolioLines,
+  buildTabularLines,
   chunkRanges,
   emptyFilter,
   isFiltered,
   portfolioColumnText,
   portfolioLevelTree,
+  sortTabularLines,
+  TAB_PATH_HEADERS,
 } from './portfolioModel';
 import type {
   PAxis,
@@ -89,6 +102,9 @@ import type {
   PortfolioData,
   PortfolioFilter,
   StatusFilterValue,
+  TabLine,
+  TabSortDir,
+  TabSortKey,
 } from './portfolioModel';
 
 const ROW_H = 32;
@@ -103,10 +119,25 @@ const FIT_MARGIN = 16;
 const WEEK_LABEL_PX = 26;
 
 /** A band cell's width and its sticky-left offset (the name cell's width plus the cells before it). */
-const colBox = (cols: readonly ColumnDef[], i: number): CSSProperties => ({
+const colBox = (cols: readonly ColumnDef[], i: number, base = GUTTER): CSSProperties => ({
   inlineSize: cols[i].width,
-  insetInlineStart: GUTTER + bandWidth(cols.slice(0, i)),
+  insetInlineStart: base + bandWidth(cols.slice(0, i)),
 });
+
+// Tabular: the four path cells (Project, L1, L2, L3) take the name cell's place.
+const PATH_W = [150, 130, 130, 130] as const;
+const PATH_TOTAL = PATH_W.reduce((a, b) => a + b, 0);
+const pathLeft = (i: number): number => PATH_W.slice(0, i).reduce((a, b) => a + b, 0);
+const SORTABLE: Record<string, TabSortKey> = {
+  owner: 'owner',
+  start: 'start',
+  end: 'end',
+  status: 'status',
+};
+const MODE_OPTIONS = [
+  { value: 'hierarchy', label: 'Hierarchy' },
+  { value: 'tabular', label: 'Tabular' },
+];
 
 const heightOf = (l: PLine): number => (l.kind === 'board' ? BOARD_H : ROW_H);
 
@@ -294,6 +325,81 @@ function Line({
   );
 }
 
+function TabRow({
+  line,
+  prevProject,
+  axis,
+  index,
+  cols,
+  dateFormat,
+}: {
+  line: TabLine;
+  prevProject: string | null;
+  axis: PAxis | null;
+  index: number;
+  cols: readonly ColumnDef[];
+  dateFormat: DateFormat;
+}) {
+  const people = useWorkspace((s) => s.people);
+  const box = axis ? barBox(axis, line) : null;
+  const hue = { '--tl-bar': `var(--tl-group-${line.hue})` } as CSSProperties;
+  return (
+    <div
+      className={`tl-pf__row tl-pf__row--tab${line.kind === 'board' ? ' tl-pf__row--bare' : ''}`}
+      role="row"
+      aria-rowindex={index + 2}
+      style={{ height: ROW_H, ...hue }}
+    >
+      {line.path.map((text, i) => (
+        <div
+          key={TAB_PATH_HEADERS[i]}
+          className={`tl-pf__col tl-pf__path${i === 0 && text === prevProject ? ' is-repeat' : ''}${i === 3 ? ' is-last' : ''}`}
+          role={i === 0 ? 'rowheader' : 'gridcell'}
+          style={{ inlineSize: PATH_W[i], insetInlineStart: pathLeft(i) }}
+          title={text || undefined}
+        >
+          {i === 0 && text !== '' ? (
+            <a href={boardHref(line.boardId, 'portfolio')}>{text}</a>
+          ) : (
+            text
+          )}
+        </div>
+      ))}
+      {cols.map((c, i) => {
+        const text =
+          line.kind === 'board' ? '' : portfolioColumnText(c.key, line, { people, dateFormat });
+        return (
+          <div
+            key={c.key}
+            className={`tl-pf__col${c.align === 'right' ? ' is-right' : ''}${i === cols.length - 1 ? ' is-last' : ''}`}
+            role="gridcell"
+            style={colBox(cols, i, PATH_TOTAL)}
+            title={text || undefined}
+          >
+            {text}
+          </div>
+        );
+      })}
+      <div className="tl-pf__track" role="gridcell" style={{ width: axis?.width ?? 0 }}>
+        {box && line.kind !== 'board' ? (
+          line.milestone ? (
+            <span className="tl-pf__ms" style={{ left: box.x }} role="img" aria-label="Milestone" />
+          ) : (
+            <span className="tl-pf__bar tl-pf__bar--item" style={{ left: box.x, width: box.w }}>
+              <span
+                className="tl-pf__fill"
+                style={{ width: `${Math.max(0, Math.min(100, line.pct))}%` }}
+              />
+            </span>
+          )
+        ) : line.kind === 'board' ? null : (
+          <span className="tl-pf__nodates">No dates</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function PortfolioView() {
   const feed = useJsonResource<PortfolioData>('/api/timelines/portfolio');
   const access = useJsonResource<TlAccess>('/api/timelines/access');
@@ -307,7 +413,26 @@ export function PortfolioView() {
     () => allCols.filter((c) => !prefs.portfolioHiddenColumns.includes(c.key)),
     [allCols, prefs.portfolioHiddenColumns],
   );
-  const band = bandWidth(cols);
+  const tabular = prefs.portfolioMode === 'tabular';
+  // Tabular shows Owner, Start, End and Status while the Columns choice is the untouched factory set.
+  const untouched =
+    prefs.portfolioHiddenColumns.length === DEFAULT_PORTFOLIO_HIDDEN.length &&
+    DEFAULT_PORTFOLIO_HIDDEN.every((k) => prefs.portfolioHiddenColumns.includes(k));
+  const shownCols = useMemo(
+    () =>
+      tabular && untouched
+        ? allCols.filter((c) => ['owner', 'start', 'end', 'status'].includes(c.key))
+        : cols,
+    [tabular, untouched, allCols, cols],
+  );
+  const band = bandWidth(shownCols);
+  const nameW = tabular ? PATH_TOTAL : GUTTER;
+  const people = useWorkspace((s) => s.people);
+  const [sort, setSort] = useState<{ key: TabSortKey; dir: TabSortDir } | null>(null);
+  const clickSort = (key: TabSortKey) =>
+    setSort((s) =>
+      s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null,
+    );
   const columnsMenu = useColumnsMenu({
     hidden: prefs.portfolioHiddenColumns,
     cockpit: false,
@@ -319,15 +444,17 @@ export function PortfolioView() {
   const today = todayIso(timeZone);
   const collapsed = useMemo(() => new Set(prefs.portfolioCollapsed), [prefs.portfolioCollapsed]);
   const data = feed.data;
-  const lines = useMemo(
-    () => (data ? buildPortfolioLines(data, filter, collapsed, today) : []),
-    [data, filter, collapsed, today],
-  );
+  const lines: PLine[] = useMemo(() => {
+    if (!data) return [];
+    if (!tabular) return buildPortfolioLines(data, filter, collapsed, today);
+    const flat = buildTabularLines(data, filter, today);
+    return sort ? sortTabularLines(flat, sort.key, sort.dir, people) : flat;
+  }, [data, filter, collapsed, today, tabular, sort, people]);
   const [scrollerRef, scrollerWidth] = useElementWidth<HTMLDivElement>(1310);
   // AUTO-FIT: a first pass at one px/day only counts the days; the scale then divides the
   // measured scroller width (less the name gutter) over them, as the board's Auto-fit does.
   const days = useMemo(() => buildPortfolioAxis(lines, today, 1)?.days ?? 0, [lines, today]);
-  const ppd = fitPpd(days, scrollerWidth - GUTTER - band - FIT_MARGIN);
+  const ppd = fitPpd(days, scrollerWidth - nameW - band - FIT_MARGIN);
   const axis = useMemo(() => buildPortfolioAxis(lines, today, ppd), [lines, today, ppd]);
   const links = useMemo(
     () => (data && axis && showDeps ? buildLinks(lines, data.deps, axis, data) : []),
@@ -368,10 +495,10 @@ export function PortfolioView() {
     let y = 0;
     for (const l of lines) {
       out.push(y);
-      y += heightOf(l);
+      y += tabular ? ROW_H : heightOf(l);
     }
     return { tops: out, total: y };
-  }, [lines]);
+  }, [lines, tabular]);
 
   if (feed.status === 'error') {
     return (
@@ -390,6 +517,16 @@ export function PortfolioView() {
     );
   }
 
+  const sortState = (k: TabSortKey): 'ascending' | 'descending' | 'none' =>
+    sort?.key !== k ? 'none' : sort.dir === 'asc' ? 'ascending' : 'descending';
+  const sortButton = (label: string, k: TabSortKey) => (
+    <button type="button" className="tl-pf__sort" onClick={() => clickSort(k)}>
+      {label}
+      <span aria-hidden="true">
+        {sort?.key === k ? (sort.dir === 'asc' ? ' \u2191' : ' \u2193') : ''}
+      </span>
+    </button>
+  );
   const filtered = isFiltered(filter);
   const chunks = chunkRanges(lines.length, CHUNK);
 
@@ -418,8 +555,14 @@ export function PortfolioView() {
           value={filter.statuses}
           onChange={(statuses) => setFilter({ ...filter, statuses })}
         />
+        <SegSwitch
+          label="Portfolio layout"
+          options={MODE_OPTIONS}
+          value={prefs.portfolioMode}
+          onChange={(v) => update({ portfolioMode: v === 'tabular' ? 'tabular' : 'hierarchy' })}
+        />
         <Toggle checked={showDeps} onChange={setShowDeps} label="Dependencies" />
-        <LevelButtons level={level} onLevel={setLevel} disabled={levelTree === null} />
+        <LevelButtons level={level} onLevel={setLevel} disabled={levelTree === null || tabular} />
         <Button
           ref={setColumnsAnchor}
           variant="secondary"
@@ -437,7 +580,9 @@ export function PortfolioView() {
       <p className="tl-sr" role="status">
         {feed.status === 'loading'
           ? 'Loading portfolio'
-          : `${lines.filter((l) => l.kind === 'board').length} boards shown`}
+          : tabular
+            ? `${lines.length} rows in ${new Set(lines.map((l) => l.boardId)).size} projects`
+            : `${lines.filter((l) => l.kind === 'board').length} boards shown`}
       </p>
 
       {feed.status === 'loading' ? (
@@ -465,8 +610,8 @@ export function PortfolioView() {
           className="tl-pf"
           style={
             {
-              '--tl-pf-name': `${GUTTER}px`,
-              '--tl-pf-gutter': `${GUTTER + band}px`,
+              '--tl-pf-name': `${nameW}px`,
+              '--tl-pf-gutter': `${nameW + band}px`,
               '--tl-pf-head': `${HEAD_H}px`,
             } as CSSProperties
           }
@@ -479,17 +624,32 @@ export function PortfolioView() {
               aria-rowcount={lines.length + 1}
             >
               <div className="tl-pf__head" role="row" aria-rowindex={1}>
-                <div className="tl-pf__name tl-pf__name--head" role="columnheader">
-                  Board
-                </div>
-                {cols.map((c, i) => (
+                {tabular ? (
+                  TAB_PATH_HEADERS.map((h, i) => (
+                    <div
+                      key={h}
+                      className={`tl-pf__col tl-pf__col--head${i === 3 ? ' is-last' : ''}`}
+                      role="columnheader"
+                      aria-sort={i === 0 ? sortState('project') : undefined}
+                      style={{ inlineSize: PATH_W[i], insetInlineStart: pathLeft(i) }}
+                    >
+                      {i === 0 ? sortButton(h, 'project') : h}
+                    </div>
+                  ))
+                ) : (
+                  <div className="tl-pf__name tl-pf__name--head" role="columnheader">
+                    Board
+                  </div>
+                )}
+                {shownCols.map((c, i) => (
                   <div
                     key={c.key}
-                    className={`tl-pf__col tl-pf__col--head${c.align === 'right' ? ' is-right' : ''}${i === cols.length - 1 ? ' is-last' : ''}`}
+                    className={`tl-pf__col tl-pf__col--head${c.align === 'right' ? ' is-right' : ''}${i === shownCols.length - 1 ? ' is-last' : ''}`}
                     role="columnheader"
-                    style={colBox(cols, i)}
+                    aria-sort={tabular && SORTABLE[c.key] ? sortState(SORTABLE[c.key]) : undefined}
+                    style={colBox(shownCols, i, nameW)}
                   >
-                    {c.label}
+                    {tabular && SORTABLE[c.key] ? sortButton(c.label, SORTABLE[c.key]) : c.label}
                   </div>
                 ))}
                 <div
@@ -528,17 +688,33 @@ export function PortfolioView() {
                   return (
                     <div key={c.from} className="tl-pf__chunkpos" style={{ top }}>
                       <Chunk height={end - top}>
-                        {lines.slice(c.from, c.to).map((l, i) => (
-                          <Line
-                            key={l.key}
-                            line={l}
-                            axis={axis}
-                            cols={cols}
-                            dateFormat={prefs.dateFormat}
-                            index={c.from + i}
-                            onToggle={toggleRow}
-                          />
-                        ))}
+                        {lines
+                          .slice(c.from, c.to)
+                          .map((l, i) =>
+                            tabular ? (
+                              <TabRow
+                                key={l.key}
+                                line={l as TabLine}
+                                prevProject={
+                                  c.from + i > 0 ? (lines[c.from + i - 1] as TabLine).path[0] : null
+                                }
+                                axis={axis}
+                                cols={shownCols}
+                                dateFormat={prefs.dateFormat}
+                                index={c.from + i}
+                              />
+                            ) : (
+                              <Line
+                                key={l.key}
+                                line={l}
+                                axis={axis}
+                                cols={cols}
+                                dateFormat={prefs.dateFormat}
+                                index={c.from + i}
+                                onToggle={toggleRow}
+                              />
+                            ),
+                          )}
                       </Chunk>
                     </div>
                   );
@@ -547,7 +723,7 @@ export function PortfolioView() {
                 {axis ? (
                   <svg
                     className="tl-pf__overlay"
-                    style={{ left: GUTTER + band, width: axis.width, height: offsets.total }}
+                    style={{ left: nameW + band, width: axis.width, height: offsets.total }}
                     aria-hidden="true"
                     focusable="false"
                   >

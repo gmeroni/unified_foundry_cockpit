@@ -385,3 +385,129 @@ describe('Portfolio columns (RQ-0020)', () => {
     expect(screen.getByRole('button', { name: 'Columns' })).toBeInTheDocument();
   });
 });
+
+describe('Portfolio Tabular mode (RQ-0019)', () => {
+  const feed = {
+    ...portfolio,
+    rows: [
+      ...portfolio.rows.map((row) =>
+        row.id === 'Quay wall' ? { ...row, ownerId: 'p2', start: '2026-03-09' } : row,
+      ),
+      r('Pile', 'b1', {
+        parentId: 'Quay wall',
+        level: 3,
+        num: 5,
+        ownerId: 'p1',
+        start: '2026-03-02',
+        end: '2026-03-04',
+      }),
+    ],
+  };
+  const tabular = () => fireEvent.click(screen.getByRole('tab', { name: 'Tabular' }));
+  const names = (c: HTMLElement) =>
+    [...c.querySelectorAll('.tl-pf__row')].map(
+      (el) => el.querySelector('.tl-pf__path:nth-child(3)')?.textContent ?? '',
+    );
+
+  it('defaults to Hierarchy, which lists no sub-items and keeps Levels on', async () => {
+    await mount('tb-a', feed);
+    await screen.findByText('Quay wall');
+    expect(screen.getByRole('tab', { name: 'Hierarchy' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByText('Pile')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show level 1' })).toBeEnabled();
+  });
+
+  it('Tabular shows the column headers, one row per leaf with its ancestors, and sub-items', async () => {
+    const { container } = await mount('tb-b', feed);
+    await screen.findByText('Quay wall');
+    tabular();
+    const heads = screen
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent?.replace(/[\u2191\u2193]/g, '').trim());
+    expect(heads.slice(0, 8)).toEqual([
+      'Project',
+      'L1',
+      'L2',
+      'L3',
+      'Owner',
+      'Status',
+      'Start',
+      'End',
+    ]);
+    const rows = [...container.querySelectorAll('.tl-pf__row')].map((el) =>
+      [...el.querySelectorAll('.tl-pf__path')].map((c) => c.textContent),
+    );
+    expect(rows).toContainEqual(['Harbour Intake', 'Foundations', 'Quay wall', 'Pile']);
+    expect(rows).toContainEqual(['Pier Works', 'Decking', 'Rail', '']);
+    expect(screen.getByRole('status')).toHaveTextContent('2 rows in 2 projects');
+    expect(screen.getByRole('button', { name: 'Show level 1' })).toBeDisabled();
+  });
+
+  it('keeps a board filter across the switch and the mode across a remount', async () => {
+    const first = await mount('tb-c', feed);
+    await screen.findByText('Quay wall');
+    fireEvent.click(screen.getByRole('button', { name: 'Boards' }));
+    fireEvent.click(screen.getByLabelText('Pier Works'));
+    tabular();
+    expect(screen.getByRole('status')).toHaveTextContent('1 rows in 1 projects');
+    expect(screen.queryByText('Pile')).toBeNull();
+    const stored = window.localStorage.getItem('tl:tb-c:prefs') ?? '{}';
+    expect(JSON.parse(stored)).toMatchObject({ portfolioMode: 'tabular' });
+    first.unmount();
+    cleanup();
+    window.localStorage.setItem('tl:tb-d:prefs', stored);
+    await mount('tb-d', feed);
+    await screen.findByRole('tab', { name: 'Tabular' });
+    expect(screen.getByRole('tab', { name: 'Tabular' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a header click cycles ascending, descending, default', async () => {
+    const { container } = await mount('tb-e', feed);
+    await screen.findByText('Quay wall');
+    tabular();
+    const start = () => screen.getByRole('columnheader', { name: /Start/ });
+    const order = () => names(container);
+    expect(order()).toEqual(['Quay wall', 'Rail']);
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(start()).toHaveAttribute('aria-sort', 'ascending');
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
+    expect(start()).toHaveAttribute('aria-sort', 'descending');
+    expect(order()).toEqual(['Rail', 'Quay wall']);
+    fireEvent.click(screen.getByRole('button', { name: /^Start/ }));
+    expect(start()).toHaveAttribute('aria-sort', 'none');
+    expect(order()).toEqual(['Quay wall', 'Rail']);
+  });
+
+  it('leaves portfolioCollapsed alone through a round trip', async () => {
+    await mount('tb-f', feed);
+    await screen.findByText('Quay wall');
+    fireEvent.click(screen.getByRole('button', { name: 'Harbour Intake, collapse board' }));
+    tabular();
+    fireEvent.click(screen.getByRole('tab', { name: 'Hierarchy' }));
+    expect(JSON.parse(window.localStorage.getItem('tl:tb-f:prefs') ?? '{}')).toMatchObject({
+      portfolioCollapsed: ['b1'],
+      portfolioMode: 'hierarchy',
+    });
+  });
+
+  it('windows 200 leaves: chunks of 40 rows at the fixed row height', async () => {
+    const many = {
+      ...portfolio,
+      rows: [
+        r('G', 'b1'),
+        ...Array.from({ length: 200 }, (_, i) =>
+          r(`L${i}`, 'b1', { parentId: 'G', level: 2, num: i + 2, position: 1000 + i }),
+        ),
+      ],
+    };
+    const { container } = await mount('tb-g', many);
+    await screen.findByText('L0');
+    tabular();
+    const chunks = [...container.querySelectorAll<HTMLElement>('.tl-pf__chunk')];
+    expect(chunks).toHaveLength(6);
+    expect(chunks.map((c) => c.style.height)).toEqual([
+      ...Array(5).fill(`${40 * 32}px`),
+      `${32}px`,
+    ]);
+  });
+});

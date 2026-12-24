@@ -28,6 +28,9 @@
 // read, a list from an older version gets those keys appended. A later column
 // bumps COLUMNS_VERSION and adds one entry; nothing else changes.
 //
+// THE PORTFOLIO MODE (RQ-0019) is `portfolioMode`: 'hierarchy' unless the stored value is
+// exactly 'tabular', so records written before it existed read as hierarchy.
+//
 // THE PORTFOLIO'S COLUMNS (RQ-0020) are one more per-user list in UserPrefs,
 // `portfolioHiddenColumns`, in the same "list what is off" form and sanitised
 // against `PORTFOLIO_COLUMN_KEYS` (owner, coOwner, status, start, end, pct). The
@@ -122,6 +125,7 @@ export function defaultUserPrefs(): UserPrefs {
   return {
     dateFormat: 'dmy2',
     portfolioCollapsed: [],
+    portfolioMode: 'hierarchy',
     portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
     lastColumns: null,
   };
@@ -255,6 +259,7 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
       ? (raw.dateFormat as DateFormat)
       : d.dateFormat,
     portfolioCollapsed: strings(raw.portfolioCollapsed),
+    portfolioMode: raw.portfolioMode === 'tabular' ? 'tabular' : 'hierarchy',
     portfolioHiddenColumns: Array.isArray(raw.portfolioHiddenColumns)
       ? PORTFOLIO_COLUMN_KEYS.filter((k) => (raw.portfolioHiddenColumns as unknown[]).includes(k))
       : d.portfolioHiddenColumns,
