@@ -486,6 +486,7 @@ export function buildTabularLines(
         hue: color === undefined ? hueOf(0) : colorIndex(color),
         collapsed: false,
         childCount: 0,
+        narrowed: null,
         path,
       });
     }
@@ -509,6 +510,7 @@ export function buildTabularLines(
         hue: 8,
         collapsed: false,
         childCount: 0,
+        narrowed: null,
         path: [board.name, '', '', ''],
       });
     }
