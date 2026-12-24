@@ -12,7 +12,13 @@
 // into the sentence; the server's own `error` text is used when it sent one.
 
 import { useCallback, useMemo } from 'react';
-import type { TlBoard, TlBoardOp, TlBoardSummary, TlOpResult } from '@/domain/timelines';
+import type {
+  BoardCopyReset,
+  TlBoard,
+  TlBoardOp,
+  TlBoardSummary,
+  TlOpResult,
+} from '@/domain/timelines';
 import { newOpId, postJson } from '../hooks/postJson';
 import type { MutationResult } from '../hooks/postJson';
 import { useJsonGet } from '../hooks/useJsonGet';
@@ -25,7 +31,7 @@ export interface BoardList {
   boards: TlBoardSummary[];
   create(
     name: string,
-    from?: { boardId: string; withRows: boolean },
+    from?: { boardId: string; withRows: boolean; reset?: BoardCopyReset },
   ): Promise<MutationResult<TlBoard>>;
   applyOps(boardId: string, rev: number, ops: TlBoardOp[]): Promise<MutationResult>;
   rename(b: TlBoardSummary, name: string): Promise<MutationResult>;

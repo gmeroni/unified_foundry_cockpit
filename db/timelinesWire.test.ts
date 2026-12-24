@@ -436,6 +436,23 @@ describe('parseBoardCreate', () => {
     });
   });
 
+  it('accepts an absent reset and a full one, and refuses a malformed one', () => {
+    const from = { boardId: 'board-0001', withRows: true };
+    const reset = { dates: true, owners: false, progress: true };
+    const r = parseBoardCreate({ opId: OP_ID, name: 'Copy', from: { ...from, reset } });
+    expect(r).toEqual({ ok: true, value: { opId: OP_ID, name: 'Copy', from: { ...from, reset } } });
+    for (const bad of [
+      'yes',
+      { dates: 1, owners: false, progress: false },
+      { dates: true, owners: false },
+      [],
+    ]) {
+      expect(
+        parseBoardCreate({ opId: OP_ID, name: 'Copy', from: { ...from, reset: bad } }).ok,
+      ).toBe(false);
+    }
+  });
+
   it('refuses a missing name, a bad opId and a malformed source', () => {
     expect(parseBoardCreate({ opId: OP_ID, name: '' }).ok).toBe(false);
     expect(parseBoardCreate({ opId: 'x', name: 'A' }).ok).toBe(false);

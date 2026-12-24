@@ -451,6 +451,41 @@ test.describe('what a reader is shown on a board', () => {
       await expect(page.getByRole('table', { name: 'Boards' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'New project plan' })).toHaveCount(0);
     });
+
+    test('is offered no Duplicate, and POST /boards with from.reset is refused (RQ-0017)', async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const { admin, board } = await seeded(playwright, baseURL as string);
+      const before = await readTlBoard(admin, board.id);
+      await page.goto(TIMELINES_URL);
+      await page.getByRole('button', { name: `Actions for ${board.name}` }).click();
+      await expect(page.getByRole('menuitem', { name: 'Export CSV' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: /Duplicate/ })).toHaveCount(0);
+
+      const reader = await apiFor(playwright, baseURL as string, 'tlReaderPending');
+      await expectStatus(
+        await reader.post(TIMELINES_API.boards, {
+          headers: JSON_HEADERS,
+          data: JSON.stringify({
+            opId: tlId('dp'),
+            name: 'Not allowed copy',
+            from: {
+              boardId: board.id,
+              withRows: true,
+              reset: { dates: true, owners: true, progress: true },
+            },
+          }),
+        }),
+        403,
+        'a reader duplicating a board',
+      );
+      await reader.dispose();
+      const after = await readTlBoard(admin, board.id);
+      expect(after.rev).toBe(before.rev);
+      expect(after.rows).toEqual(before.rows);
+    });
   });
 
   test.describe('as a writer (the control)', () => {

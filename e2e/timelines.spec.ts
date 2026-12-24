@@ -203,6 +203,48 @@ test.describe('the board list', () => {
     await expect(archivedRow.getByText('Archived', { exact: true })).toHaveCount(0);
   });
 
+  // RQ-0017. The copy is written once with the cleared values; the source is untouched.
+  test('duplicates a plan with dates and owners cleared, keeps the links, leaves the original', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board, api } = await seed(playwright, baseURL as string, 'Harbour Template');
+    const before = await readTlBoard(api, board.id);
+    const copyName = `${board.name} template`;
+    await page.goto(TIMELINES_URL);
+    await page.getByRole('button', { name: `Actions for ${board.name}` }).click();
+    await page.getByRole('menuitem', { name: 'Duplicate\u2026' }).click();
+    const dialog = page.getByRole('dialog', { name: `Duplicate \u201c${board.name}\u201d` });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill(copyName);
+    await dialog.getByRole('checkbox', { name: /Clear dates/ }).check();
+    await dialog.getByRole('checkbox', { name: /Clear owners/ }).check();
+    await dialog.getByRole('button', { name: 'Duplicate board' }).click();
+    const copyLink = page.getByRole('link', { name: copyName });
+    await expect(copyLink).toBeVisible();
+
+    const listed = await (await api.get('/api/timelines/boards')).json();
+    const copyId = (listed.boards as { id: string; name: string }[]).find(
+      (b) => b.name === copyName,
+    )?.id;
+    if (copyId === undefined) throw new Error('the copy is not in the list');
+    const copy = await readTlBoard(api, copyId);
+    expect(copy.rows).toHaveLength(before.rows.length);
+    expect(copy.rows.every((r) => r.start === null && r.end === null)).toBe(true);
+    expect(copy.rows.every((r) => r.ownerId === null && r.coOwnerId === null)).toBe(true);
+    expect(copy.rows.map((r) => r.name).sort()).toEqual(before.rows.map((r) => r.name).sort());
+    expect(copy.deps).toHaveLength(before.deps.length);
+    expect(before.deps.length).toBeGreaterThan(0);
+
+    // The copy opens and shows no bars; the original is exactly as it was.
+    await copyLink.click();
+    await expect(page.getByRole('treegrid', { name: `${copyName} rows` })).toBeVisible();
+    await expect(page.locator('[data-bar-id]')).toHaveCount(0);
+    const after = await readTlBoard(api, board.id);
+    expect(after.rev).toBe(before.rev);
+    expect(after.rows).toEqual(before.rows);
+  });
+
   // RQ-0001. Only a browser proves the origin survives a real reload and the
   // router's own URL rewrites; the unit tests pin each link on its own.
   test('a board opened from Portfolio returns to Portfolio, through a view switch and a reload', async ({

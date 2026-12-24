@@ -581,3 +581,10 @@ export interface TlCommercial {
     { state: string; effortMd: number | null; closedDate: IsoDate | null; done: boolean }
   >;
 }
+
+/** What a duplicate clears on the copy; every flag off is today's plain copy. */
+export interface BoardCopyReset {
+  dates: boolean;
+  owners: boolean;
+  progress: boolean;
+}

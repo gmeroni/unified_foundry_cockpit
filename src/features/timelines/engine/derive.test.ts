@@ -89,6 +89,14 @@ describe('deriveAll', () => {
     expect(g.durationDays).toBe(7);
   });
 
+  it('a container with only undated leaves has null dates and no duration (RQ-0017 copy)', () => {
+    const dd = deriveAll(
+      buildTree([row({ id: 'G' }), leaf('a', 'G', null, null), leaf('b', 'G', null, null)]),
+      TODAY,
+    );
+    expect(dd.get('G')).toMatchObject({ start: null, end: null, durationDays: null });
+  });
+
   it('auto status: all same, on-hold without in-progress, otherwise in-progress', () => {
     const mk = (a: TlRow['status'], b: TlRow['status']) =>
       deriveAll(

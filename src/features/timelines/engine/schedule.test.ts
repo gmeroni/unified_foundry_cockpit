@@ -93,6 +93,17 @@ describe('cascade: flexible', () => {
     expect(r.patches).toEqual([{ id: 'S', ...dates(6, 7) }]);
   });
 
+  it('a board of undated linked rows (a duplicate with dates cleared) gives no patches', () => {
+    const rows = [leaf('A', null, null, null), leaf('B', null, null, null)];
+    const r = cascade({
+      tree: buildTree(rows),
+      deps: [dep('A', 'B')],
+      mode: 'flexible',
+      changed: [],
+    });
+    expect(r.patches).toEqual([]);
+  });
+
   it('never patches changed rows, undated rows or containers', () => {
     const rows = [
       leaf('A', null, 0, 1),

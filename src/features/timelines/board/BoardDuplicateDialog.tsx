@@ -1,7 +1,8 @@
 'use client';
 
 // "Duplicate “{name}”" from the board menu (design.md §11.7): a name, Groups only
-// or Groups and items, and the note on what a copy leaves out. It posts to
+// or Groups and items, what to clear on the copy (dates, owners, progress; all off
+// by default) and the note on what a copy leaves out. It posts to
 // POST /api/timelines/boards with `from` and opens the copy.
 //
 // Mounted open only. The Home list has the same dialog on its own state; this one
@@ -10,6 +11,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { BoardNameDialog } from '../home/BoardNameDialog';
+import { DuplicateOptions } from '../home/DuplicateOptions';
+import { DEFAULT_DUPLICATE, duplicateFrom } from '../home/duplicateChoice';
+import type { DuplicateChoice } from '../home/duplicateChoice';
 import { newOpId, postJson } from '../hooks/postJson';
 import type { TlBoard } from '@/domain/timelines';
 
@@ -21,7 +25,7 @@ export interface BoardDuplicateDialogProps {
 
 export function BoardDuplicateDialog({ boardId, name, onClose }: BoardDuplicateDialogProps) {
   const router = useRouter();
-  const [scope, setScope] = useState<'groups' | 'items'>('items');
+  const [choice, setChoice] = useState<DuplicateChoice>(DEFAULT_DUPLICATE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +35,7 @@ export function BoardDuplicateDialog({ boardId, name, onClose }: BoardDuplicateD
     const r = await postJson<{ board: TlBoard }>('/api/timelines/boards', {
       opId: newOpId(),
       name: copyName,
-      from: { boardId, withRows: scope === 'items' },
+      from: duplicateFrom(boardId, choice),
     });
     if (!r.ok) {
       setBusy(false);
@@ -52,30 +56,7 @@ export function BoardDuplicateDialog({ boardId, name, onClose }: BoardDuplicateD
       onSubmit={(n) => void submit(n)}
       onClose={onClose}
     >
-      <fieldset className="tl-form__group">
-        <legend className="tl-form__legend">Copy</legend>
-        <label className="tl-form__radio">
-          <input
-            type="radio"
-            name="scope"
-            checked={scope === 'groups'}
-            onChange={() => setScope('groups')}
-          />
-          Groups only
-        </label>
-        <label className="tl-form__radio">
-          <input
-            type="radio"
-            name="scope"
-            checked={scope === 'items'}
-            onChange={() => setScope('items')}
-          />
-          Groups and items
-        </label>
-        <p className="tl-form__help">
-          New ids, internal dependencies remapped, no baselines or ADO ids.
-        </p>
-      </fieldset>
+      <DuplicateOptions value={choice} onChange={setChoice} />
     </BoardNameDialog>
   );
 }

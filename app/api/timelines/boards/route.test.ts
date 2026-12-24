@@ -206,6 +206,29 @@ describe('as a writer', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('duplicates with reset (rows blank) and refuses a malformed reset 400', async () => {
+    const { board } = await (
+      await POST(req('POST', { opId: opId(), name: 'Harbour Intake' }))
+    ).json();
+    const reset = { dates: true, owners: true, progress: true };
+    const copy = await POST(
+      req('POST', {
+        opId: opId(),
+        name: 'Template',
+        from: { boardId: board.id, withRows: true, reset },
+      }),
+    );
+    expect(copy.status).toBe(201);
+    const bad = await POST(
+      req('POST', {
+        opId: opId(),
+        name: 'Template 2',
+        from: { boardId: board.id, withRows: true, reset: { dates: 'yes' } },
+      }),
+    );
+    expect(bad.status).toBe(400);
+  });
+
   it('refuses a malformed body 400 with paths and no values', async () => {
     const res = await POST(req('POST', { opId: 'SECRET', name: '' }));
     expect(res.status).toBe(400);
