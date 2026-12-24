@@ -31,6 +31,7 @@ import type {
   TlLevel,
   TlPerson,
   TlPersonEditable,
+  TlPresence,
   TlQuotationLink,
   TlRow,
   TlRowEditable,
@@ -173,6 +174,10 @@ export interface BoardState {
   focusedId: string | null;
   /** True while a bar or row drag is in progress: polling pauses. */
   dragging: boolean;
+  /** The other people on this board (RQ-0022), from the last change-feed answer. */
+  presence: readonly TlPresence[];
+  /** The last answer said the server will hold the next request: sync live, not every 15 s. */
+  live: boolean;
 
   canUndo: boolean;
   canRedo: boolean;
@@ -186,8 +191,15 @@ export interface BoardCommands {
    * ADDED BY THE STATE LAYER. One poll of the change feed: applies remote changes
    * not produced by this tab, handles `reset` and a board deleted or archived
    * elsewhere. useBoardSync calls it; it does nothing while `dragging`.
+   *
+   * ONE REQUEST IN FLIGHT (RQ-0022): a call while one runs joins it. `wait`
+   * asks the server to hold (only honoured while `live`). Resolves false when
+   * the request failed, true otherwise (an answer, or a request this store
+   * ended on purpose).
    */
-  sync(): Promise<void>;
+  sync(opts?: { wait?: boolean }): Promise<boolean>;
+  /** End a held change-feed request now (tab hidden, provider unmounting). */
+  endLive(): void;
   /** ADDED BY THE STATE LAYER. Re-reads `access` (after a 403 or on demand). */
   refreshAccess(): Promise<void>;
   /** Re-reads the whole board (after `reset`, on focus after a long absence). */

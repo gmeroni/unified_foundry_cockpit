@@ -373,6 +373,26 @@
   background: inherit;
 }
 
+/* Someone else has this task selected (RQ-0022): their initials at the end of the
+   name cell. Neutral like the toolbar chips; status owns colour. */
+.tl-root .tl-onrow {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 20px;
+  block-size: 20px;
+  margin-inline-start: auto;
+  padding: 0 var(--sp-1);
+  box-sizing: border-box;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+}
+
 .tl-root .tl-tcell--gutter {
   left: 0;
   padding: 0;

@@ -952,6 +952,32 @@
   margin-inline-start: auto;
 }
 
+/* Who else is on the plan (RQ-0022): neutral initials, name on hover, at the end of
+   the right group so it wraps with it rather than onto a row of its own. */
+.tl-root .tl-presence__chips {
+  display: inline-flex;
+  gap: var(--sp-1);
+}
+
+.tl-root .tl-presence__chip {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding: 0 var(--sp-1);
+  box-sizing: border-box;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+  user-select: none;
+}
+
 .tl-root .tl-toolbar__search {
   position: relative;
   inline-size: 240px;
