@@ -11,7 +11,11 @@
 //
 // FILTERS NARROW LEAVES, THEN CONTAINERS FOLLOW: a leaf passes when it matches
 // every active filter (owner, co-owner, derived status; "late" is a status
-// here); a group or board shows when any leaf under it passes. A board filter
+// here); a group or board shows when any leaf under it passes, and while an
+// owner, co-owner or status filter is active its bar, %, status and late roll up
+// from the kept leaves only (rollUp: one rule for board, group and item lines; a
+// group's own status override is ignored). `narrowed` marks a line whose kept
+// leaves are fewer than its total. A board filter
 // is plain inclusion. ARCHIVED BOARDS ARE LEFT OUT: the home list owns archive.
 //
 // COLLAPSE IS BY ID, BOARDS AND GROUPS ALIKE: `collapsed` holds board ids and
@@ -133,6 +137,46 @@ export interface PLine {
   collapsed: boolean;
   /** Board lines: groups shown beneath; group lines: items shown beneath; items: 0. */
   childCount: number;
+  /** Set when a row filter hides some of this line's leaves: the bar covers `kept` of `total` tasks. */
+  narrowed: { kept: number; total: number } | null;
+}
+
+interface Roll {
+  start: IsoDate | null;
+  end: IsoDate | null;
+  pct: number;
+  status: TlStatus;
+  late: boolean;
+}
+
+const narrowedOf = (filtered: boolean, kept: number, total: number): PLine['narrowed'] =>
+  filtered && kept < total ? { kept, total } : null;
+
+/** Roll a set of leaves up: earliest start, latest end, mean %, status, late when any is. */
+function rollUp(leaves: readonly { id: string }[], derived: ReadonlyMap<string, TlDerived>): Roll {
+  let start: IsoDate | null = null;
+  let end: IsoDate | null = null;
+  let pct = 0;
+  let late = false;
+  let allDone = leaves.length > 0;
+  for (const l of leaves) {
+    const d = derived.get(l.id) as TlDerived;
+    if (d.start !== null && (start === null || d.start < start)) start = d.start;
+    if (d.end !== null && (end === null || d.end > end)) end = d.end;
+    pct += d.pct;
+    late = late || d.late;
+    if (d.status !== 'done') allDone = false;
+  }
+  pct = leaves.length === 0 ? 0 : pct / leaves.length;
+  const status: TlStatus =
+    leaves.length === 0 || leaves.every((l) => derived.get(l.id)?.status === 'not-started')
+      ? 'not-started'
+      : allDone
+        ? 'done'
+        : leaves.every((l) => ['on-hold', 'done'].includes(derived.get(l.id)?.status ?? ''))
+          ? 'on-hold'
+          : 'in-progress';
+  return { start, end, pct, status, late };
 }
 
 /** What a Portfolio column cell reads; a PLine satisfies it. */
@@ -248,28 +292,9 @@ export function buildPortfolioLines(
     });
     if (rowFiltered && kept.length === 0) continue;
 
-    let start: IsoDate | null = null;
-    let end: IsoDate | null = null;
-    let pct = 0;
-    let late = false;
-    let allDone = kept.length > 0;
-    for (const l of kept) {
-      const d = derived.get(l.id) as TlDerived;
-      if (d.start !== null && (start === null || d.start < start)) start = d.start;
-      if (d.end !== null && (end === null || d.end > end)) end = d.end;
-      pct += d.pct;
-      late = late || d.late;
-      if (d.status !== 'done') allDone = false;
-    }
-    pct = kept.length === 0 ? 0 : pct / kept.length;
-    const status: TlStatus =
-      kept.length === 0 || kept.every((l) => derived.get(l.id)?.status === 'not-started')
-        ? 'not-started'
-        : allDone
-          ? 'done'
-          : kept.every((l) => ['on-hold', 'done'].includes(derived.get(l.id)?.status ?? ''))
-            ? 'on-hold'
-            : 'in-progress';
+    const boardRoll = rollUp(kept, derived);
+    const { start, end, pct, status, late } = boardRoll;
+    const boardNarrowed = narrowedOf(rowFiltered, kept.length, leaves.length);
 
     const groups = (tree.children.get(null) ?? []).filter((g) => passes(g.id));
     const isCollapsed = collapsed.has(board.id);
@@ -291,6 +316,7 @@ export function buildPortfolioLines(
       hue: 8,
       collapsed: isCollapsed,
       childCount: groups.length,
+      narrowed: boardNarrowed,
     });
     if (isCollapsed) continue;
 
@@ -300,6 +326,19 @@ export function buildPortfolioLines(
       const pushRow = (r: TlRow, kind: 'group' | 'item'): void => {
         const d = derived.get(r.id) as TlDerived;
         const src = byId.get(r.id) as PRow;
+        // A filtered container rolls up from its kept leaves, as the board line does.
+        let roll: Roll | null = null;
+        let narrowed: PLine['narrowed'] = null;
+        if (rowFiltered && !d.leaf) {
+          const all = tree.leavesOf(r.id);
+          const keptHere = all.filter((l) => {
+            const lr = byId.get(l.id);
+            const ld = derived.get(l.id);
+            return lr !== undefined && ld !== undefined && matchesLeaf(lr, ld, filter);
+          });
+          roll = rollUp(keptHere, derived);
+          narrowed = narrowedOf(true, keptHere.length, all.length);
+        }
         out.push({
           key: `r:${r.id}`,
           kind,
@@ -307,11 +346,11 @@ export function buildPortfolioLines(
           rowId: r.id,
           num: r.num,
           name: r.name,
-          start: d.start,
-          end: d.end,
-          pct: d.pct,
-          status: d.status,
-          late: d.late,
+          start: roll ? roll.start : d.start,
+          end: roll ? roll.end : d.end,
+          pct: roll ? roll.pct : d.pct,
+          status: roll ? roll.status : d.status,
+          late: roll ? roll.late : d.late,
           milestone: src.milestone && d.leaf,
           ownerId: src.ownerId,
           coOwnerId: src.coOwnerId,
@@ -320,6 +359,7 @@ export function buildPortfolioLines(
           hue: groupColor === undefined ? hueOf(gi) : colorIndex(groupColor),
           collapsed: kind === 'group' && collapsed.has(r.id),
           childCount: kind === 'group' ? items.length : 0,
+          narrowed,
         });
       };
       pushRow(g, 'group');

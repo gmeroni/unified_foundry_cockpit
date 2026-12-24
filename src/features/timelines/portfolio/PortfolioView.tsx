@@ -272,8 +272,13 @@ function Line({
             <span className="tl-pf__ms" style={{ left: box.x }} role="img" aria-label="Milestone" />
           ) : (
             <span
-              className={`tl-pf__bar tl-pf__bar--${line.kind}`}
+              className={`tl-pf__bar tl-pf__bar--${line.kind}${line.narrowed ? ' is-narrowed' : ''}`}
               style={{ left: box.x, width: box.w }}
+              title={
+                line.narrowed
+                  ? `Filtered: ${line.narrowed.kept} of ${line.narrowed.total} tasks`
+                  : undefined
+              }
             >
               <span
                 className="tl-pf__fill"
