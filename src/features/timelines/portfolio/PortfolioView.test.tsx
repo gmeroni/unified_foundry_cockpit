@@ -233,6 +233,43 @@ describe('PortfolioView', () => {
     expect(screen.queryByText('Quay wall')).toBeNull();
     expect(screen.getByText('Rail')).toBeInTheDocument();
   });
+
+  it('marks a bar that covers only some of its tasks, with a tooltip', async () => {
+    const feed = {
+      ...portfolio,
+      rows: [
+        r('Grp', 'b1'),
+        r('One', 'b1', {
+          parentId: 'Grp',
+          level: 2,
+          num: 2,
+          start: '2026-03-02',
+          end: '2026-03-06',
+        }),
+        r('Two', 'b1', {
+          parentId: 'Grp',
+          level: 2,
+          num: 3,
+          start: '2026-03-09',
+          end: '2026-03-13',
+          status: 'in-progress',
+          pct: 40,
+        }),
+      ],
+    };
+    const { container } = await mount('u1', feed);
+    const expand = await screen
+      .findByRole('button', { name: 'Harbour Intake, expand board' })
+      .catch(() => null);
+    if (expand) fireEvent.click(expand);
+    await screen.findByText('Grp');
+    expect(container.querySelector('.is-narrowed')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Status' }));
+    fireEvent.click(screen.getByLabelText('In progress'));
+    const bars = container.querySelectorAll('.tl-pf__bar.is-narrowed');
+    expect(bars.length).toBeGreaterThan(0);
+    expect(bars[0]).toHaveAttribute('title', 'Filtered: 1 of 2 tasks');
+  });
 });
 
 describe('Portfolio columns (RQ-0020)', () => {

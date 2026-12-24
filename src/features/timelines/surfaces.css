@@ -1374,6 +1374,11 @@
   background: var(--c-surface);
 }
 
+/* A bar that covers only some of its line's tasks (a row filter hid the rest). */
+.tl-root .tl-pf__bar.is-narrowed {
+  border-style: dashed;
+}
+
 .tl-root .tl-pf__bar--board {
   --tl-bar: var(--c-text-muted);
   block-size: 10px;

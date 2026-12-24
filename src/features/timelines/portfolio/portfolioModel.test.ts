@@ -177,6 +177,79 @@ describe('group collapse', () => {
   });
 });
 
+describe('row filters narrow containers to their kept leaves', () => {
+  const d: PortfolioData = {
+    boards: [board('b1', 'Harbour', 1000)],
+    rows: [
+      row({ id: 'g', boardId: 'b1' }),
+      row({
+        id: 'a',
+        boardId: 'b1',
+        parentId: 'g',
+        level: 2,
+        ownerId: 'fn',
+        start: '2026-01-01',
+        end: '2026-01-05',
+        pct: 0,
+      }),
+      row({
+        id: 'b',
+        boardId: 'b1',
+        parentId: 'g',
+        level: 2,
+        ownerId: 'dv',
+        start: '2026-01-06',
+        end: '2026-01-09',
+        pct: 50,
+        status: 'in-progress',
+      }),
+      row({
+        id: 'c',
+        boardId: 'b1',
+        parentId: 'g',
+        level: 2,
+        ownerId: 'dv',
+        start: '2026-01-10',
+        end: '2026-01-12',
+        pct: 100,
+        status: 'done',
+      }),
+    ],
+    deps: [],
+  };
+  const group = (f: Parameters<typeof buildPortfolioLines>[1], today = '2026-02-01') =>
+    buildPortfolioLines(d, f, new Set(), today).find((x) => x.name === 'g');
+
+  it('draws the group over the kept leaves only (request example: 06-12 Jan)', () => {
+    const g = group({ ...emptyFilter(), owners: ['dv'] });
+    expect(g?.start).toBe('2026-01-06');
+    expect(g?.end).toBe('2026-01-12');
+    expect(g?.narrowed).toEqual({ kept: 2, total: 3 });
+  });
+
+  it('follows the kept leaves for % and late', () => {
+    // today 01-07: a (hidden) is late, b is not.
+    const g = group({ ...emptyFilter(), owners: ['dv'] }, '2026-01-07');
+    expect(g?.pct).toBe(75);
+    expect(g?.late).toBe(false);
+    const all = group({ ...emptyFilter(), owners: ['fn'] }, '2026-01-07');
+    expect(all?.late).toBe(true);
+  });
+
+  it('leaves every line unchanged without a row filter', () => {
+    const g = group(emptyFilter());
+    expect(g?.start).toBe('2026-01-01');
+    expect(g?.end).toBe('2026-01-12');
+    expect(g?.narrowed).toBeNull();
+  });
+
+  it('marks nothing when every leaf is kept', () => {
+    const g = group({ ...emptyFilter(), owners: ['fn', 'dv'] });
+    expect(g?.narrowed).toBeNull();
+    expect(g?.start).toBe('2026-01-01');
+  });
+});
+
 describe('portfolioLevelTree', () => {
   // data, plus: an empty group on b2, a sub-item under i1, and a row on the archived board.
   const wider: PortfolioData = {
