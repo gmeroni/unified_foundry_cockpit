@@ -21,6 +21,15 @@
 // selection change or a save-state tick costs nothing; a 500-row board rebuilds
 // in a few milliseconds. The critical path is computed only while its toggle is on.
 //
+// ONE CHANGE-FEED REQUEST IN FLIGHT (RQ-0022). `sync()` called while one runs
+// joins it instead of returning at once, so `beforeSend` really waits for the
+// rev it needs: it ends a held request (a held one answers within a second once
+// the rev moved anyway; ending it is faster) and syncs again if still behind.
+// Each request carries this tab's id and selected task, so others see it on the
+// board; a held request is ended on drag start, by `endLive` (tab hidden,
+// unmount) and shortly after the selected task changes, so the next one
+// carries the new task.
+//
 // "TODAY" IS THE CLIENT'S LOCAL DATE (plan D20), read from the injected clock on
 // every publish, so an open board flips to the next day by itself.
 //
@@ -57,6 +66,7 @@ import {
 import type { Entities } from './apply';
 import { createTimelinesApi, toFailure } from './api';
 import type { FetchFn, TimelinesApi } from './api';
+import { presenceKey } from '@/domain/presence';
 import { createClipboard } from './clipboard';
 import type { ClipboardLike } from './clipboard';
 import { timelinesEvents } from './events';
@@ -103,6 +113,23 @@ export interface BoardStoreDeps {
   bus?: TimelinesEventBus;
   baseDelayMs?: number;
   maxDelayMs?: number;
+  /** This tab's id on the change feed (tests); a fresh nanoid otherwise. */
+  tabId?: string;
+  /** How long after a selection change a held request is ended (tests). */
+  reselectDelayMs?: number;
+}
+
+/** How long the selected task must stay put before a held request is re-issued for it. */
+export const RESELECT_DELAY_MS = 300;
+
+const PATH_ID = /^[A-Za-z0-9_-]{8,40}$/;
+
+/** The task this tab reports as selected: the focused row if selected, else a lone selection. */
+export function reportedRow(s: Pick<BoardState, 'selection' | 'focusedId'>): string | null {
+  let id: string | null = null;
+  if (s.focusedId !== null && s.selection.has(s.focusedId)) id = s.focusedId;
+  else if (s.selection.size === 1) id = [...s.selection][0] ?? null;
+  return id !== null && PATH_ID.test(id) ? id : null;
 }
 
 export type BoardStoreApi = StoreApi<BoardStore>;
@@ -143,7 +170,24 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
   let held: TlChange[] = [];
   const ownOpIds = new Set<string>();
   let needsSync = false;
-  let syncing = false;
+  const tabId = deps.tabId ?? nanoId();
+  const reselectDelayMs = deps.reselectDelayMs ?? RESELECT_DELAY_MS;
+  /** The change-feed request in flight, if any. */
+  let inflight: {
+    promise: Promise<boolean>;
+    ctrl: AbortController;
+    wait: boolean;
+    row: string | null;
+  } | null = null;
+  let reselectTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Forget the in-flight request once `ctrl`'s has settled (never a newer one). */
+  const settle = (ctrl: AbortController): void => {
+    if (inflight !== null && inflight.ctrl === ctrl) inflight = null;
+  };
+  /** End the in-flight request if the server is holding it; its sync resolves true. */
+  const endHeld = (): void => {
+    if (inflight?.wait) inflight.ctrl.abort();
+  };
   let signedOutAnnounced = false;
   let cutIds: readonly string[] | null = null;
   let shownBaseline: string | null = null;
@@ -265,6 +309,12 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       maxDelayMs: deps.maxDelayMs,
       send: (b) => api.postBoardOps(boardId, { opId: b.opId, baseRev: get().rev, ops: b.ops }),
       beforeSend: async () => {
+        if (!needsSync) return;
+        const running = inflight;
+        if (running) {
+          if (running.wait) running.ctrl.abort();
+          await running.promise;
+        }
         if (needsSync) await get().sync();
       },
       onResult(batch, result) {
@@ -464,11 +514,20 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     function applyRemote(res: TlChangesResponse): void {
       const fresh = res.changes.filter((c) => !ownOpIds.has(c.opId));
       const before = entities.board;
+      const s = get();
+      const presence = res.presence ?? [];
+      const live = res.live === true;
+      const samePresence =
+        live === s.live &&
+        presenceKey({ live, people: presence }) === presenceKey({ live, people: s.presence });
       const out = applyChanges(entities, fresh, pendingKeys(pendingOps()), applyCtx());
       entities = out.entities;
       held.push(...out.held);
       needsSync = false;
-      publish({ rev: Math.max(get().rev, res.rev) });
+      publish({
+        rev: Math.max(s.rev, res.rev),
+        ...(samePresence ? {} : { presence, live }),
+      });
       const after = entities.board;
       if (
         after &&
@@ -502,6 +561,8 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       anchorId: null,
       focusedId: null,
       dragging: false,
+      presence: [],
+      live: false,
       canUndo: false,
       canRedo: false,
     };
@@ -537,32 +598,58 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         })();
         return reloadPromise;
       },
-      async sync() {
+      sync(opts = {}) {
         const s = get();
-        if (s.status !== 'ready' || s.dragging || syncing || reloadPromise) return;
-        syncing = true;
-        try {
-          const res = await api.fetchBoardChanges(boardId, s.rev);
-          if (res.reset === true) {
-            syncing = false;
-            await get().reload();
-            return;
+        if (s.status !== 'ready' || s.dragging || reloadPromise) return Promise.resolve(true);
+        if (inflight) return inflight.promise;
+        const wait = opts.wait === true && s.live;
+        const row = reportedRow(s);
+        const ctrl = new AbortController();
+        const promise = (async (): Promise<boolean> => {
+          try {
+            const res = await api.fetchBoardChanges(boardId, s.rev, {
+              tab: tabId,
+              row,
+              wait,
+              seen: wait ? presenceKey({ live: s.live, people: s.presence }) : undefined,
+              signal: ctrl.signal,
+            });
+            // Ended on purpose (drag, selection, beforeSend): what it carries
+            // may predate the reason, and the next request fetches it again.
+            if (ctrl.signal.aborted) return true;
+            if (res.reset === true) {
+              settle(ctrl);
+              await get().reload();
+              return true;
+            }
+            applyRemote(res);
+            signedOutAnnounced = false;
+            return true;
+          } catch (e) {
+            if (ctrl.signal.aborted) return true;
+            const failure = toFailure(e);
+            if (failure.code === 'unauthenticated') {
+              if (!signedOutAnnounced) bus.emit({ kind: 'signed-out' });
+              signedOutAnnounced = true;
+            } else if (failure.code === 'not-found') {
+              set({ status: 'missing', failure });
+              bus.emit({ kind: 'board-gone', archived: false });
+            }
+            // Anything else is transient: the next poll tries again.
+            return false;
+          } finally {
+            settle(ctrl);
           }
-          applyRemote(res);
-          signedOutAnnounced = false;
-        } catch (e) {
-          const failure = toFailure(e);
-          if (failure.code === 'unauthenticated') {
-            if (!signedOutAnnounced) bus.emit({ kind: 'signed-out' });
-            signedOutAnnounced = true;
-          } else if (failure.code === 'not-found') {
-            set({ status: 'missing', failure });
-            bus.emit({ kind: 'board-gone', archived: false });
-          }
-          // Anything else is transient: the next poll tries again.
-        } finally {
-          syncing = false;
-        }
+        })();
+        // The body above is suspended at its first await, so its `finally` has
+        // not run yet: recording the request here cannot outlive it.
+        inflight = { promise, ctrl, wait, row };
+        return promise;
+      },
+      endLive() {
+        if (reselectTimer !== null) clearTimeout(reselectTimer);
+        reselectTimer = null;
+        endHeld();
       },
       async refreshAccess() {
         try {
@@ -742,13 +829,30 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       selectAll: () => set((s) => ({ selection: new Set(s.tree.order.map((r) => r.id)) })),
       clearSelection: () => set({ selection: new Set(), anchorId: null }),
       focus: (rowId) => set({ focusedId: rowId }),
-      setDragging: (dragging) => set({ dragging }),
+      setDragging(dragging) {
+        if (dragging) endHeld();
+        set({ dragging });
+      },
       setShowCritical(on) {
         publish({ critical: on ? new Set() : null });
       },
     };
 
     return { ...initial, ...commands } as BoardStore;
+  });
+
+  // A held request carries the task selected when it was sent. When the
+  // selection settles on another one, end it; the sync controller re-issues it
+  // at once with the new task. Arrowing through rows costs one request, not one
+  // per row.
+  store.subscribe((s, prev) => {
+    if (s.selection === prev.selection && s.focusedId === prev.focusedId) return;
+    if (!inflight?.wait) return;
+    if (reselectTimer !== null) clearTimeout(reselectTimer);
+    reselectTimer = setTimeout(() => {
+      reselectTimer = null;
+      if (inflight?.wait && inflight.row !== reportedRow(store.getState())) endHeld();
+    }, reselectDelayMs);
   });
 
   return store;

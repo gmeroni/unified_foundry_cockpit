@@ -67,7 +67,7 @@ the scheduling engine moves successors. So:
 
 - Trigger: any command whose result moves rows other than the one edited (a `cascade`
   event: an Automatic board, flexible or strict links), an undo or redo of one, and remote changes from
-  the sync poll.
+  the sync (every 15 s alone, within about a second while someone else is on the plan, RQ-0022).
 - Order: the edited bar moves first; each moved successor animates after a delay of
   `min(depth, 10) × 40ms`, where depth is its topological distance from the edited
   row. Each bar animates `transform: translateX(old − new)` → `0` over 200ms,
@@ -418,6 +418,14 @@ Ends 30 Apr 2027 with 13 items late · 46% done   Functional (PA) Person A  Back
 - Below `@container tl-tools (max-width: 1100px)` the search field collapses to an icon
   button that expands it in place, and "New item" drops its label to "+" with an
   accessible name.
+- Presence (RQ-0022), at the end of the right group after a 1px seam (so it wraps with that group), only when someone else is on the
+  plan: one 24px pill per other person with their initials (first and last word of
+  the activity log's name), 12px/600 `--c-text-muted` on `--c-surface-2`, 1px
+  `--c-border-strong`; name in `title`. At most four, then a "+n" pill whose `title`
+  names the rest. No per-person colour: status owns colour on a board. A screen reader
+  hears one sentence, "Also on this plan: Ann Lee, Bob Ray"; the pills are
+  `aria-hidden`. They appear within 15 s of the other person opening the plan and go
+  within 45 s of them leaving (30 s presence window plus a hold).
 
 **Body**: one 2D scroller (`overflow: auto; overscroll-behavior: contain;
 scroll-axis-lock: none`, 2d-panning.md), `--r-card`, `--keyline`, `--c-surface` ground.
@@ -897,6 +905,12 @@ filtered. Sticky top; the gutter, ID and Name headers are also sticky left (corn
 | Conflict                           | the replaced cell shows `--tl-conflict` for 4s (opaque `::before`, held 3.75s then `opacity` 250ms)                                              |
 | Invalid entry                      | 1px `--c-deficit` border, the message in a popover under the cell referenced by `aria-describedby` and announced; the typed text stays until Esc |
 | Dragged row                        | lifted: `scale(1.01)`, `--sh-2`, `pointer-events: none`; its slot stays empty                                                                    |
+
+**Someone else on this task** (RQ-0022): a row another person has selected shows a 20px
+pill with their initials at the end of its name cell, styled as the toolbar's presence
+pills (a second person adds "+": "BR+"), `role="img"`, named "Bob Ray is on this task"
+(or "Bob Ray and Cat Doe are on this task"), the same text in `title`. Hidden while the
+cell is being edited. It is information, not a lock: both people can still edit.
 
 ### 5.5 Cell editors
 

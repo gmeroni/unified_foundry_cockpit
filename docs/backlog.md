@@ -432,8 +432,12 @@ building it.
   needs a screen.
 - **F4 — Typed custom columns.**
 - **F5 — Comments and mentions.**
-- **F6 — Presence.** Who is on this board now. The 15 second poll already carries
-  every change; presence is a separate, cheaper feed.
+- ~~**F6 — Presence.**~~ Done by RQ-0022 (2026-12-24): initials of everyone else on a
+  plan in the toolbar, an initials badge on the task they have selected, and live sync
+  (about 1 s) while two or more tabs share a plan; alone, the 15 s poll is unchanged.
+  `TL_LIVE_SYNC=off` is the brake if Hobby function memory runs high. Field-level
+  presence and WebSockets (Postgres LISTEN/NOTIFY, which Neon's pooled endpoint
+  refuses) are not built.
 - **F7 — Azure DevOps sync.** Needs a decision first: it would bring emails in, and
   the privacy exception in PRODUCT.md says there are none.
 - **F8 — Holiday calendar.** Working days are a weekday mask per board today.

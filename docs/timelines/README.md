@@ -129,6 +129,20 @@ a field conflicts only if the server's value differs from both the starting valu
 the new one. A batch resent under the same `opId` returns its stored result. Clients
 poll `changes` every 15 seconds while the tab is visible.
 
+**Live sync and presence (RQ-0022).** Each board `changes` call also carries the tab's
+random id and its selected task, which the server records in `tl_presence` (migration 0018) and answers with `presence` (the other people on the board in the last 30 s, by
+their activity-log name) and `live`. While another tab is on the board, `live` is true
+and the client re-asks with `wait=1` as soon as each answer arrives; the server holds
+that request, re-reading the rev and presence every second, and answers on a change or
+after 20 s. So an edit reaches the other person in about a second. A tab alone gets an
+immediate answer and keeps the 15 s poll: a held request bills function memory on
+Vercel Hobby, so memory scales with hours spent together on a plan, not hours plans are
+open. `TL_LIVE_SYNC=off` in the environment stops all holding, and every client falls
+back to 15 s without a client deploy. `vercel.json` turns on request cancellation for
+this route so a tab that leaves ends its held request. The route's header
+(`app/api/timelines/boards/[boardId]/changes/route.ts`) and
+`server/timelines/live.ts` have the detail. Watch Usage > Functions after a busy week.
+
 ## Versions (the time machine)
 
 `db/timelinesVersions.ts` and `db/timelinesRestore.ts`; the header of `db/timelinesOps.ts`

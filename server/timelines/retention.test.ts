@@ -24,6 +24,7 @@ describe('maybePurge', () => {
       boards: 0,
       versions: 0,
       versionBytes: 0,
+      presence: 0,
     });
     expect(await maybePurge(db, new Date('2026-12-18T10:59:59.000Z'))).toBeNull();
     expect(await maybePurge(db, new Date('2026-12-18T11:00:00.000Z'))).not.toBeNull();

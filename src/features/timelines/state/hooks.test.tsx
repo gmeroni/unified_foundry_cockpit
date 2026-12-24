@@ -92,20 +92,25 @@ describe('useBoardSync', () => {
       </BoardProvider>
     );
     renderHook(() => useBoardSync(env), { wrapper });
+    // One request at once (RQ-0022: presence on arrival), then the interval.
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+      await vi.advanceTimersByTimeAsync(0);
     });
     expect(polled).toBe(1);
-    act(() => h.store.getState().setDragging(true));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
-    });
-    expect(polled).toBe(1);
-    act(() => h.store.getState().setDragging(false));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
     });
     expect(polled).toBe(2);
+    act(() => h.store.getState().setDragging(true));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2);
+    });
+    expect(polled).toBe(2);
+    act(() => h.store.getState().setDragging(false));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS);
+    });
+    expect(polled).toBe(3);
   });
 });
 

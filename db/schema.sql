@@ -711,6 +711,19 @@ CREATE TABLE tl_board_version (
 CREATE INDEX tl_board_version_board_taken_idx ON tl_board_version (board_id, taken_at DESC);
 CREATE INDEX tl_board_version_taken_idx ON tl_board_version (taken_at);
 
+-- Who else has a board open (migration 0018): one row per open tab, refreshed by
+-- every change-feed call; older than 30 s is absent, older than a day purged.
+CREATE TABLE tl_presence (
+  board_id text NOT NULL REFERENCES tl_board (id) ON DELETE CASCADE,
+  tab_id   text NOT NULL,
+  user_sub text NOT NULL,
+  row_id   text NULL,
+  seen_at  text NOT NULL,
+  CONSTRAINT tl_presence_pkey PRIMARY KEY (board_id, tab_id)
+);
+
+CREATE INDEX tl_presence_board_seen_idx ON tl_presence (board_id, seen_at);
+
 -- ---------------------------------------------------------------------------
 -- Migration bookkeeping. Created by the runner before the first migration, so
 -- it is declared IF NOT EXISTS here too -- this file documents the whole store.

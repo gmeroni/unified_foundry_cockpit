@@ -69,6 +69,7 @@ import {
 } from '@/features/timelines/state';
 import type { ColumnKey, CommandResult, ViewMode, ViewPrefs } from '@/features/timelines/state';
 import type { RowEntry, RowModel } from '../board/rowModel';
+import { presenceByRow } from '../board/presence';
 import { ColumnFilterMenu } from '../ui/ColumnFilterMenu';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { ContextMenuItem } from '../ui/ContextMenu';
@@ -150,6 +151,8 @@ export function TablePane({
   const deps = useBoard((s) => s.deps);
   const depMode = useBoard((s) => s.board?.dependencyMode ?? 'none');
   const violated = useBoard((s) => s.violated);
+  const presence = useBoard((s) => s.presence);
+  const othersByRow = useMemo(() => presenceByRow(presence), [presence]);
   const selection = useBoard((s) => s.selection);
   const focusedId = useBoard((s) => s.focusedId);
   const mask = useBoard((s) => s.board?.workingDays ?? 31);
@@ -974,6 +977,7 @@ export function TablePane({
                         : null
                     }
                     dragging={drag.dragId === entry.row.id}
+                    others={othersByRow.get(entry.row.id)}
                   />
                 );
               }

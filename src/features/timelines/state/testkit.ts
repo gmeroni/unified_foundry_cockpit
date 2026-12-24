@@ -18,7 +18,7 @@ import type {
 } from '@/domain/timelines';
 import { buildTree } from '@/features/timelines/engine';
 import { dep, leaf, row, wd } from '@/features/timelines/engine/testkit';
-import type { TimelinesApi } from './api';
+import type { BoardChangesOptions, TimelinesApi } from './api';
 import { emptyEntities } from './apply';
 import { createBoardStore } from './boardStore';
 import type { BoardStoreApi, BoardStoreDeps } from './boardStore';
@@ -127,7 +127,12 @@ export interface FakeServer {
   rev: number;
   /** Replace to script answers; default applies everything and bumps rev. */
   onOps: (batch: TlOpBatch<TlBoardOp>, attempt: number) => Promise<TlOpResult> | TlOpResult;
-  onChanges: (since: number) => Promise<TlChangesResponse> | TlChangesResponse;
+  onChanges: (
+    since: number,
+    opts: BoardChangesOptions,
+  ) => Promise<TlChangesResponse> | TlChangesResponse;
+  /** Every board change-feed request, with its options (RQ-0022). */
+  changeCalls: Array<{ since: number } & BoardChangesOptions>;
   board: TlBoardPayload;
   access: TlAccess;
   accessCalls: number;
@@ -142,6 +147,7 @@ export function fakeServer(board: TlBoardPayload): FakeServer {
   const attempts = new Map<string, number>();
   const s: FakeServer = {
     posted: [],
+    changeCalls: [],
     rev: board.rev,
     board,
     access: WRITE,
@@ -179,7 +185,10 @@ export function fakeServer(board: TlBoardPayload): FakeServer {
       attempts.set(batch.opId, n);
       return s.onOps(batch, n);
     },
-    fetchBoardChanges: async (_id, since) => s.onChanges(since),
+    fetchBoardChanges: async (_id, since, opts = {}) => {
+      s.changeCalls.push({ since, ...opts });
+      return s.onChanges(since, opts);
+    },
     fetchBaseline: async () => [],
     fetchWorkspace: async () => s.workspace,
     postWorkspaceOps: async (batch) => {
