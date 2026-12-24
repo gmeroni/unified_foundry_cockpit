@@ -188,7 +188,7 @@ export function BoardTable(p: BoardTableProps) {
                 <th
                   key={c.key}
                   scope="col"
-                  className={`tl-home__th${c.key === 'name' ? ' tl-home__th--board' : ''}${c.align === 'right' ? ' is-right' : ''}`}
+                  className={`tl-home__th${c.key === 'name' ? ' tl-home__th--board' : ''}${c.key === 'contacts' ? ' tl-home__th--wrap' : ''}${c.align === 'right' ? ' is-right' : ''}`}
                   aria-sort={
                     active ? (p.sort?.direction === 'asc' ? 'ascending' : 'descending') : undefined
                   }

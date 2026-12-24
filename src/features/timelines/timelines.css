@@ -649,6 +649,14 @@
   white-space: nowrap;
 }
 
+/* "Key contacts" breaks onto two lines (RQ-0018) so the column is as narrow as
+   its avatars, about the width the one-word "Lead" header had: one header word
+   wider overflowed the list at 1280 px with a long board name. */
+.tl-root .tl-home__th--wrap {
+  white-space: normal;
+  line-height: 1.2;
+}
+
 .tl-root .tl-home__th.is-right {
   text-align: end;
 }
