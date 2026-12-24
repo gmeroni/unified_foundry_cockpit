@@ -6,6 +6,8 @@ import {
   buildLinks,
   buildPortfolioAxis,
   buildPortfolioLines,
+  buildTabularLines,
+  sortTabularLines,
   chunkRanges,
   emptyFilter,
   portfolioColumnText,
@@ -389,5 +391,160 @@ describe('portfolioColumnText (RQ-0020)', () => {
     expect(portfolioColumnText('start', none, ctx)).toBe('');
     expect(portfolioColumnText('end', none, ctx)).toBe('');
     expect(portfolioColumnText('effort', ls[0], ctx)).toBe('');
+  });
+});
+
+describe('buildTabularLines (RQ-0019)', () => {
+  const tdata: PortfolioData = {
+    boards: [
+      board('b2', 'Pier Works', 2000),
+      board('b1', 'Harbour Intake', 1000),
+      board('b3', 'Empty Yard', 2500),
+      board('b9', 'Old', 3000, { archived: true }),
+    ],
+    rows: [
+      row({ id: 'g1', boardId: 'b1', name: 'Group One', color: 'tl-group-3' }),
+      row({
+        id: 'i1',
+        boardId: 'b1',
+        parentId: 'g1',
+        level: 2,
+        name: 'Item A',
+        start: '2026-03-02',
+        end: '2026-03-06',
+        ownerId: 'p1',
+      }),
+      row({ id: 'i2', boardId: 'b1', parentId: 'g1', level: 2, name: 'Item B' }),
+      row({
+        id: 's1',
+        boardId: 'b1',
+        parentId: 'i2',
+        level: 3,
+        name: 'Sub X',
+        start: '2026-03-09',
+        end: '2026-03-13',
+        ownerId: 'p2',
+        status: 'in-progress',
+      }),
+      row({
+        id: 'g2',
+        boardId: 'b1',
+        name: 'Lone Group',
+        start: '2026-03-16',
+        end: '2026-03-17',
+        coOwnerId: 'p1',
+      }),
+      row({
+        id: 'j1',
+        boardId: 'b2',
+        name: 'Pier Group',
+        start: '2026-04-01',
+        end: '2026-04-10',
+        ownerId: 'p2',
+      }),
+      row({ id: 'z1', boardId: 'b9', name: 'Archived' }),
+    ],
+    deps: [{ boardId: 'b1', predId: 'i1', succId: 's1', type: 'FS', lagDays: 0 }],
+  };
+  const all = buildTabularLines(tdata, emptyFilter(), '2026-03-04');
+
+  it('emits one row per leaf, ancestors placed by level, sub-items listed, archived skipped', () => {
+    expect(all.map((l) => l.path)).toEqual([
+      ['Harbour Intake', 'Group One', 'Item A', ''],
+      ['Harbour Intake', 'Group One', 'Item B', 'Sub X'],
+      ['Harbour Intake', 'Lone Group', '', ''],
+      ['Pier Works', 'Pier Group', '', ''],
+      ['Empty Yard', '', '', ''],
+    ]);
+  });
+
+  it('an unfiltered board with no rows is one project-only row', () => {
+    const e = all[4];
+    expect(e.kind).toBe('board');
+    expect(e.rowId).toBeNull();
+  });
+
+  it('takes the hue of the level-1 ancestor', () => {
+    expect(all[0].hue).toBe(all[1].hue);
+    expect(all[0].hue).not.toBe(all[2].hue);
+  });
+
+  it('applies the owner, co-owner, status and board filters', () => {
+    const run = (f: Partial<ReturnType<typeof emptyFilter>>) =>
+      buildTabularLines(tdata, { ...emptyFilter(), ...f }, '2026-03-04').map((l) => l.name);
+    expect(run({ owners: ['p2'] })).toEqual(['Sub X', 'Pier Group']);
+    expect(run({ coOwners: ['p1'] })).toEqual(['Lone Group']);
+    expect(run({ statuses: ['in-progress'] })).toEqual(['Sub X']);
+    expect(run({ boards: ['b2'] })).toEqual(['Pier Group']);
+  });
+
+  it('skips a board with no matching leaf when a row filter is on', () => {
+    const l = buildTabularLines(tdata, { ...emptyFilter(), owners: ['p1'] }, '2026-03-04');
+    expect(l.every((x) => x.boardId === 'b1')).toBe(true);
+  });
+
+  it('feeds the axis and the links like any PLine list', () => {
+    const axis = buildPortfolioAxis(all, '2026-03-04');
+    expect(axis).not.toBeNull();
+    const links = buildLinks(all, tdata.deps, axis!, tdata);
+    expect(links).toHaveLength(1);
+    expect([links[0].fromRow, links[0].toRow]).toEqual([0, 1]);
+  });
+});
+
+describe('sortTabularLines (RQ-0019)', () => {
+  const sdata: PortfolioData = {
+    boards: [board('b1', 'Alpha', 1000), board('b2', 'Beta', 2000)],
+    rows: [
+      row({
+        id: 'a',
+        boardId: 'b1',
+        name: 'a',
+        start: '2026-03-10',
+        end: '2026-03-11',
+        ownerId: 'p2',
+      }),
+      row({ id: 'b', boardId: 'b1', name: 'b', ownerId: null }),
+      row({
+        id: 'c',
+        boardId: 'b2',
+        name: 'c',
+        start: '2026-03-02',
+        end: '2026-03-03',
+        ownerId: 'p1',
+      }),
+      row({
+        id: 'd',
+        boardId: 'b2',
+        name: 'd',
+        start: '2026-03-02',
+        end: '2026-03-04',
+        ownerId: 'p1',
+      }),
+    ],
+    deps: [],
+  };
+  const people = new Map([
+    ['p1', person('p1', 'Ada')],
+    ['p2', person('p2', 'Zed')],
+  ]);
+  const base = buildTabularLines(sdata, emptyFilter(), '2026-03-04');
+  const names = (k: Parameters<typeof sortTabularLines>[1], d: 'asc' | 'desc') =>
+    sortTabularLines(base, k, d, people).map((l) => l.name);
+
+  it('sorts ascending and descending, empty values last in both', () => {
+    expect(names('start', 'asc')).toEqual(['c', 'd', 'a', 'b']);
+    expect(names('start', 'desc')).toEqual(['a', 'c', 'd', 'b']);
+    expect(names('owner', 'asc')).toEqual(['c', 'd', 'a', 'b']);
+    expect(names('owner', 'desc')).toEqual(['a', 'c', 'd', 'b']);
+  });
+
+  it('is stable on equal keys', () => {
+    expect(names('end', 'asc').slice(0, 2)).toEqual(['c', 'd']);
+    expect(names('project', 'desc')).toEqual(['c', 'd', 'a', 'b']);
+  });
+
+  it('does not touch the input, which is already the default order', () => {
+    expect(base.map((l) => l.name)).toEqual(['a', 'b', 'c', 'd']);
   });
 });

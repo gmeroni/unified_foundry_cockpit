@@ -5,7 +5,7 @@
 // ONE SUMMARY BAR PER BOARD, derived with the engine from the board's own leaves
 // (the server sends rows, not summaries): start is the earliest leaf start, end
 // the latest leaf end, % the plain average of leaf %, status "late" when any
-// leaf is late. Groups and items sit beneath; SUB-ITEMS ARE NOT LISTED (their
+// leaf is late. Groups and items sit beneath; in Hierarchy SUB-ITEMS ARE NOT LISTED (their
 // dates already shape their item's bar, and 400 boards' worth of level-3 rows
 // would bury the board bars the view exists to compare).
 //
@@ -34,10 +34,19 @@
 // so the text matches the board. A board line carries its rolled-up values and the
 // project lead as owner.
 //
+// TABULAR MODE (RQ-0019) is the second layout: `buildTabularLines` emits one flat row per
+// LEAF task (any level 1 to 3, so sub-items ARE listed here), each a PLine plus its
+// `path` [project, L1, L2, L3] (ancestors placed by level, empty where the leaf sits
+// higher). It ignores collapse and applies the same filters as Hierarchy: a leaf shows
+// when it matches every active one. An unfiltered board with no rows gives one row
+// holding only its project name; with a row filter on, a board with no match is skipped.
+// Because a TabLine is a PLine, the axis, links and windowing read it unchanged.
+// `sortTabularLines` orders the filtered rows (stable, empty last).
+//
 // THE AXIS IS CALENDAR DAYS at a fixed pixel scale, padded to whole weeks, so
 // every line shares one x scale and the sticky header never moves a bar.
 
-import { TL_STATUS_LABEL } from '@/domain/timelines';
+import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { IsoDate, TlPerson, TlRow, TlStatus } from '@/domain/timelines';
 import {
   buildTree,
@@ -48,7 +57,9 @@ import {
   toDay,
 } from '@/features/timelines/engine';
 import type { DateFormat, TlDerived } from '@/features/timelines/engine';
-import type { ColumnKey } from '@/features/timelines/state';
+import type { ColumnKey, PortfolioMode } from '@/features/timelines/state';
+
+export type { PortfolioMode };
 import { formatPct, personText } from '../table/columns';
 import { colorIndex } from '../gantt/paneModel';
 import type { LevelTree } from '../board/levels';
@@ -223,6 +234,8 @@ export function portfolioColumnText(
       return '';
   }
 }
+
+const TL_STATUS_ORDER: readonly TlStatus[] = TL_STATUSES;
 
 const asRow = (r: PRow): TlRow => ({
   ...r,
@@ -402,6 +415,158 @@ export function portfolioLevelTree(data: PortfolioData): LevelTree {
     }
   }
   return { order, isLeaf: (id) => !containers.has(id) };
+}
+
+// ---------------------------------------------------------------------------
+// Tabular mode (RQ-0019)
+// ---------------------------------------------------------------------------
+
+/** One flat row: a leaf's PLine plus its ancestry. A board with no rows is a 'board' row holding its name only. */
+export interface TabLine extends PLine {
+  /** [project, L1, L2, L3]: '' where the row sits above that level. */
+  path: [string, string, string, string];
+}
+
+export const TAB_PATH_HEADERS = ['Project', 'L1', 'L2', 'L3'] as const;
+
+export function buildTabularLines(
+  data: PortfolioData,
+  filter: PortfolioFilter,
+  today: IsoDate,
+): TabLine[] {
+  const out: TabLine[] = [];
+  const rowFiltered = filter.owners.length + filter.coOwners.length + filter.statuses.length > 0;
+  const boards = data.boards
+    .filter((b) => !b.archived && (filter.boards.length === 0 || filter.boards.includes(b.id)))
+    .sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+  const rowsByBoard = new Map<string, PRow[]>();
+  for (const r of data.rows) {
+    const list = rowsByBoard.get(r.boardId);
+    if (list) list.push(r);
+    else rowsByBoard.set(r.boardId, [r]);
+  }
+
+  for (const board of boards) {
+    const rows = rowsByBoard.get(board.id) ?? [];
+    const tree = buildTree(rows.map(asRow));
+    const derived = deriveAll(tree, today, board.workingDays);
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const start = out.length;
+
+    for (const l of tree.order) {
+      if (!tree.isLeaf(l.id)) continue;
+      const r = byId.get(l.id);
+      const d = derived.get(l.id);
+      if (r === undefined || d === undefined) continue;
+      if (rowFiltered && !matchesLeaf(r, d, filter)) continue;
+      const path: [string, string, string, string] = [board.name, '', '', ''];
+      let cur: PRow | undefined = r;
+      let guard = 0;
+      while (cur !== undefined && guard++ < 4) {
+        path[cur.level] = cur.name;
+        cur = cur.parentId === null ? undefined : byId.get(cur.parentId);
+      }
+      const top = r.parentId === null ? r : topOf(r, byId);
+      const color = top.color;
+      out.push({
+        key: `r:${r.id}`,
+        kind: 'item',
+        boardId: board.id,
+        rowId: r.id,
+        num: r.num,
+        name: r.name,
+        start: d.start,
+        end: d.end,
+        pct: d.pct,
+        status: d.status,
+        late: d.late,
+        milestone: r.milestone,
+        ownerId: r.ownerId,
+        coOwnerId: r.coOwnerId,
+        hue: color === undefined ? hueOf(0) : colorIndex(color),
+        collapsed: false,
+        childCount: 0,
+        narrowed: null,
+        path,
+      });
+    }
+
+    if (out.length === start && !rowFiltered) {
+      out.push({
+        key: `b:${board.id}`,
+        kind: 'board',
+        boardId: board.id,
+        rowId: null,
+        num: null,
+        name: board.name,
+        start: null,
+        end: null,
+        pct: 0,
+        status: 'not-started',
+        late: false,
+        milestone: false,
+        ownerId: board.leadId,
+        coOwnerId: null,
+        hue: 8,
+        collapsed: false,
+        childCount: 0,
+        narrowed: null,
+        path: [board.name, '', '', ''],
+      });
+    }
+  }
+  return out;
+}
+
+function topOf(r: PRow, byId: ReadonlyMap<string, PRow>): PRow {
+  let cur = r;
+  let guard = 0;
+  while (cur.parentId !== null && guard++ < 4) {
+    const up = byId.get(cur.parentId);
+    if (up === undefined) break;
+    cur = up;
+  }
+  return cur;
+}
+
+export type TabSortKey = 'project' | 'owner' | 'start' | 'end' | 'status';
+export type TabSortDir = 'asc' | 'desc';
+
+/**
+ * The rows ordered by one column. Stable; rows with no value in that column always come
+ * last, whichever the direction. Project orders by the project name only, so the rows of
+ * one project keep their tree order. A board with no rows has no owner, dates or status
+ * of its own to sort by, so it sorts as empty.
+ */
+export function sortTabularLines(
+  lines: readonly TabLine[],
+  key: TabSortKey,
+  dir: TabSortDir,
+  people: ReadonlyMap<string, TlPerson>,
+): TabLine[] {
+  const value = (l: TabLine): string | number | null => {
+    if (key === 'project') return l.path[0].toLowerCase();
+    if (l.kind === 'board') return null;
+    if (key === 'owner') {
+      const t = personText(l.ownerId, people);
+      return t === '' ? null : t.toLowerCase();
+    }
+    if (key === 'start') return l.start;
+    if (key === 'end') return l.end;
+    return TL_STATUS_ORDER.indexOf(l.status);
+  };
+  const sign = dir === 'asc' ? 1 : -1;
+  return lines
+    .map((l, i) => ({ l, i, v: value(l) }))
+    .sort((a, b) => {
+      if (a.v === null || b.v === null) {
+        if (a.v === b.v) return a.i - b.i;
+        return a.v === null ? 1 : -1;
+      }
+      const c = a.v < b.v ? -1 : a.v > b.v ? 1 : 0;
+      return c !== 0 ? c * sign : a.i - b.i;
+    })
+    .map((x) => x.l);
 }
 
 // ---------------------------------------------------------------------------

@@ -61,6 +61,7 @@ describe('defaults', () => {
     expect(defaultUserPrefs()).toEqual({
       dateFormat: 'dmy2',
       portfolioCollapsed: [],
+      portfolioMode: 'hierarchy',
       portfolioHiddenColumns: [...PORTFOLIO_COLUMN_KEYS],
       lastColumns: null,
     });
@@ -191,16 +192,26 @@ describe('storage', () => {
     expect(loadUserPrefs(s, 'u1')).toEqual({
       dateFormat: 'dmy2',
       portfolioCollapsed: ['b1'],
+      portfolioMode: 'hierarchy',
       portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
       lastColumns: null,
     });
     saveUserPrefs(s, 'u1', {
       dateFormat: 'iso',
       portfolioCollapsed: [],
+      portfolioMode: 'tabular',
       portfolioHiddenColumns: [],
       lastColumns: null,
     });
     expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
+  });
+
+  describe('portfolioMode (RQ-0019)', () => {
+    it('keeps tabular, and falls back to hierarchy when absent or invalid', () => {
+      expect(sanitizeUserPrefs({ portfolioMode: 'tabular' }).portfolioMode).toBe('tabular');
+      expect(sanitizeUserPrefs({ portfolioMode: 'grid' }).portfolioMode).toBe('hierarchy');
+      expect(sanitizeUserPrefs({}).portfolioMode).toBe('hierarchy');
+    });
   });
 
   describe('portfolioHiddenColumns (RQ-0020)', () => {
