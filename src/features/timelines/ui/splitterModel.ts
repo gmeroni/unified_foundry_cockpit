@@ -30,6 +30,23 @@ export function effectiveSplit(stored: number | null, viewportWidth: number): nu
   return Math.min(Math.max(base, SPLIT_FLOOR), splitCeiling(viewportWidth));
 }
 
+/**
+ * The width the split rules read from. With the time machine panel open the board is
+ * narrower than the viewport by the panel, so the rules take the board's own width.
+ */
+export function splitBasis(viewportWidth: number, boardWidth: number, panelOpen: boolean): number {
+  return panelOpen ? boardWidth : viewportWidth;
+}
+
+/**
+ * The table pane width while the panel is open: the stored width, capped at the default
+ * for the board's width, so the table pane yields and the Gantt keeps its room. The
+ * stored preference itself is never rewritten by this cap.
+ */
+export function panelSplit(stored: number | null, basis: number): number {
+  return Math.min(effectiveSplit(stored, basis), splitDefault(basis));
+}
+
 export interface SplitKeyInput {
   key: string;
   shiftKey: boolean;

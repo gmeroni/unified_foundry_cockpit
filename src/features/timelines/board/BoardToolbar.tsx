@@ -57,7 +57,7 @@ import {
   Toggle,
 } from '@/components/ui';
 import type { MenuItem } from '@/components/ui';
-import { CalendarIcon, SearchIcon } from '@/components/ui';
+import { CalendarIcon, CloseIcon, SearchIcon } from '@/components/ui';
 import type { IsoDate, TlBaselineMeta, TlStatus } from '@/domain/timelines';
 import {
   COLOUR_MODES,
@@ -80,6 +80,7 @@ import {
   ColumnsIcon,
   FilterIcon,
   FitIcon,
+  HistoryIcon,
   PlusIcon,
   RedoIcon,
   UndoIcon,
@@ -115,6 +116,12 @@ export interface BoardToolbarProps {
   columnsMenuOpen: boolean;
   onShowShortcuts(): void;
   onBaselineSaved(name: string, id: string | null): void;
+  /** The time machine panel: its toggle, and the chip that stands in for the Baseline select while a version's ghosts show. */
+  timeMachine: {
+    open: boolean;
+    onToggle(): void;
+    preview: { when: string; onClear(): void } | null;
+  };
   handleRef?: Ref<ToolbarHandle>;
 }
 
@@ -287,6 +294,7 @@ export function BoardToolbar(props: BoardToolbarProps) {
     columnsMenuOpen,
     onShowShortcuts,
     onBaselineSaved,
+    timeMachine,
   } = props;
   const api = useBoardApi();
   const canUndo = useBoard((s) => s.canUndo);
@@ -631,14 +639,30 @@ export function BoardToolbar(props: BoardToolbarProps) {
           >
             <FitIcon />
           </button>
-          <Select
-            size="sm"
-            ariaLabel="Baseline"
-            value={prefs.baselineId ?? NO_BASELINE}
-            options={baselineOptions}
-            disabled={disabled}
-            onChange={pickBaseline}
-          />
+          {timeMachine.preview ? (
+            <span className="tl-ghostchip" role="group" aria-label="Version ghosts">
+              <span className="tl-ghostchip__glyph" aria-hidden="true" />
+              <span>Ghosts: version of {timeMachine.preview.when}</span>
+              <button
+                type="button"
+                className="tl-ghostchip__clear"
+                aria-label="Clear the version ghosts"
+                title="Clear the version ghosts"
+                onClick={timeMachine.preview.onClear}
+              >
+                <CloseIcon />
+              </button>
+            </span>
+          ) : (
+            <Select
+              size="sm"
+              ariaLabel="Baseline"
+              value={prefs.baselineId ?? NO_BASELINE}
+              options={baselineOptions}
+              disabled={disabled}
+              onChange={pickBaseline}
+            />
+          )}
           {inline ? (
             <>
               {colourSelect}
@@ -703,6 +727,16 @@ export function BoardToolbar(props: BoardToolbarProps) {
           <PresenceChips />
         </div>
       )}
+      <button
+        type="button"
+        className="ui-btn ui-btn--ghost ui-btn--sm tl-tmtoggle"
+        aria-pressed={timeMachine.open}
+        title="Time machine: who changed the plan, and roll it back"
+        onClick={timeMachine.onToggle}
+      >
+        <HistoryIcon />
+        Time machine
+      </button>
 
       <BaselineSaveDialog
         open={baselineDialog === 'save'}

@@ -23,8 +23,8 @@
 // THE LIST FOLLOWS THE BOARD: a revision that moves on through the live feed reloads
 // it, at most once every 5 s. A pick that left the list says so.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import type { KeyboardEvent, Ref } from 'react';
 import type { TlRestoreResult } from '@/domain/timelines';
 import { Banner, Button, CloseIcon, ConfirmDialog, EmptyState } from '@/components/ui';
 import { newId } from '@/lib/ids';
@@ -62,6 +62,12 @@ export interface TimeMachinePanelProps {
   canExpand: boolean;
   onExpandedChange(expanded: boolean): void;
   onClose(): void;
+  /** The board toolbar's chip clears the pick through this. */
+  handleRef?: Ref<TimeMachinePanelHandle>;
+}
+
+export interface TimeMachinePanelHandle {
+  clearPick(): void;
 }
 
 interface Outcome {
@@ -165,6 +171,7 @@ export function TimeMachinePanel(props: TimeMachinePanelProps) {
     setPickedId(id);
     setFailure(null);
   };
+  useImperativeHandle(props.handleRef, () => ({ clearPick: () => pick(null) }), []);
   const onNavKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     if (pickable.length === 0) return;
     const at = pickedId === null ? -1 : pickable.indexOf(pickedId);

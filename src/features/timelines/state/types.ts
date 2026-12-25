@@ -140,6 +140,8 @@ export interface UserPrefs {
    * board where they have no stored prefs. Null until they first pick one.
    */
   lastColumns: { hidden: ColumnKey[]; version: number } | null;
+  /** The time machine panel shows its detail pane beside the list (when the board keeps 960 px). */
+  timeMachineExpanded: boolean;
 }
 
 /** A version's row dates, as the Gantt's ghost bars read them. */

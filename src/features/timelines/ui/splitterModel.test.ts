@@ -1,7 +1,14 @@
 // The splitter's defaults by viewport and its keyboard steps (design.md §6.9, §13 #4).
 
 import { describe, expect, it } from 'vitest';
-import { effectiveSplit, splitCeiling, splitDefault, splitterKey } from './splitterModel';
+import {
+  effectiveSplit,
+  panelSplit,
+  splitBasis,
+  splitCeiling,
+  splitDefault,
+  splitterKey,
+} from './splitterModel';
 
 describe('viewport defaults and caps', () => {
   it('defaults 400 / 576 / 640 / 720 and caps 640 / 960', () => {
@@ -41,5 +48,18 @@ describe('splitterKey', () => {
   });
   it('leaves other keys alone', () => {
     expect(splitterKey({ ...base, key: 'a' })).toBeNull();
+  });
+});
+
+describe('the split with the time machine panel open', () => {
+  it('takes the board width as the basis only while the panel is open', () => {
+    expect(splitBasis(1440, 1004, true)).toBe(1004);
+    expect(splitBasis(1440, 1004, false)).toBe(1440);
+  });
+
+  it('caps the stored width at the default for the board width', () => {
+    expect(panelSplit(640, 1004)).toBe(400);
+    expect(panelSplit(null, 3004)).toBe(720);
+    expect(panelSplit(200, 1004)).toBe(200);
   });
 });
