@@ -608,6 +608,8 @@ describe('diffToOps', () => {
       actorName: 'Person A',
       reason: 'session' as const,
       rowCount: 0,
+      restoredToId: null,
+      restoredToAt: null,
     };
     expect(
       versionSummary(meta, { ...tgt([]), board: current.board }, { ...tgt([]), board: old })

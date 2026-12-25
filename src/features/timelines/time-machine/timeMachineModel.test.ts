@@ -7,6 +7,8 @@ import {
   ROW_NAMES_SHOWN,
   confirmMessage,
   groupVersions,
+  oneLineSummary,
+  previewLabel,
   refusalText,
   restoreUrl,
   summaryParts,
@@ -119,5 +121,60 @@ describe('confirm and refusals', () => {
 
   it('builds the restore URL with encoded ids', () => {
     expect(restoreUrl('b 1', 'v/1')).toBe('/api/timelines/boards/b%201/versions/v%2F1/restore');
+  });
+});
+
+describe('oneLineSummary', () => {
+  it('says the noun once and ends with a full stop', () => {
+    const parts = summaryParts(
+      summary({
+        rows: {
+          added: [],
+          removed: [{ id: 'r', num: 1, name: 'a' }],
+          changed: [
+            { id: 'c', num: 2, name: 'b' },
+            { id: 'd', num: 3, name: 'c' },
+          ],
+        },
+      }),
+    );
+    expect(oneLineSummary(parts)).toBe('Restoring removes 1 row and changes 2.');
+  });
+
+  it('keeps the count of a single changes part', () => {
+    const parts = summaryParts(
+      summary({ rows: { added: [], removed: [], changed: [{ id: 'c', num: 2, name: 'b' }] } }),
+    );
+    expect(oneLineSummary(parts)).toBe('Restoring changes 1 row.');
+  });
+
+  it('joins three parts with commas and and', () => {
+    const parts = summaryParts(
+      summary({
+        rows: { added: [{ id: 'a', num: 1, name: 'a' }], removed: [], changed: [] },
+        deps: { added: 0, removed: 2, changed: 0 },
+        boardFields: ['name'],
+      }),
+    );
+    expect(oneLineSummary(parts)).toBe(
+      "Restoring brings back 1 row, removes 2 dependencies and sets the board's name back.",
+    );
+  });
+
+  it('says so when nothing differs', () => {
+    expect(oneLineSummary([])).toBe('The board matches this version.');
+  });
+});
+
+describe('previewLabel', () => {
+  const now = '2026-12-16T12:00:00.000Z';
+  it('names the weekday and time, in the workspace zone', () => {
+    expect(previewLabel({ takenAt: '2026-12-14T15:10:00.000Z' }, 'UTC', now)).toBe('Mon 15:10');
+    expect(previewLabel({ takenAt: '2026-12-14T15:10:00.000Z' }, 'Europe/Rome', now)).toBe(
+      'Mon 16:10',
+    );
+  });
+  it('says Today for the same day', () => {
+    expect(previewLabel({ takenAt: '2026-12-16T14:02:00.000Z' }, 'UTC', now)).toBe('Today 14:02');
   });
 });

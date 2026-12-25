@@ -1460,131 +1460,427 @@
   stroke-width: 1.5;
 }
 
-/* ---- Time machine (RQ-0004) ---------------------------------------------- */
+/* ---- Time machine panel (RQ-0004) ----------------------------------------
+   Docked beside the board scroller (timelines.css .tl-board__body). A keyline, no
+   shadow. Indigo marks the picked version's node and nothing else here. Rows have
+   fixed heights because the graph SVG reads its y positions from the model:
+   now 40, day heading 32, restore event 32, version 40. */
 
-.tl-root .tl-tm__intro {
-  max-inline-size: 64ch;
-  margin: 0 0 var(--sp-4);
-  color: var(--c-text-muted);
-  font-size: var(--fs-md);
-}
-
-/* List and detail side by side; the detail drops below on a narrow screen. */
-.tl-root .tl-tm__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-  gap: var(--sp-6);
-  align-items: start;
-}
-
-@media (max-width: 760px) {
-  .tl-root .tl-tm__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-.tl-root .tl-tm__now {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  margin: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border-block-end: var(--keyline);
-  font-size: var(--fs-md);
-}
-
-.tl-root .tl-tm__versions {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tl-root .tl-tm__version {
+.tl-root .tl-tmp {
+  --tmp-gutter: 56px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding: var(--sp-2) var(--sp-3);
-  border: 0;
-  border-block-end: var(--keyline);
-  background: transparent;
+  inline-size: 360px;
+  min-inline-size: 0;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  border: var(--keyline);
+  border-radius: var(--r-card);
+  background: var(--c-surface);
   color: var(--c-text);
-  font: inherit;
-  font-size: var(--fs-md);
-  text-align: start;
-  cursor: pointer;
 }
 
-.tl-root .tl-tm__version:hover {
-  background: var(--c-surface-2);
+.tl-root .tl-tmp--expanded {
+  inline-size: 720px;
 }
 
-.tl-root .tl-tm__version[aria-pressed='true'] {
-  box-shadow: inset 3px 0 0 var(--c-text);
-  background: var(--c-surface-2);
-  font-weight: 600;
+.tl-root .tl-tmp__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  block-size: 56px;
+  padding-inline: var(--sp-4) var(--sp-2);
+  border-block-end: var(--keyline);
 }
 
-.tl-root .tl-tm__version:focus-visible {
-  outline: 2px solid var(--c-focus-ring);
-  outline-offset: -2px;
+.tl-root .tl-tmp__titles {
+  flex: 1;
+  min-inline-size: 0;
 }
 
-.tl-root .tl-tm__detail {
-  color: var(--c-text-muted);
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.tl-root .tl-tm__pane {
-  display: grid;
-  gap: var(--sp-3);
-  justify-items: start;
-  padding-block-start: var(--sp-2);
-}
-
-.tl-root .tl-tm__pane-h {
+.tl-root .tl-tmp__h {
   margin: 0;
   font-size: var(--fs-lg);
   font-weight: 600;
 }
 
-.tl-root .tl-tm__parts,
-.tl-root .tl-tm__refused {
+.tl-root .tl-tmp__sub {
   margin: 0;
-  padding-inline-start: var(--sp-5);
+  overflow: hidden;
+  color: var(--c-text-faint);
+  font-size: var(--fs-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-root .tl-tmp__body {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+}
+
+.tl-root .tl-tmp__main {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.tl-root .tl-tmp--expanded .tl-tmp__main {
+  inline-size: 360px;
+  border-inline-end: var(--keyline);
+}
+
+.tl-root .tl-tmp__list {
+  flex: 1;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.tl-root .tl-tmp__graphbox {
+  position: relative;
+}
+
+.tl-root .tl-tmp__graph {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  pointer-events: none;
+}
+
+.tl-root .tl-tmp__rows {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-root .tl-tmp__row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  block-size: 40px;
+  padding-inline: var(--tmp-gutter) var(--sp-3);
   font-size: var(--fs-md);
 }
 
-.tl-root .tl-tm__parts li + li,
-.tl-root .tl-tm__refused li + li {
+.tl-root .tl-tmp__row--day,
+.tl-root .tl-tmp__row--event {
+  block-size: 32px;
+}
+
+.tl-root .tl-tmp__row--now {
+  justify-content: space-between;
+}
+
+.tl-root .tl-tmp__day {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.tl-root .tl-tmp__row--event {
+  overflow: hidden;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tl-root .tl-tmp__row--event strong {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.tl-root .tl-tmp__version {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  inline-size: 100%;
+  block-size: 100%;
+  margin-inline-start: calc(var(--tmp-gutter) * -1);
+  padding: 0 var(--sp-3) 0 var(--tmp-gutter);
+  border: 0;
+  background: transparent;
+  color: var(--c-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tl-root .tl-tmp__row:has(> .tl-tmp__version) {
+  padding-inline: 0;
+}
+
+.tl-root .tl-tmp__version:hover {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-tmp__version[aria-pressed='true'] {
+  background: var(--tl-row-selected);
+}
+
+.tl-root .tl-tmp__version:focus-visible {
+  outline: 2px solid var(--c-focus-ring);
+  outline-offset: -2px;
+}
+
+.tl-root .tl-tmp__vtext {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.tl-root .tl-tmp__title {
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-root .tl-tmp__version--dropped .tl-tmp__title {
+  font-weight: 400;
+}
+
+.tl-root .tl-tmp__muted {
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.tl-root .tl-tmp__vtext .tl-tmp__muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tl-root .tl-tmp__tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  block-size: 20px;
+  max-inline-size: 40%;
+  padding-inline: 6px;
+  overflow: hidden;
+  border: 1px solid var(--tl-baseline);
+  border-radius: 2px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.tl-root .tl-tmp__tag-glyph {
+  flex: none;
+  inline-size: 12px;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--tl-baseline);
+}
+
+.tl-root .tl-tmp__sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The graph. */
+
+.tl-root .tl-tmp__edge {
+  fill: none;
+  stroke: var(--c-border-strong);
+  stroke-width: 2;
+}
+
+.tl-root .tl-tmp__edge--dropped {
+  stroke: var(--c-text-faint);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.tl-root .tl-tmp__edge--below {
+  stroke-dasharray: 2 3;
+}
+
+.tl-root .tl-tmp__node--now {
+  fill: var(--c-text);
+}
+
+.tl-root .tl-tmp__node--version {
+  fill: var(--c-surface);
+  stroke: var(--c-text-muted);
+  stroke-width: 2;
+}
+
+.tl-root .tl-tmp__node--picked {
+  fill: var(--c-accent);
+}
+
+.tl-root .tl-tmp__halo {
+  fill: var(--c-focus-ring);
+  fill-opacity: 0.35;
+}
+
+.tl-root .tl-tmp__node--dropped {
+  fill: var(--c-surface);
+  stroke: var(--c-text-faint);
+  stroke-width: 1.5;
+}
+
+.tl-root .tl-tmp__node--restore circle {
+  fill: var(--c-surface);
+  stroke: var(--c-border-strong);
+  stroke-width: 2;
+}
+
+.tl-root .tl-tmp__restore-glyph {
+  fill: none;
+  stroke: var(--c-text-muted);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tl-root .tl-tmp__cap {
+  fill: none;
+  stroke: var(--c-text-faint);
+  stroke-width: 1.5;
+}
+
+/* Footer (collapsed) and detail pane (expanded). */
+
+.tl-root .tl-tmp__footer {
+  flex: none;
+  max-block-size: 45%;
+  padding: var(--sp-3) var(--sp-4);
+  overflow-y: auto;
+  border-block-start: var(--keyline);
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tmp__pane {
+  flex: 1;
+  min-inline-size: 0;
+  padding: var(--sp-4);
+  overflow-y: auto;
+  font-size: var(--fs-md);
+}
+
+.tl-root .tl-tmp__detail {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+}
+
+.tl-root .tl-tmp__detail > p,
+.tl-root .tl-tmp__detail > h3 {
+  margin: 0;
+}
+
+.tl-root .tl-tmp__pick {
+  display: flex;
+  flex-direction: column;
+}
+
+.tl-root .tl-tmp__pane-h {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.tl-root .tl-tmp__parts,
+.tl-root .tl-tmp__refused {
+  margin: 0;
+  padding-inline-start: var(--sp-5);
+}
+
+.tl-root .tl-tmp__parts li + li,
+.tl-root .tl-tmp__refused li + li {
   margin-block-start: var(--sp-1);
 }
 
-.tl-root .tl-tm__rows {
+.tl-root .tl-tmp__partrows {
   color: var(--c-text-muted);
 }
 
-.tl-root .tl-tm__hint {
+.tl-root .tl-tmp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.tl-root .tl-tmp__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.tl-root .tl-tmp__link:focus-visible {
+  outline: 2px solid var(--c-focus-ring);
+  outline-offset: 2px;
+}
+
+.tl-root .tl-tmp__err {
   margin: 0;
-  color: var(--c-text-muted);
+  color: var(--c-deficit);
   font-size: var(--fs-md);
 }
 
-.tl-root .tl-tm__outcome {
-  margin: 0 0 var(--sp-4);
-  padding: var(--sp-3) var(--sp-4);
+.tl-root .tl-tmp__outcome {
+  flex: none;
+  margin: var(--sp-3);
+  padding: var(--sp-3);
   border: var(--keyline);
   border-radius: var(--r-card);
   font-size: var(--fs-md);
 }
 
-.tl-root .tl-tm__outcome p {
+.tl-root .tl-tmp__outcome p {
   margin: 0 0 var(--sp-2);
 }
 
-.tl-root .tl-tm__outcome-title {
+.tl-root .tl-tmp__outcome-title {
   font-weight: 600;
+}
+
+.tl-root .tl-tmp__skeleton {
+  display: grid;
+  gap: var(--sp-3);
+  margin: var(--sp-4);
+  padding: 0;
+  list-style: none;
+}
+
+.tl-root .tl-tmp__skeleton li {
+  inline-size: var(--w, 60%);
+  block-size: 12px;
+  border-radius: var(--r-sm);
+  background: var(--tl-skeleton);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tl-root .tl-tmp__skeleton li {
+    animation: tl-surfaces-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@media print {
+  .tl-root .tl-tmp {
+    display: none;
+  }
 }

@@ -74,3 +74,29 @@ export const LinkIcon = () => (
     <path d="M9.5 6.5a2.5 2.5 0 0 0-3.5 0l-2 2a2.5 2.5 0 0 0 3.5 3.5l.7-.7" />
   </Svg>
 );
+
+export const HistoryIcon = () => (
+  <Svg>
+    <path d="M2.5 8a5.5 5.5 0 1 0 1.8-4.1" />
+    <path d="M2.5 2.5v3h3" />
+    <path d="M8 5v3.2l2 1.3" />
+  </Svg>
+);
+export const RestoreIcon = () => (
+  <Svg>
+    <path d="M3 8a5 5 0 1 0 1.5-3.5" />
+    <path d="M3 2.5v3h3" />
+  </Svg>
+);
+export const ExpandIcon = () => (
+  <Svg>
+    <path d="M6 3 2.5 8 6 13" />
+    <path d="M10 3l3.5 5L10 13" />
+  </Svg>
+);
+export const CollapseIcon = () => (
+  <Svg>
+    <path d="M3 3l3.5 5L3 13" />
+    <path d="M13 3 9.5 8l3.5 5" />
+  </Svg>
+);
