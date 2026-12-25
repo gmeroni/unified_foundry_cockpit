@@ -309,9 +309,10 @@ function toChangeRows(
   changes: readonly Change[],
   rev: number,
   opId: string,
-  restoredTo?: string,
+  restored?: { at: string; id: string },
 ): ChangeRow[] {
-  const extra = restoredTo === undefined ? {} : { restoredTo };
+  const extra =
+    restored === undefined ? {} : { restoredTo: restored.at, restoredToId: restored.id };
   return changes.map((c, seq) => ({
     scope: c.scope,
     scopeId: c.scopeId,
@@ -1289,6 +1290,8 @@ export interface BatchExtras {
   forceVersion?: 'restore';
   /** Stamped on every tl_change the batch writes, so Activity can say "restored to". */
   restoredTo?: string;
+  /** The id of that version, stamped beside `restoredTo` so the time machine can draw the branch. */
+  restoredToId?: string;
   /** The caller writes the tl_op answer itself (the restore stores a TlRestoreResult). */
   recordsOwnAnswer?: boolean;
 }
@@ -1395,7 +1398,14 @@ async function applyBatch(
     }
     await insertChanges(
       tx,
-      toChangeRows(changes, ctx.newRev, batch.opId, extras.restoredTo),
+      toChangeRows(
+        changes,
+        ctx.newRev,
+        batch.opId,
+        extras.restoredTo !== undefined && extras.restoredToId !== undefined
+          ? { at: extras.restoredTo, id: extras.restoredToId }
+          : undefined,
+      ),
       input.now,
       input.actor,
     );

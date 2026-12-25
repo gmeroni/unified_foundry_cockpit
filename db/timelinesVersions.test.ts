@@ -287,6 +287,50 @@ describe('listVersions and readVersion', () => {
     expect(await readVersion(db, b, old[0]!.id, now)).toBeNull();
   });
 
+  it('lists a restore version with the id and time of the version it restored', async () => {
+    const { b, versionA } = await stateA();
+    await apply(b, [{ kind: 'row.delete', id: 'item-bbb' }], { now: at(70) });
+    restored(await restore(b, versionA, { now: at(120) }));
+    const list = await versions(b, at(121));
+    const target = list.find((v) => v.id === versionA)!;
+    const restoreVersion = list.find((v) => v.reason === 'restore')!;
+    expect(restoreVersion.restoredToId).toBe(versionA);
+    expect(restoreVersion.restoredToAt).toBe(target.takenAt);
+    for (const v of list.filter((x) => x.reason === 'session')) {
+      expect(v.restoredToId).toBeNull();
+      expect(v.restoredToAt).toBeNull();
+    }
+  });
+
+  it('matches an older restore by time when its changes carry no id', async () => {
+    const { b, versionA } = await stateA();
+    await apply(b, [{ kind: 'row.delete', id: 'item-bbb' }], { now: at(70) });
+    restored(await restore(b, versionA, { now: at(120) }));
+    await db.query("UPDATE tl_change SET diff = diff - 'restoredToId' WHERE diff ? 'restoredTo'");
+    const list = await versions(b, at(121));
+    const target = list.find((v) => v.id === versionA)!;
+    const restoreVersion = list.find((v) => v.reason === 'restore')!;
+    expect(restoreVersion.restoredToId).toBe(versionA);
+    expect(restoreVersion.restoredToAt).toBe(target.takenAt);
+  });
+
+  it('breaks a takenAt tie by the highest rev', async () => {
+    const { b, versionA } = await stateA();
+    await apply(b, [{ kind: 'row.delete', id: 'item-bbb' }], { now: at(70) });
+    restored(await restore(b, versionA, { now: at(120) }));
+    await db.query("UPDATE tl_change SET diff = diff - 'restoredToId' WHERE diff ? 'restoredTo'");
+    const target = (await versions(b, at(121))).find((v) => v.id === versionA)!;
+    await db.query(
+      "UPDATE tl_board_version SET taken_at = $2 WHERE board_id = $1 AND reason = 'session' AND id <> $3",
+      [b, target.takenAt, versionA],
+    );
+    const list = await versions(b, at(121));
+    const tied = list.filter((v) => v.takenAt === target.takenAt && v.reason === 'session');
+    expect(tied.length).toBeGreaterThan(1);
+    const highest = tied.reduce((a, c) => (c.rev > a.rev ? c : a));
+    expect(list.find((v) => v.reason === 'restore')!.restoredToId).toBe(highest.id);
+  });
+
   it("names the actor without an email, and does not read another board's version", async () => {
     await db.query(
       "INSERT INTO app_user (sub, email, role, created_at, updated_at) VALUES ($1, 'jane.doe@example.com', 'viewer', $2, $2) ON CONFLICT (sub) DO NOTHING",
@@ -595,6 +639,8 @@ describe('versionSummary', () => {
       actorName: 'Person A',
       reason: 'session' as const,
       rowCount: 2,
+      restoredToId: null,
+      restoredToAt: null,
     };
     const s = versionSummary(
       meta,
@@ -609,6 +655,45 @@ describe('versionSummary', () => {
     expect(s.deps).toEqual({ added: 0, removed: 1, changed: 0 });
     expect(s.links).toEqual({ added: ['p-then'], removed: ['p-now'] });
     expect(s.boardFields).toEqual([]);
+  });
+
+  it('summarises a version with its row dates', () => {
+    const meta = {
+      id: 'v1',
+      boardId: 'board-1',
+      rev: 3,
+      takenAt: T0,
+      actor: ACTOR,
+      actorName: 'Person A',
+      reason: 'session' as const,
+      rowCount: 2,
+      restoredToId: null,
+      restoredToAt: null,
+    };
+    const then = tgt(
+      [
+        r('g', 1, {
+          start: '2026-12-01',
+          end: '2026-12-09',
+          effortTenths: 30,
+          status: 'in-progress',
+          pct: 40,
+        }),
+        r('a', 2),
+      ],
+      [],
+      [],
+    );
+    const s = versionSummary(meta, tgt([r('g', 1)], [], []), then);
+    expect(s.rowDates).toHaveLength(2);
+    expect(s.rowDates[0]).toEqual({
+      rowId: 'g',
+      start: '2026-12-01',
+      end: '2026-12-09',
+      effortTenths: 30,
+      status: 'in-progress',
+      pct: 40,
+    });
   });
 });
 

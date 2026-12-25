@@ -476,6 +476,14 @@ export interface TlBoardVersionMeta {
   actorName: string | null;
   reason: TlVersionReason;
   rowCount: number;
+  /**
+   * On a `restore` version: the id and `takenAt` of the version that restore put the board back to,
+   * where known. `restoredToId` is null when the restore predates the id stamp and its time matches
+   * no listed version; `restoredToAt` is null when the restore carries no target at all. Both null
+   * on `session` versions.
+   */
+  restoredToId: string | null;
+  restoredToAt: IsoInstant | null;
 }
 
 /** A row as the summary names it. */
@@ -496,6 +504,8 @@ export interface TlVersionSummary {
   links: { added: string[]; removed: string[] };
   /** Names of the board fields that differ (keys of TlVersionBoard). */
   boardFields: string[];
+  /** The version's own row dates, one per row it holds: what the Gantt draws as ghost bars. */
+  rowDates: TlBaselineRow[];
 }
 
 /** One part of a restore the applier refused, with its sentence. */

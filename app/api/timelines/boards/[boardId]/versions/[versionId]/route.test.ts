@@ -68,6 +68,15 @@ describe('GET version summary', () => {
     expect(body.boardFields).toEqual([]);
   });
 
+  it("returns the version's rows", async () => {
+    access.mockResolvedValue(signedIn(READER));
+    const { boardId, versionId } = await boardWithVersion(db);
+    const body = await (await call(boardId, versionId)).json();
+    expect(body.rowDates).toEqual([
+      expect.objectContaining({ rowId: 'group-tm-1', start: null, end: null }),
+    ]);
+  });
+
   it("is 404 for a missing, malformed or another board's version, and a missing board", async () => {
     access.mockResolvedValue(signedIn(READER));
     const { boardId, versionId } = await boardWithVersion(db);

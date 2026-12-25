@@ -212,6 +212,9 @@ export async function insertVersion(tx: PgConnection, v: NewVersion): Promise<st
 type VersionRow = Omit<DbTlBoardVersion, 'payload'> & {
   user_sub: string | null;
   email: string | null;
+  /** Only `listVersions` reads these: the diff of the restore's own change rows. */
+  restored_to_at?: string | null;
+  restored_to_id?: string | null;
 };
 
 function metaFromDb(r: VersionRow): TlBoardVersionMeta {
@@ -224,6 +227,8 @@ function metaFromDb(r: VersionRow): TlBoardVersionMeta {
     actorName: actorDisplayName(r.actor, r.user_sub !== null, r.email),
     reason: r.reason as TlVersionReason,
     rowCount: r.row_count,
+    restoredToId: r.restored_to_id ?? null,
+    restoredToAt: r.restored_to_at ?? null,
   };
 }
 
@@ -236,14 +241,29 @@ export async function listVersions(
   boardId: string,
   now: string,
 ): Promise<TlBoardVersionMeta[]> {
+  // A restore's own change rows sit at rev + 1 (the version holds the rev before the batch) and
+  // carry the target. Older restores carry only its time (`restoredTo`), never its id.
   const rows = await db.query<VersionRow>(
-    `SELECT ${META_COLUMNS}
+    `SELECT ${META_COLUMNS},
+            rc.diff->>'restoredTo' AS restored_to_at, rc.diff->>'restoredToId' AS restored_to_id
        FROM tl_board_version v LEFT JOIN app_user u ON u.sub = v.actor
+       LEFT JOIN LATERAL (
+         SELECT c.diff FROM tl_change c
+          WHERE c.scope = 'board' AND c.scope_id = v.board_id AND c.rev = v.rev + 1
+            AND c.diff ? 'restoredTo'
+          ORDER BY c.seq LIMIT 1
+       ) rc ON v.reason = 'restore'
       WHERE v.board_id = $1 AND v.taken_at >= $2
       ORDER BY v.taken_at DESC, v.rev DESC, v.id`,
     [boardId, versionCutoff(now)],
   );
-  return rows.map(metaFromDb);
+  const list = rows.map(metaFromDb);
+  // Rows come newest first, so the first match on a tied time is the highest rev.
+  for (const v of list) {
+    if (v.restoredToId !== null || v.restoredToAt === null) continue;
+    v.restoredToId = list.find((o) => o.takenAt === v.restoredToAt)?.id ?? null;
+  }
+  return list;
 }
 
 /** One version of this board, with its payload, if it is younger than 30 days. */
@@ -335,6 +355,14 @@ export function versionSummary(
     boardFields: VERSION_BOARD_FIELDS.filter((f) =>
       boardFieldDiffers(current.board, target.board, f),
     ),
+    rowDates: target.rows.map((r) => ({
+      rowId: r.id,
+      start: r.start,
+      end: r.end,
+      effortTenths: r.effortTenths,
+      status: r.status,
+      pct: r.pct,
+    })),
   };
 }
 
