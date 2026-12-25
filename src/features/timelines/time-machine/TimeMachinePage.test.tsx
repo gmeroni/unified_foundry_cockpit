@@ -28,6 +28,8 @@ const version = (over: Partial<TlBoardVersionMeta>): TlBoardVersionMeta => ({
   actorName: 'Person B',
   reason: 'session',
   rowCount: 2,
+  restoredToId: null,
+  restoredToAt: null,
   ...over,
 });
 
@@ -37,6 +39,7 @@ const SUMMARY = {
   deps: { added: 0, removed: 0, changed: 0 },
   links: { added: [], removed: [] },
   boardFields: [],
+  rowDates: [],
 };
 
 interface Opts {
