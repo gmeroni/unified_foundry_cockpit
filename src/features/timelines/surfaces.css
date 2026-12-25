@@ -1603,7 +1603,6 @@
   gap: var(--sp-2);
   inline-size: 100%;
   block-size: 100%;
-  margin-inline-start: calc(var(--tmp-gutter) * -1);
   padding: 0 var(--sp-3) 0 var(--tmp-gutter);
   border: 0;
   background: transparent;

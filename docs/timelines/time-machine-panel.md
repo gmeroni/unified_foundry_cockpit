@@ -1,6 +1,6 @@
 # Time machine panel: design
 
-Status: design, awaiting approval · Asked 24 Dec 2026 · Mockup:
+Status: built · Asked 24 Dec 2026 · Mockup:
 [`mockups/time-machine-panel.png`](mockups/time-machine-panel.png) (invented data)
 
 ## Intent
