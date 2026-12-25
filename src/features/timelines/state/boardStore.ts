@@ -549,6 +549,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       deps: entities.deps,
       baselines: [],
       baselineRows: null,
+      preview: null,
       links: [],
       rev: 0,
       tree: emptyTree,
@@ -754,6 +755,10 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         } catch (e) {
           bus.emit({ kind: 'error', message: toFailure(e).message });
         }
+      },
+
+      setPreview(preview) {
+        set({ preview });
       },
 
       // -- board -------------------------------------------------------------

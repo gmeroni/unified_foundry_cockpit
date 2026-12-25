@@ -13,24 +13,23 @@ import type { RowModel } from '../board/rowModel';
 import { Tooltip } from '../ui/Tooltip';
 import { tooltipLines } from './describe';
 import type { Cell, TipTarget } from './ganttApi';
+import type { GhostSource } from './ghosts';
 import { tipFacts } from './paneModel';
 
 export interface GanttTipProps {
   tip: Cell<TipTarget | null>;
   hover: Cell<boolean>;
   model: RowModel;
-  baselineId: string | null;
+  ghosts: GhostSource | null;
 }
 
-export function GanttTip({ tip, hover, model, baselineId }: GanttTipProps) {
+export function GanttTip({ tip, hover, model, ghosts }: GanttTipProps) {
   const target = useSyncExternalStore(tip.subscribe, tip.get, tip.get);
   const rows = useBoard((s) => s.rows);
   const deps = useBoard((s) => s.deps);
   const derived = useBoard((s) => s.derived);
   const violated = useBoard((s) => s.violated);
   const critical = useBoard((s) => s.critical);
-  const baselineRows = useBoard((s) => s.baselineRows);
-  const baselines = useBoard((s) => s.baselines);
   const tree = useBoard((s) => s.tree);
   const today = useBoard((s) => s.today);
   const board = useBoard((s) => s.board);
@@ -42,27 +41,12 @@ export function GanttTip({ tip, hover, model, baselineId }: GanttTipProps) {
     const facts = tipFacts(
       rowId,
       model,
-      { rows, deps, derived, violated, critical, baselineRows, baselines, tree, today, board },
+      { rows, deps, derived, violated, critical, tree, today, board },
       people,
-      baselineId,
+      ghosts,
     );
     return facts ? tooltipLines(facts, today) : null;
-  }, [
-    rowId,
-    model,
-    rows,
-    deps,
-    derived,
-    violated,
-    critical,
-    baselineRows,
-    baselines,
-    tree,
-    today,
-    board,
-    people,
-    baselineId,
-  ]);
+  }, [rowId, model, rows, deps, derived, violated, critical, tree, today, board, people, ghosts]);
 
   return (
     <Tooltip

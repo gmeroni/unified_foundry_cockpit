@@ -113,7 +113,8 @@ export interface TooltipFacts extends BarFacts {
   coOwner: string | null;
   /** Working days past the end, when late. */
   lateBy: number | null;
-  baseline: { name: string; delta: number } | null;
+  /** The ghost bars' source (a baseline or a version) and how far this row's end has moved from it. */
+  ghost: { label: string; delta: number } | null;
   /** One entry per unmet incoming link: the predecessor's #num and the shortfall in working days. */
   notMet: readonly { pred: number; days: number }[];
   /** Summary bars: completed and total leaves. */
@@ -164,10 +165,10 @@ export function tooltipLines(
   if (people) lines.push({ text: people });
   if (f.late && f.lateBy !== null)
     lines.push({ text: `Late by ${plural(f.lateBy, 'working day')}`, tone: 'late' });
-  if (f.baseline && f.baseline.delta !== 0) {
-    const n = Math.abs(f.baseline.delta);
-    const way = f.baseline.delta > 0 ? 'later' : 'earlier';
-    lines.push({ text: `Baseline “${f.baseline.name}”: ends ${plural(n, 'working day')} ${way}` });
+  if (f.ghost && f.ghost.delta !== 0) {
+    const n = Math.abs(f.ghost.delta);
+    const way = f.ghost.delta > 0 ? 'later' : 'earlier';
+    lines.push({ text: `${f.ghost.label}: ends ${plural(n, 'working day')} ${way}` });
   }
   if (f.critical) lines.push({ text: 'On the critical path' });
   if (f.notMet.length > 0) {
