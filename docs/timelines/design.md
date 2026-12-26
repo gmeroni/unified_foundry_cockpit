@@ -409,7 +409,8 @@ Ends 30 Apr 2027 with 13 items late · 46% done   Functional (PA) Person A  Back
   Zoom out, scale select (house `Select`, sm: Day, Week, Month, Quarter, Year), Zoom in ·
   "Today" (secondary sm) · Go to date (icon button, calendar; opens a DateInput popover
   with "Go") · Fit (icon button) · Baseline select ("No baseline", saved names, a
-  separator, "Save baseline…", "Delete baseline…") · and either the inline "Colour by"
+  separator, "Save baseline…", "Delete baseline…"), which a chip "Ghosts: version of {when}"
+  with a clear button replaces while the time machine previews a version (§3.7) · and either the inline "Colour by"
   select (Colour by status, Colour by group, No colour), toggles "Critical path" and "Dependencies"
   (house `Toggle`) plus a "Legend" ghost button when `@container tl-tools (min-width:
 1500px)`, or a "View" menu button holding the three Colour by choices, the same two
@@ -595,6 +596,49 @@ Rendered only when `access.cockpit` is true; otherwise no element, no chip, no r
   linked elsewhere shows "Also on {board}" in ink rather than a disabled option.
 - "Also in this delivery group": other boards (links) and other tranches (text), with
   the sentence in §11.9.
+
+- **Time machine toggle**, last in the toolbar in every view: a ghost small button with the
+  history icon and the label "Time machine", `aria-pressed`, indigo ink and `--c-accent-weak`
+  while pressed. The board menu's "Time machine" item toggles the same panel (§3.7).
+
+### 3.7 Time machine panel (`time-machine/`)
+
+Docked, non-modal, beside the board: `/timelines/[boardId]?panel=time-machine` (kept through
+`?view=` and `?from=`; the old `/time-machine` address redirects here). The board body
+(`.tl-board__body`) is a grid of the scroller (`1fr`) and the panel, gap `--sp-3`. The panel is an
+`<aside aria-label="Time machine">`: `--c-surface`, `--keyline`, `--r-card`, **no shadow**.
+
+- **Widths.** 360 collapsed. 720 expanded: the list keeps 360 and the detail pane opens beside
+  it. Expand is offered only when `bodyWidth − 720 − 12 ≥ 960`, measured on the body; narrow the
+  window while expanded and the panel renders collapsed, widen it and it expands again. The
+  preference is `UserPrefs.timeMachineExpanded`.
+- **The table pane yields.** While open the split rules read the board's own width
+  (`splitBasis`), and the table pane is the stored width capped at the default for that width
+  (`panelSplit`): about 400 at a 1440 viewport. The stored width is never rewritten.
+- **Header 56.** h2 "Time machine" 16/600, "The board before each editing session, last 30
+  days" 12 `--c-text-faint`, Expand or Collapse, Close.
+- **The list is a graph.** Rows 40, day headings 32, restore events 32, graph gutter 56; lane 0
+  at x=20, lanes 16 apart, at most three. A restore makes the sessions it threw away a dashed
+  side branch that forks from the restored version (8 px arc, never a diagonal) and ends in a
+  12 px cap; a restore whose target aged out forks below the list. Baselines are tags on the
+  session they were saved during. The SVG is `aria-hidden`; the rows say it all in text
+  ("…, dropped by Person A's restore"). Picked version: `--c-accent` node with a focus-ring halo
+  and a `--tl-row-selected` row. Indigo marks nothing else in the panel.
+- **Keys.** Up and Down move the pick between versions (day and event rows are skipped; the
+  pick follows focus), Home and End jump, Esc clears it.
+- **Ghosts.** A pick draws that version's row dates as the Gantt's baseline ghost bars (same
+  bar, same variance tick), ahead of any picked baseline, which is untouched and returns when
+  the pick clears. The tooltip reads "Version of {when}: ends N working days earlier|later".
+  Ghosts morph between picks with `transform` only (`--dur-4`, `--ease-out`); under reduced
+  motion they swap in place. Table view has no Gantt: the footer says so.
+- **Footer (collapsed) and detail pane (expanded).** Title, date, row count, a one-line summary
+  ("Restoring changes 6 rows and removes 4."), **Restore this version…** (secondary: the board
+  already has its one filled pill) and "Show what changes". A viewer previews but is told
+  restoring needs edit access. An archived board says to restore it first. A pick that left the
+  list says "That version is older than 30 days now."
+- **Restore** is unchanged: the danger confirm, a toast and a panel result with Undo restore,
+  refusals listed; the pick clears afterwards. The list reloads when the board revision moves,
+  at most every 5 s, and keeps its rows on screen while it does.
 
 ---
 
@@ -1676,6 +1720,7 @@ breaks · Not met: the successor starts too early · Today · Colour: status | g
 | 12  | §3.13: late applies to containers (UF)                                               | Followed; DESIGN's read-only Gantt marks late on leaves only                                                                               | Plan's acceptance is UF parity                                                                                                                                                                    |
 | 13  | D5 labels vs cockpit `STATUS_LABEL` ("Not started", "Done")                          | D5: To start, In progress, Completed, On hold                                                                                              | One vocabulary with UF; the copied `describeTask` takes the module's labels                                                                                                                       |
 | 14  | §3.2: portfolio toolbar has − Month ⌄ + · Today · Fit                                | Portfolio fits the whole span to the width on load; no zoom, scale, Today or Fit controls in v1                                            | Cut for the overnight time box. The portfolio is a read-only overview of 16 boards, which fits at a readable scale; a multi-year portfolio would need the controls (backlog)                      |
+| 15  | Time machine as its own page (RQ-0004)                                               | A docked panel beside the board, a history graph and ghost-bar preview; the page redirects (§3.7)                                          | Seeing what a restore would move on the board itself, without leaving it; whole-board restore only, no selective revert                                                                           |
 
 **Contract gaps for the state layer** (`src/features/timelines/state/types.ts`), each with the
 fallback the views use until it lands:

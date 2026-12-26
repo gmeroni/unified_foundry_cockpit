@@ -627,11 +627,14 @@ test.describe('the time machine for a Project Planning reader', () => {
     const { versions } = (await list.json()) as { versions: { id: string }[] };
     expect(versions.length).toBeGreaterThan(0);
 
+    // The old address redirects to the board with the panel open.
     await page.goto(`${TIMELINES_URL}/${board.id}/time-machine`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Time machine' })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Versions' }).getByRole('button').first().click();
-    await expect(page.getByText(/Restoring needs edit access/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Restore this version' })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/timelines\/[^/?]+\?.*panel=time-machine/);
+    const panel = page.getByRole('complementary', { name: 'Time machine' });
+    await expect(panel.getByRole('heading', { level: 2, name: 'Time machine' })).toBeVisible();
+    await panel.getByRole('navigation', { name: 'Versions' }).getByRole('button').first().click();
+    await expect(panel.getByText(/Restoring needs edit access/)).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Restore this version/ })).toHaveCount(0);
 
     const reader = await apiFor(playwright, baseURL as string, 'tlReaderPending');
     expect((await reader.get(TIMELINES_API.versions(board.id))).status()).toBe(200);

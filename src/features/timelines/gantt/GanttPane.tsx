@@ -82,6 +82,7 @@ import { GanttRow } from './GanttRow';
 import { GanttTip } from './GanttTip';
 import { createCell } from './ganttApi';
 import type { GanttApi, TipTarget } from './ganttApi';
+import { ghostSource } from './ghosts';
 import { buildAnchors, resolveEndpoint } from './paneModel';
 import type { PaneCtx } from './paneModel';
 import { useGanttInteractions } from './useGanttInteractions';
@@ -124,6 +125,8 @@ export function GanttPane({
   const status = useBoard((s) => s.status);
   const derived = useBoard((s) => s.derived);
   const baselineRows = useBoard((s) => s.baselineRows);
+  const baselines = useBoard((s) => s.baselines);
+  const preview = useBoard((s) => s.preview);
   const today = useBoard((s) => s.today);
   const mask = useBoard((s) => s.board?.workingDays ?? MON_TO_FRI);
   const boardName = useBoard((s) => s.board?.name ?? '');
@@ -148,17 +151,24 @@ export function GanttPane({
   const [printFit, setPrintFit] = useState<{ scale: TimeScale; zoom: number } | null>(null);
   const instrId = useId();
 
+  // The ghost bars come from a version being previewed, else the picked baseline.
+  const ghosts = useMemo(
+    () => ghostSource({ preview, baselineRows, baselines }, prefs.baselineId),
+    [preview, baselineRows, baselines, prefs.baselineId],
+  );
+  const baselineShown = ghosts !== null;
+
   // ---- axis ------------------------------------------------------------------
 
   const span = useMemo(() => {
     function* pairs(): Generator<readonly [string | null, string | null]> {
       for (const d of derived.values()) yield [d.start, d.end];
-      if (baselineRows) for (const b of baselineRows.values()) yield [b.start, b.end];
+      if (ghosts) for (const b of ghosts.rows.values()) yield [b.start, b.end];
     }
     const s = spanOf(pairs());
     if (marker === null) return s;
     return s ? { min: Math.min(s.min, marker.day), max: Math.max(s.max, marker.day) } : null;
-  }, [derived, baselineRows, marker]);
+  }, [derived, ghosts, marker]);
 
   const scale = printFit?.scale ?? prefs.scale;
   const zoom = printFit?.zoom ?? prefs.zoom;
@@ -170,7 +180,6 @@ export function GanttPane({
   const rows = useMemo(() => headerRows(axis), [axis]);
   const lines = useMemo(() => monthLines(axis), [axis]);
   const calendarBg = useMemo(() => calendarBackground(axis, mask), [axis, mask]);
-  const baselineShown = prefs.baselineId !== null && baselineRows !== null;
 
   // ---- arrows ----------------------------------------------------------------
 
@@ -305,7 +314,7 @@ export function GanttPane({
       continue;
     }
     const { row, d } = entry;
-    const base = baselineShown ? baselineRows?.get(row.id) : undefined;
+    const base = ghosts?.rows.get(row.id);
     body.push(
       <GanttRow
         key={entry.key}
@@ -333,6 +342,7 @@ export function GanttPane({
         today={today}
         mask={mask}
         baseline={baselineShown}
+        ghostKey={preview?.versionId ?? null}
         hasBase={base !== undefined}
         baseStart={base?.start ?? null}
         baseEnd={base?.end ?? null}
@@ -463,12 +473,7 @@ export function GanttPane({
           {BAR_INSTRUCTIONS}
         </p>
       )}
-      <GanttTip
-        tip={cells.tip}
-        hover={cells.tipHover}
-        model={model}
-        baselineId={baselineShown ? prefs.baselineId : null}
-      />
+      <GanttTip tip={cells.tip} hover={cells.tipHover} model={model} ghosts={ghosts} />
     </div>
   );
 }

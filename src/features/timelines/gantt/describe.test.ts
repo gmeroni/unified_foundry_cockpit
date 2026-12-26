@@ -29,7 +29,7 @@ const facts = (over: Partial<TooltipFacts> = {}): TooltipFacts => ({
   late: false,
   critical: false,
   lateBy: null,
-  baseline: null,
+  ghost: null,
   notMet: [],
   ...over,
 });
@@ -82,7 +82,7 @@ describe('tooltipLines', () => {
         coOwner: 'Person B',
         late: true,
         lateBy: 5,
-        baseline: { name: 'Kick-off', delta: 3 },
+        ghost: { label: 'Baseline “Kick-off”', delta: 3 },
         critical: true,
         notMet: [{ pred: 2, days: 1 }],
       }),
@@ -103,12 +103,20 @@ describe('tooltipLines', () => {
   });
 
   it('says earlier for a baseline the row now beats, and nothing when equal', () => {
-    const early = tooltipLines(facts({ baseline: { name: 'Kick-off', delta: -1 } }), TODAY);
+    const early = tooltipLines(
+      facts({ ghost: { label: 'Baseline “Kick-off”', delta: -1 } }),
+      TODAY,
+    );
     expect(early.lines.map((l) => l.text)).toContain(
       'Baseline “Kick-off”: ends 1 working day earlier',
     );
-    const same = tooltipLines(facts({ baseline: { name: 'Kick-off', delta: 0 } }), TODAY);
+    const same = tooltipLines(facts({ ghost: { label: 'Baseline “Kick-off”', delta: 0 } }), TODAY);
     expect(same.lines.some((l) => l.text.startsWith('Baseline'))).toBe(false);
+  });
+
+  it('names a version ghost', () => {
+    const t = tooltipLines(facts({ ghost: { label: 'Version of Mon 15:10', delta: 3 } }), TODAY);
+    expect(t.lines.map((l) => l.text)).toContain('Version of Mon 15:10: ends 3 working days later');
   });
 
   it('summary and milestone forms', () => {

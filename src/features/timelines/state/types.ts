@@ -140,6 +140,16 @@ export interface UserPrefs {
    * board where they have no stored prefs. Null until they first pick one.
    */
   lastColumns: { hidden: ColumnKey[]; version: number } | null;
+  /** The time machine panel shows its detail pane beside the list (when the board keeps 960 px). */
+  timeMachineExpanded: boolean;
+}
+
+/** A version's row dates, as the Gantt's ghost bars read them. */
+export interface TlVersionPreview {
+  versionId: string;
+  /** "Mon 15:10": the tooltip and the toolbar chip say "Version of {when}". */
+  when: string;
+  rows: ReadonlyMap<string, TlBaselineRow>;
 }
 
 export interface BoardState {
@@ -154,6 +164,11 @@ export interface BoardState {
   baselines: readonly TlBaselineMeta[];
   /** Rows of the baseline currently shown, or null. */
   baselineRows: ReadonlyMap<string, TlBaselineRow> | null;
+  /**
+   * The version the time machine has picked, drawn as ghost bars before any baseline.
+   * Never touches `baselineRows` or the person's baseline choice.
+   */
+  preview: TlVersionPreview | null;
   links: readonly TlQuotationLink[];
   rev: number;
 
@@ -267,6 +282,8 @@ export interface BoardCommands {
   deleteBaseline(id: string): CommandResult;
   /** Loads the rows of a baseline for display (null hides it). */
   showBaseline(id: string | null): Promise<void>;
+  /** Draws (or, with null, stops drawing) a time machine version's dates as ghost bars. */
+  setPreview(preview: TlVersionPreview | null): void;
 
   // -- board -----------------------------------------------------------------
   updateBoard(fields: Partial<TlBoardEditable>): CommandResult;

@@ -125,7 +125,12 @@ async function runRestore(
       now: input.now,
     },
     careful,
-    { forceVersion: 'restore', restoredTo: version.meta.takenAt, recordsOwnAnswer: true },
+    {
+      forceVersion: 'restore',
+      restoredTo: version.meta.takenAt,
+      restoredToId: version.meta.id,
+      recordsOwnAnswer: true,
+    },
   );
   if (run.outcome.status !== 'ok') return { status: 'not-found' };
   const r = run.outcome.result;

@@ -503,6 +503,31 @@ describe('sync', () => {
   });
 });
 
+describe('version preview', () => {
+  it('setPreview stores and clears a preview without touching baselineRows', async () => {
+    const h = await loadedStore(fixture());
+    const rows = new Map([
+      [
+        'a',
+        {
+          rowId: 'a',
+          start: '2026-12-01',
+          end: '2026-12-05',
+          effortTenths: null,
+          status: 'not-started' as const,
+          pct: 0,
+        },
+      ],
+    ]);
+    expect(state(h).preview).toBeNull();
+    state(h).setPreview({ versionId: 'v1', when: 'Mon 15:10', rows });
+    expect(state(h).preview).toEqual({ versionId: 'v1', when: 'Mon 15:10', rows });
+    expect(state(h).baselineRows).toBeNull();
+    state(h).setPreview(null);
+    expect(state(h).preview).toBeNull();
+  });
+});
+
 describe('selection', () => {
   it('replace, toggle and range follow display order', async () => {
     const rows = [...fixture(), leaf('c', 'g', 5, 6, { num: 4, position: 3000 })];

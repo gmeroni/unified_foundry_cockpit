@@ -10,6 +10,7 @@
  * `PaneCtx`, which the pane refreshes in a layout effect after every render.
  */
 
+import type { GhostSource } from './ghosts';
 import type { IsoDate, TlPerson, TlStatus } from '@/domain/timelines';
 import { MON_TO_FRI } from '@/domain/timelines';
 import { depLimit, toDay, variance, workdays } from '@/features/timelines/engine';
@@ -106,16 +107,7 @@ export function resolveEndpoint(
 
 type TipState = Pick<
   BoardState,
-  | 'rows'
-  | 'deps'
-  | 'derived'
-  | 'violated'
-  | 'critical'
-  | 'baselineRows'
-  | 'baselines'
-  | 'tree'
-  | 'today'
-  | 'board'
+  'rows' | 'deps' | 'derived' | 'violated' | 'critical' | 'tree' | 'today' | 'board'
 >;
 
 /** Everything the tooltip says about one row, or null when it has no mark. */
@@ -124,7 +116,7 @@ export function tipFacts(
   model: RowModel,
   s: TipState,
   people: ReadonlyMap<string, TlPerson>,
-  baselineId: string | null,
+  ghosts: GhostSource | null,
 ): TooltipFacts | null {
   const entry = rowEntry(model, rowId);
   if (!entry) return null;
@@ -134,11 +126,10 @@ export function tipFacts(
   const lateBy =
     d.late && end !== null ? Math.max(0, workdays(toDay(end), toDay(s.today), mask)) : null;
 
-  let baseline: TooltipFacts['baseline'] = null;
-  if (baselineId !== null && s.baselineRows) {
-    const meta = s.baselines.find((b) => b.id === baselineId);
-    const v = variance(d, s.baselineRows.get(rowId), mask);
-    if (meta && v.endDeltaDays !== null) baseline = { name: meta.name, delta: v.endDeltaDays };
+  let ghost: TooltipFacts['ghost'] = null;
+  if (ghosts !== null) {
+    const v = variance(d, ghosts.rows.get(rowId), mask);
+    if (v.endDeltaDays !== null) ghost = { label: ghosts.label, delta: v.endDeltaDays };
   }
 
   const notMet: { pred: number; days: number }[] = [];
@@ -176,7 +167,7 @@ export function tipFacts(
     late: d.late,
     critical: s.critical?.has(rowId) ?? false,
     lateBy,
-    baseline,
+    ghost,
     notMet,
     done,
     total,

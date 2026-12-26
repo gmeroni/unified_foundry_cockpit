@@ -77,7 +77,16 @@ import { useColumnsMenu } from '../table/useColumnsMenu';
 import { TablePane } from '../table/TablePane';
 import { ShortcutsDialog } from '../ui/ShortcutsDialog';
 import { Splitter } from '../ui/Splitter';
-import { SPLIT_FLOOR, effectiveSplit, splitCeiling, splitDefault } from '../ui/splitterModel';
+import {
+  SPLIT_FLOOR,
+  effectiveSplit,
+  panelSplit,
+  splitBasis,
+  splitCeiling,
+  splitDefault,
+} from '../ui/splitterModel';
+import { TimeMachinePanel, type TimeMachinePanelHandle } from '../time-machine/TimeMachinePanel';
+import { canExpand, isPanelOpen, panelQuery } from '../time-machine/panelModel';
 import { useTlToasts } from '../ui/toastContext';
 import { homeBackLabel, homeHref, parseHomeOrigin } from '../home/homeModel';
 import { BoardDuplicateDialog } from './BoardDuplicateDialog';
@@ -247,8 +256,18 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   const apiRef = useRef<GanttApi | null>(null);
   const toolbarRef = useRef<ToolbarHandle>(null);
 
-  const ceiling = splitCeiling(viewportWidth);
-  const split = effectiveSplit(prefs.splitWidth, viewportWidth);
+  // The time machine panel sits beside the scroller. While it is open the split rules read
+  // the board's own width, and the table pane yields (a dragged width comes back on close).
+  const panelOpen = isPanelOpen(search);
+  const [measureBody, bodyWidth] = useElementWidth<HTMLDivElement>(1200);
+  const panelRef = useRef<TimeMachinePanelHandle>(null);
+  const expandable = canExpand(bodyWidth);
+  const panelExpanded = userPrefs.timeMachineExpanded && expandable;
+  const basis = splitBasis(viewportWidth, scrollerWidth, panelOpen);
+  const ceiling = panelOpen ? splitDefault(basis) : splitCeiling(viewportWidth);
+  const split = panelOpen
+    ? panelSplit(prefs.splitWidth, basis)
+    : effectiveSplit(prefs.splitWidth, viewportWidth);
   const unset = prefs.splitWidth === null;
   const tableWidth =
     view === 'gantt'
@@ -257,7 +276,10 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         ? Math.max(split, scrollerWidth)
         : split;
   const splitMin = view === 'gantt' ? 200 : SPLIT_FLOOR;
-  const splitReset = view === 'gantt' ? 280 : splitDefault(viewportWidth);
+  const splitReset = view === 'gantt' ? 280 : splitDefault(basis);
+  const preview = useBoard((s) => s.preview);
+  const toggleTimeMachine = () =>
+    replaceUrl((p) => new URLSearchParams(panelQuery(p, !isPanelOpen(p))));
 
   // -- dialogs and drawer -------------------------------------------------------
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -378,6 +400,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         onRetry={() => void api.getState().reload()}
         onSettings={() => setDialog('settings')}
         onDuplicate={() => setDialog('duplicate')}
+        onTimeMachine={toggleTimeMachine}
         onArchive={() => {
           const r = api.getState().archiveBoard();
           if (r.ok) {
@@ -449,6 +472,14 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         onColumns={columns.open}
         columnsMenuOpen={columns.isOpen}
         onShowShortcuts={() => setDialog('shortcuts')}
+        timeMachine={{
+          open: panelOpen,
+          onToggle: toggleTimeMachine,
+          preview:
+            preview === null
+              ? null
+              : { when: preview.when, onClear: () => panelRef.current?.clearPick() },
+        }}
         onBaselineSaved={(name, id) =>
           toasts.push({
             key: 'baseline-saved',
@@ -466,47 +497,60 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         }
       />
 
-      <div className="tl-board__scroller" ref={scrollerRef} data-layout={view}>
-        <div
-          className="tl-board__panes"
-          data-layout={view}
-          style={{ '--tl-split-w': `${tableWidth}px` } as CSSProperties}
-        >
-          <TablePane
-            model={model}
-            prefs={prefs}
-            setPrefs={setPrefs}
-            layout={view}
-            width={tableWidth}
-            canEdit={canEdit}
-            boardName={board.name}
-            onOpenItem={setOpenRow}
-            onOpenColumns={columns.open}
-            columnsMenuOpen={columns.isOpen}
-          />
-          {view !== 'table' ? (
-            <>
-              <Splitter
-                value={tableWidth}
-                min={splitMin}
-                max={ceiling}
-                fallback={splitReset}
-                onChange={(w) => setPrefs({ splitWidth: w })}
-              />
-              <GanttPane
-                model={model}
-                prefs={prefs}
-                setPrefs={setPrefs}
-                canEdit={canEdit}
-                scroller={scroller}
-                tableWidth={tableWidth}
-                viewWidth={scrollerWidth}
-                onOpenItem={setOpenRow}
-                apiRef={apiRef}
-              />
-            </>
-          ) : null}
+      <div className="tl-board__body" ref={measureBody} data-panel={panelOpen ? '' : undefined}>
+        <div className="tl-board__scroller" ref={scrollerRef} data-layout={view}>
+          <div
+            className="tl-board__panes"
+            data-layout={view}
+            style={{ '--tl-split-w': `${tableWidth}px` } as CSSProperties}
+          >
+            <TablePane
+              model={model}
+              prefs={prefs}
+              setPrefs={setPrefs}
+              layout={view}
+              width={tableWidth}
+              canEdit={canEdit}
+              boardName={board.name}
+              onOpenItem={setOpenRow}
+              onOpenColumns={columns.open}
+              columnsMenuOpen={columns.isOpen}
+            />
+            {view !== 'table' ? (
+              <>
+                <Splitter
+                  value={tableWidth}
+                  min={splitMin}
+                  max={ceiling}
+                  fallback={splitReset}
+                  onChange={(w) => setPrefs({ splitWidth: w })}
+                />
+                <GanttPane
+                  model={model}
+                  prefs={prefs}
+                  setPrefs={setPrefs}
+                  canEdit={canEdit}
+                  scroller={scroller}
+                  tableWidth={tableWidth}
+                  viewWidth={scrollerWidth}
+                  onOpenItem={setOpenRow}
+                  apiRef={apiRef}
+                />
+              </>
+            ) : null}
+          </div>
         </div>
+        {panelOpen ? (
+          <TimeMachinePanel
+            boardId={boardId}
+            view={view}
+            expanded={panelExpanded}
+            canExpand={expandable}
+            onExpandedChange={(timeMachineExpanded) => updateUserPrefs({ timeMachineExpanded })}
+            onClose={toggleTimeMachine}
+            handleRef={panelRef}
+          />
+        ) : null}
       </div>
 
       {columns.menu}

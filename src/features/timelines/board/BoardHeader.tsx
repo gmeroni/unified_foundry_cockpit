@@ -66,6 +66,8 @@ export interface BoardHeaderProps {
   onRetry(): void;
   onSettings(): void;
   onDuplicate(): void;
+  /** Toggles the time machine panel beside the board. */
+  onTimeMachine(): void;
   onArchive(): void;
   onRestore(): void;
   onDelete(): void;
@@ -179,7 +181,7 @@ export function BoardHeader(p: BoardHeaderProps) {
   menu.push({
     id: 'time-machine',
     label: 'Time machine',
-    onSelect: () => router.push(`/timelines/${encodeURIComponent(p.boardId)}/time-machine`),
+    onSelect: () => p.onTimeMachine(),
   });
   const onColumns = p.onColumns;
   if (onColumns) {

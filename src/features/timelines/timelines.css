@@ -834,8 +834,71 @@
   flex: none;
 }
 
-.tl-root .tl-board > .tl-board__scroller {
+/* THE BODY HOLDS THE SCROLLER AND, WHEN OPEN, THE TIME MACHINE PANEL BESIDE IT. One
+   column while the panel is closed, so the scroller keeps the whole width; with the
+   panel, the scroller is 1fr and the panel takes its own width (360 collapsed, 720
+   expanded). The row is minmax(0, 1fr) so both children fill the body's height and
+   scroll inside it. */
+.tl-root .tl-board > .tl-board__body {
+  display: grid;
   flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--sp-3);
+  min-block-size: 320px;
+  min-inline-size: 0;
+}
+
+.tl-root .tl-board__body[data-panel] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* The ghost chip stands in for the Baseline select while a version's ghosts show. */
+.tl-root .tl-ghostchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  block-size: 28px;
+  padding-inline: var(--sp-2) 2px;
+  border: 1px solid var(--tl-baseline);
+  border-radius: var(--r-sm);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+
+.tl-root .tl-ghostchip__glyph {
+  inline-size: 12px;
+  block-size: 4px;
+  border-radius: 2px;
+  background: var(--tl-baseline);
+}
+
+.tl-root .tl-ghostchip__clear {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-muted);
+  cursor: pointer;
+}
+
+.tl-root .tl-ghostchip__clear:hover {
+  background: var(--c-surface-2);
+}
+
+.tl-root .tl-ghostchip__clear:focus-visible {
+  outline: 2px solid var(--c-focus-ring);
+  outline-offset: -2px;
+}
+
+/* The Time machine toggle: indigo when pressed, nothing else about it is indigo. */
+.tl-root .tl-tmtoggle[aria-pressed='true'] {
+  color: var(--c-accent);
+  background: var(--c-accent-weak);
 }
 
 .tl-root .tl-boardhead {
@@ -1162,6 +1225,11 @@
   .tl-root .tl-main > .tl-page:has(> .tl-board) {
     block-size: auto;
     inline-size: auto;
+  }
+
+  .tl-root .tl-board > .tl-board__body {
+    display: block;
+    min-block-size: 0;
   }
 
   .tl-root .tl-board__scroller {

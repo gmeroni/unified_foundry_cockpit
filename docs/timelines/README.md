@@ -22,14 +22,14 @@ The product argument, including the privacy exception for person names, is in
 
 ## Routes
 
-| Path                                | What it is                                                |
-| ----------------------------------- | --------------------------------------------------------- |
-| `/timelines`                        | Home: the boards, as a list or as a portfolio Gantt       |
-| `/timelines/[boardId]`              | A board: split, table or Gantt (`?view=`)                 |
-| `/timelines/[boardId]/activity`     | The board's change history                                |
-| `/timelines/[boardId]/time-machine` | The board's versions, last 30 days, and restore           |
-| `/timelines/settings`               | People, areas and budget groups (Planning settings, edit) |
-| `/timelines/people`                 | Redirects (307) to `/timelines/settings`                  |
+| Path                                | What it is                                                                            |
+| ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `/timelines`                        | Home: the boards, as a list or as a portfolio Gantt                                   |
+| `/timelines/[boardId]`              | A board: split, table or Gantt (`?view=`)                                             |
+| `/timelines/[boardId]/activity`     | The board's change history                                                            |
+| `/timelines/[boardId]/time-machine` | Redirects (307) to the board with the time machine panel open (`?panel=time-machine`) |
+| `/timelines/settings`               | People, areas and budget groups (Planning settings, edit)                             |
+| `/timelines/people`                 | Redirects (307) to `/timelines/settings`                                              |
 
 They live in the route group `app/(timelines)/`, with their own layout and shell.
 That layout never reads the cockpit snapshot and never runs the boot sequence.
@@ -159,6 +159,16 @@ has the full argument.
   usual feed, and Activity shows one line, "X restored the board to …". The batch's opId is
   `restore-<versionId>.<clientOpId>`, so a resent request replays and a later restore of the
   same version runs again.
+- **The panel.** The time machine is a docked panel beside the board
+  (`src/features/timelines/time-machine/`, design.md §3.7), opened by `?panel=time-machine`.
+  It draws the versions as a history graph (`historyGraph.ts`): a restore shows the sessions it
+  dropped as a side branch, baselines as tags. Picking a version previews its dates as ghost
+  bars on the Gantt (the board store's `preview`, read through `gantt/ghosts.ts`, ahead of the
+  picked baseline). Two read-only server additions feed it, with no migration: each `restore`
+  version in the list carries `restoredToId` and `restoredToAt` (the restore's own change rows
+  stamp `restoredToId` beside `restoredTo`; older restores are matched to a version by time, the
+  highest rev on a tie), and `GET boards/:id/versions/:versionId` also returns `rowDates`, the
+  version's row dates.
 - **A restore can be undone.** It first takes a version with reason `restore`, which the toast's
   Undo restore button restores in turn.
 - **What a restore cannot do.** Ops the applier refuses (a person or area since deleted, a

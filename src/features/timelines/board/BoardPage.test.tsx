@@ -66,6 +66,26 @@ vi.mock('../table/TablePane', () => ({
 vi.mock('../gantt/GanttPane', () => ({
   GanttPane: (p: PaneProps) => <div data-testid="gantt" data-can-edit={String(p.canEdit)} />,
 }));
+vi.mock('../time-machine/TimeMachinePanel', () => ({
+  TimeMachinePanel: (p: {
+    expanded: boolean;
+    canExpand: boolean;
+    onExpandedChange(e: boolean): void;
+    onClose(): void;
+  }) => (
+    <aside aria-label="Time machine" data-expanded={String(p.expanded)}>
+      {p.expanded ? <div data-testid="detail-pane" /> : null}
+      {p.canExpand ? (
+        <button type="button" onClick={() => p.onExpandedChange(!p.expanded)}>
+          stub: expand
+        </button>
+      ) : null}
+      <button type="button" onClick={p.onClose}>
+        stub: close
+      </button>
+    </aside>
+  ),
+}));
 vi.mock('../panel/ItemDrawer', () => ({
   ItemDrawer: (p: { rowId: string | null }) =>
     p.rowId ? <div data-testid="drawer">{p.rowId}</div> : null,
@@ -674,6 +694,7 @@ describe('BoardFrame, states', () => {
 });
 
 describe('BoardFrame, time machine (RQ-0004)', () => {
+  const toolbar = () => screen.getByRole('toolbar', { name: 'Board tools' });
   for (const [who, access] of [
     ['a writer', WRITE],
     ['a reader', READ],
@@ -685,9 +706,110 @@ describe('BoardFrame, time machine (RQ-0004)', () => {
       const items = screen.getAllByRole('menuitem').map((i) => i.textContent);
       expect(items.indexOf('Time machine')).toBe(items.indexOf('Activity') + 1);
       await userEvent.click(screen.getByRole('menuitem', { name: 'Time machine' }));
-      expect(push).toHaveBeenCalledWith('/timelines/b1/time-machine');
+      expect(replace).toHaveBeenCalledWith('/timelines/b1?panel=time-machine', { scroll: false });
+      expect(push).not.toHaveBeenCalled();
     });
   }
+
+  it('toggles the panel from the toolbar', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    const toggle = within(toolbar()).getByRole('button', { name: /Time machine/ });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('complementary', { name: 'Time machine' })).not.toBeInTheDocument();
+    await userEvent.click(toggle);
+    expect(replace).toHaveBeenCalledWith('/timelines/b1?panel=time-machine', { scroll: false });
+  });
+
+  it('shows the open panel from the URL and closes it from the toolbar', async () => {
+    searchString = 'view=gantt&panel=time-machine';
+    window.history.replaceState(null, '', '/timelines/b1?view=gantt&panel=time-machine');
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(screen.getByRole('complementary', { name: 'Time machine' })).toBeInTheDocument();
+    const toggle = within(toolbar()).getByRole('button', { name: /Time machine/ });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(toggle);
+    expect(replace).toHaveBeenCalledWith('/timelines/b1?view=gantt', { scroll: false });
+  });
+
+  it('shows the ghost chip in place of the baseline select while previewing', async () => {
+    const h = await loadedStore(rows());
+    await mount(h);
+    expect(within(toolbar()).getByRole('combobox', { name: 'Baseline' })).toBeInTheDocument();
+    act(() =>
+      h.store.getState().setPreview({ versionId: 'v1', when: 'Mon 15:10', rows: new Map() }),
+    );
+    expect(within(toolbar()).getByText('Ghosts: version of Mon 15:10')).toBeInTheDocument();
+    expect(within(toolbar()).queryByRole('combobox', { name: 'Baseline' })).not.toBeInTheDocument();
+    act(() => h.store.getState().setPreview(null));
+    expect(within(toolbar()).getByRole('combobox', { name: 'Baseline' })).toBeInTheDocument();
+  });
+
+  describe('layout beside the panel', () => {
+    const widths = { body: 1376, scroller: 1000 };
+    class FakeObserver {
+      cb: ResizeObserverCallback;
+      constructor(cb: ResizeObserverCallback) {
+        this.cb = cb;
+      }
+      observe(el: Element) {
+        const width = el.classList.contains('tl-board__body') ? widths.body : widths.scroller;
+        queueMicrotask(() =>
+          this.cb([{ contentRect: { width } } as ResizeObserverEntry], this as never),
+        );
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    beforeEach(() => {
+      searchString = 'panel=time-machine';
+      window.history.replaceState(null, '', '/timelines/b1?panel=time-machine');
+      vi.stubGlobal('ResizeObserver', FakeObserver);
+    });
+
+    it('renders collapsed when the board can no longer keep 960px', async () => {
+      const access = { ...WRITE, sub: 'tm-narrow' };
+      localStorage.setItem('tl:tm-narrow:prefs', JSON.stringify({ timeMachineExpanded: true }));
+      widths.body = 1376;
+      const h = await loadedStore(rows(), [], {}, { access });
+      await mount(h, access);
+      const panel = await screen.findByRole('complementary', { name: 'Time machine' });
+      await waitFor(() => expect(panel).toHaveAttribute('data-expanded', 'false'));
+      expect(screen.queryByTestId('detail-pane')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'stub: expand' })).not.toBeInTheDocument();
+    });
+
+    it('expands when the board keeps 960px', async () => {
+      const access = { ...WRITE, sub: 'tm-wide' };
+      localStorage.setItem('tl:tm-wide:prefs', JSON.stringify({ timeMachineExpanded: true }));
+      widths.body = 1856;
+      const h = await loadedStore(rows(), [], {}, { access });
+      await mount(h, access);
+      const panel = await screen.findByRole('complementary', { name: 'Time machine' });
+      await waitFor(() => expect(panel).toHaveAttribute('data-expanded', 'true'));
+      expect(screen.getByTestId('detail-pane')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'stub: expand' }));
+      expect(JSON.parse(localStorage.getItem('tl:tm-wide:prefs')!).timeMachineExpanded).toBe(false);
+    });
+
+    it('keeps the stored split width while the panel caps it', async () => {
+      const access = { ...WRITE, sub: 'tm-split' };
+      localStorage.setItem('tl:tm-split:b1', JSON.stringify({ splitWidth: 640 }));
+      widths.body = 1376;
+      widths.scroller = 1000;
+      const h = await loadedStore(rows(), [], {}, { access });
+      await mount(h, access);
+      await waitFor(() => expect(screen.getByTestId('table')).toHaveAttribute('data-width', '400'));
+      // Closing the panel brings the dragged width back; opening never rewrote it.
+      expect(JSON.parse(localStorage.getItem('tl:tm-split:b1')!).splitWidth).toBe(640);
+      cleanup();
+      searchString = '';
+      window.history.replaceState(null, '', '/timelines/b1');
+      await mount(await loadedStore(rows(), [], {}, { access }), access);
+      expect(screen.getByTestId('table')).toHaveAttribute('data-width', '640');
+    });
+  });
 });
 
 describe('BoardFrame, print and Export PDF (RQ-0013)', () => {

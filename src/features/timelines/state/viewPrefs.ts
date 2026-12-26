@@ -128,6 +128,7 @@ export function defaultUserPrefs(): UserPrefs {
     portfolioMode: 'hierarchy',
     portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
     lastColumns: null,
+    timeMachineExpanded: false,
   };
 }
 
@@ -270,6 +271,7 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
             version: COLUMNS_VERSION,
           }
         : null,
+    timeMachineExpanded: raw.timeMachineExpanded === true,
   };
 }
 

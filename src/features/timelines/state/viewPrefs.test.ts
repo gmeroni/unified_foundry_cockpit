@@ -64,6 +64,7 @@ describe('defaults', () => {
       portfolioMode: 'hierarchy',
       portfolioHiddenColumns: [...PORTFOLIO_COLUMN_KEYS],
       lastColumns: null,
+      timeMachineExpanded: false,
     });
   });
 
@@ -185,6 +186,16 @@ describe('storage', () => {
     expect(loadViewPrefs(s, 'u1', 'b2')).toEqual(defaultViewPrefs());
   });
 
+  it('the time machine starts collapsed and reads a stored object that predates it', () => {
+    expect(defaultUserPrefs().timeMachineExpanded).toBe(false);
+    const s = storage({ [userPrefsKey('u1')]: JSON.stringify({ dateFormat: 'iso' }) });
+    expect(loadUserPrefs(s, 'u1').timeMachineExpanded).toBe(false);
+    const on = storage({ [userPrefsKey('u1')]: JSON.stringify({ timeMachineExpanded: true }) });
+    expect(loadUserPrefs(on, 'u1').timeMachineExpanded).toBe(true);
+    const bad = storage({ [userPrefsKey('u1')]: JSON.stringify({ timeMachineExpanded: 'yes' }) });
+    expect(loadUserPrefs(bad, 'u1').timeMachineExpanded).toBe(false);
+  });
+
   it('user prefs validate the date format', () => {
     const s = storage({
       [userPrefsKey('u1')]: JSON.stringify({ dateFormat: 'klingon', portfolioCollapsed: ['b1'] }),
@@ -195,6 +206,7 @@ describe('storage', () => {
       portfolioMode: 'hierarchy',
       portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
       lastColumns: null,
+      timeMachineExpanded: false,
     });
     saveUserPrefs(s, 'u1', {
       dateFormat: 'iso',
@@ -202,6 +214,7 @@ describe('storage', () => {
       portfolioMode: 'tabular',
       portfolioHiddenColumns: [],
       lastColumns: null,
+      timeMachineExpanded: false,
     });
     expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
   });

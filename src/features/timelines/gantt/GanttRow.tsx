@@ -21,7 +21,8 @@
  * bracket render no handle element at all, not a hidden one.
  */
 
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import type { CSSProperties } from 'react';
 import type { IsoDate, TlLevel, TlStatus } from '@/domain/timelines';
 import { toDay, workdays } from '@/features/timelines/engine';
@@ -63,10 +64,46 @@ export interface GanttRowProps {
   hasBase: boolean;
   baseStart: IsoDate | null;
   baseEnd: IsoDate | null;
+  /** The previewed version's id while ghosts are a version's dates: a change morphs the ghost. */
+  ghostKey: string | null;
   describedBy: string | undefined;
 }
 
 const px = (n: number): string => `${Math.round(n * 100) / 100}px`;
+
+/**
+ * FLIP for the version ghost: when the previewed version changes on a row that was
+ * already drawn, the ghost travels from where it was (or from its live bar, if it
+ * had none) to its new box. `transform` only, `--dur-4` `--ease-out`; the next pick
+ * restarts it from the new layout, so a held arrow key never queues. Zoom, pan and
+ * baseline switches leave `ghostKey` alone and never animate. Reduced motion: the
+ * ghost swaps in place and the variance tick carries the change.
+ */
+function useGhostMorph(
+  ref: RefObject<HTMLSpanElement | null>,
+  ghost: { x: number; w: number } | null,
+  live: { x: number; w: number } | null,
+  key: string | null,
+): void {
+  const prev = useRef<{ box: { x: number; w: number } | null; key: string | null } | null>(null);
+  useLayoutEffect(() => {
+    const before = prev.current;
+    prev.current = { box: ghost, key };
+    const el = ref.current;
+    if (el === null || ghost === null || key === null || before === null || before.key === key) {
+      return;
+    }
+    const from = before.key !== null ? before.box : live;
+    if (from === null || (from.x === ghost.x && from.w === ghost.w)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.style.transition = 'none';
+    el.style.transformOrigin = '0 50%';
+    el.style.transform = `translateX(${from.x - ghost.x}px) scaleX(${ghost.w > 0 ? from.w / ghost.w : 1})`;
+    void el.offsetWidth;
+    el.style.transition = 'transform var(--dur-4) var(--ease-out)';
+    el.style.transform = '';
+  });
+}
 
 /** 'group-3' to '3', the attribute gantt.css has always keyed on; nothing for a status hue. */
 const groupOf = (hue: HueKey): string | undefined =>
@@ -85,6 +122,8 @@ export const GanttRow = memo(function GanttRow(p: GanttRowProps) {
     mark && p.baseline && p.hasBase
       ? baselineGeometry({ start: p.baseStart, end: p.baseEnd }, mark, axis)
       : null;
+  const ghostRef = useRef<HTMLSpanElement>(null);
+  useGhostMorph(ghostRef, ghost, mark, p.ghostKey);
   const drift =
     ghost && p.end !== null && p.baseEnd !== null
       ? Math.abs(workdays(toDay(p.baseEnd), toDay(p.end), p.mask)) >= 1
@@ -197,6 +236,7 @@ export const GanttRow = memo(function GanttRow(p: GanttRowProps) {
     >
       {ghost && (
         <span
+          ref={ghostRef}
           className="tl-baseline"
           aria-hidden="true"
           style={{ left: px(ghost.x), width: px(ghost.w), top: px(ghost.top) }}

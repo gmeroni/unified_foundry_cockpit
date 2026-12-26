@@ -1379,15 +1379,20 @@ test.describe('the time machine', () => {
       await openBoard(page, board);
       await page.getByRole('button', { name: 'Board menu' }).click();
       await page.getByRole('menuitem', { name: 'Time machine' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Time machine' })).toBeVisible();
+      // The panel opens beside the board, which stays on screen.
+      const panel = page.getByRole('complementary', { name: 'Time machine' });
+      await expect(panel.getByRole('heading', { level: 2, name: 'Time machine' })).toBeVisible();
 
-      // Newest first: the version taken just before B's rename.
-      const versions = page.getByRole('navigation', { name: 'Versions' }).getByRole('button');
+      // Newest first: the version taken just before B's rename. Picking it draws its
+      // dates as ghost bars on the Gantt.
+      const versions = panel.getByRole('navigation', { name: 'Versions' }).getByRole('button');
       await versions.first().click();
-      await expect(page.getByText('Changes 1 row')).toBeVisible();
-      await expect(page.getByText(new RegExp(SEEDED_ROW_NAMES.kickoff))).toBeVisible();
+      await expect(panel.getByText('Restoring changes 1 row.')).toBeVisible();
+      await expect(page.locator('.tl-gantt__row .tl-baseline').first()).toBeVisible();
+      await panel.getByRole('button', { name: 'Show what changes' }).click();
+      await expect(panel.getByText(new RegExp(SEEDED_ROW_NAMES.kickoff))).toBeVisible();
 
-      await page.getByRole('button', { name: 'Restore this version' }).click();
+      await panel.getByRole('button', { name: /Restore this version/ }).click();
       const dialog = page.getByRole('dialog');
       await expect(dialog).toContainText('including other people');
       await dialog.getByRole('button', { name: 'Restore' }).click();
@@ -1415,18 +1420,18 @@ test.describe('the time machine', () => {
 
       // Restore again from the list, then look at the board and at Activity.
       await page.reload();
-      await page
+      await panel
         .getByRole('navigation', { name: 'Versions' })
         .getByRole('button', { name: /edits/ })
         .first()
         .click();
-      await page.getByRole('button', { name: 'Restore this version' }).click();
+      await expect(panel.getByRole('button', { name: /Restore this version/ })).toBeEnabled();
+      await panel.getByRole('button', { name: /Restore this version/ }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Restore' }).click();
       await expect
         .poll(async () => (await serverRow(api, board, 'kickoff')).name)
         .toBe(SEEDED_ROW_NAMES.kickoff);
 
-      await page.getByRole('link', { name: 'Back to the board' }).click();
       await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
       await expect(tableCell(page, kickoff, 'name')).toHaveText(SEEDED_ROW_NAMES.kickoff);
       await expect(barOf(page, kickoff)).toBeVisible();
