@@ -33,9 +33,9 @@ import { useBoard, useBoardApi, useUserPrefs, useWorkspace } from '@/features/ti
 import { CollapseIcon, ExpandIcon } from '../board/boardIcons';
 import { useTimelinesAccess } from '../hooks/accessContext';
 import { useTlToasts } from '../ui/toastContext';
-import { GraphSvg, GUTTER } from './GraphSvg';
+import { GraphSvg } from './GraphSvg';
 import { VersionDetail } from './VersionDetail';
-import { buildHistory } from './historyGraph';
+import { buildHistory, gutterFor } from './historyGraph';
 import {
   confirmMessage,
   plural,
@@ -195,9 +195,16 @@ export function TimeMachinePanel(props: TimeMachinePanelProps) {
 
   // ---- restore ---------------------------------------------------------------------
 
+  // The toast's Undo calls `restore` from a closure, so `busy` can be stale there: a ref
+  // is the re-entry guard. A call while one restore is in flight does nothing.
+  const inFlight = useRef(false);
   const restore = async (versionId: string, when: string) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setFailure(null);
+    // A new restore clears the last outcome, so a failure never sits by an old success.
+    setOutcome(null);
     try {
       const result = await postRestore(boardId, versionId);
       setOutcome({ result, when });
@@ -230,6 +237,7 @@ export function TimeMachinePanel(props: TimeMachinePanelProps) {
     } catch (e) {
       setFailure(e instanceof Error ? e.message : 'The restore did not reach the server.');
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -357,7 +365,7 @@ export function TimeMachinePanel(props: TimeMachinePanelProps) {
               aria-label="Versions"
               ref={navRef}
               onKeyDown={onNavKeyDown}
-              style={{ '--tmp-gutter': `${GUTTER}px` } as React.CSSProperties}
+              style={{ '--tmp-gutter': `${gutterFor(graph.laneCount)}px` } as React.CSSProperties}
             >
               {versions.length === 0 && list.status === 'ready' ? (
                 <>
@@ -432,9 +440,14 @@ export function TimeMachinePanel(props: TimeMachinePanelProps) {
                               <span className="tl-tmp__title">{versionTitle(v)}</span>
                               <span className="tl-tmp__muted">
                                 {versionDetail(v, timeZone)}
-                                {it.dropped
-                                  ? ` · dropped by ${it.droppedBy ?? 'a'}${it.droppedBy ? "'s" : ''} restore`
-                                  : ''}
+                                {it.dropped ? (
+                                  <>
+                                    {' · dropped '}
+                                    <span className="tl-tmp__sr">
+                                      {`by ${it.droppedBy ?? 'a'}${it.droppedBy ? "'s" : ''} restore`}
+                                    </span>
+                                  </>
+                                ) : null}
                               </span>
                             </span>
                             {it.baselines.map((b) => (

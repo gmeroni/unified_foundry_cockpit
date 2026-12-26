@@ -1387,7 +1387,7 @@ test.describe('the time machine', () => {
       // dates as ghost bars on the Gantt.
       const versions = panel.getByRole('navigation', { name: 'Versions' }).getByRole('button');
       await versions.first().click();
-      await expect(panel.getByText('Restoring changes 1 row.')).toBeVisible();
+      await expect(panel.getByText('Restoring this version changes 1 row.')).toBeVisible();
       await expect(page.locator('.tl-gantt__row .tl-baseline').first()).toBeVisible();
       await panel.getByRole('button', { name: 'Show what changes' }).click();
       await expect(panel.getByText(new RegExp(SEEDED_ROW_NAMES.kickoff))).toBeVisible();

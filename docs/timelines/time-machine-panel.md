@@ -69,7 +69,7 @@ as ghost bars, so the editor sees what a restore would move before making one.
 - **Header, 56.** h2 "Time machine" 16/600; subtitle "The board before each editing session, last 30 days" 12
   `--c-text-faint`; Expand or Collapse and Close, 32×32 icon buttons.
 - **List.** Scrolls on its own. Rows 40px (title 14/500, detail 12 `--c-text-muted`), day headings 32px (12/600
-  muted), restore event rows 32px. The graph sits in a 56px gutter on the left.
+  muted), restore event rows 32px. The graph sits in a gutter on the left that grows with its lanes.
 - **Footer (collapsed, once a version is picked).** Title, date and row count, a one-sentence summary ("Restoring
   changes 6 rows and removes 4."), **Restore this version…** (secondary button) and "Show what changes", a disclosure
   that lists the summary parts in the footer.
@@ -103,21 +103,23 @@ sessions it threw away a side branch that forks from the restored version and en
 5. Baselines from the board (`TlBaselineMeta.createdAt`) tag the newest version taken at or before their creation:
    "the baseline was saved during this session". Baselines older than the window are not shown.
 
-**Drawing** (diagram-design grammar, cockpit tokens). 4px grid. Lane 0 at x=20, lanes 16px apart, at most three; a
+**Drawing** (diagram-design grammar, cockpit tokens). 4px grid. Lane 0 at x=20, lanes 24px apart, at most three; the gutter is 28px past the last lane in use (48px with one lane, 96px with three); a
 fourth concurrent branch shares lane 2. Connectors are drawn before nodes; a fork is a vertical run that turns into
-its parent's lane with an 8px quarter arc, never a diagonal.
+its parent's lane with an 8px quarter arc, never a diagonal. The graph is painted above the row backgrounds (z-index 1, `pointer-events: none`), so the picked node shows on its tinted row.
 
-| Element                  | Treatment                                                                                                                                 |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Main line                | 2px `--c-border-strong`; below the oldest version a short dotted run says history goes on                                                 |
-| Version on the main line | r 5, `--c-surface` fill, 2px `--c-text-muted` ring                                                                                        |
-| Now                      | r 6, filled `--c-text`                                                                                                                    |
-| Picked version           | r 6, filled `--c-accent`, 9px `--c-focus-ring` halo; row tinted `--tl-row-selected`                                                       |
-| Dropped branch           | 1.5px `--c-text-faint`, dashed 4 3; nodes r 4 hollow; a 12px cap where the branch ended; row title weight 400 and "dropped" in its detail |
-| Restore event            | r 8 node on the main line holding the restore icon (authored SVG), row text 12 muted with the actor in 600                                |
-| Baseline tag             | right of the row: 20px tag, 1px `--tl-baseline` keyline, radius 2, a 12×4 ghost-bar glyph and the name 12 muted                           |
+| Element                  | Treatment                                                                                                                                                                                                                                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Main line                | 2px `--c-border-strong`; below the oldest version a short dotted run says history goes on                                                                                                                                                                                       |
+| Version on the main line | r 5, `--c-surface` fill, 2px `--c-text-muted` ring                                                                                                                                                                                                                              |
+| Now                      | r 6, filled `--c-text`                                                                                                                                                                                                                                                          |
+| Picked version           | r 6, filled `--c-accent`, 9px `--c-focus-ring` halo; row tinted `--tl-row-selected`                                                                                                                                                                                             |
+| Dropped branch           | 2px solid `--tl-branch` (the copper group hue); only the fork connector into the parent's lane is dashed 4 3; nodes r 5 hollow, 2px ring; a 16px cap where the branch ended; row title weight 400 and "dropped" in its detail (the row's accessible name adds "by X's restore") |
+| Restore event            | r 8 node on the main line holding the restore icon (authored SVG), row text 12 muted with the actor in 600                                                                                                                                                                      |
+| Baseline tag             | right of the row: 20px tag, 1px `--tl-baseline` keyline, radius 2, a 12×4 ghost-bar glyph and the name 12 muted                                                                                                                                                                 |
 
 The graph SVG is `aria-hidden`; the rows carry everything in text.
+
+Every graph stroke clears 3:1 on `--c-surface` (WCAG 1.4.11): main line 3.38 light / 3.25 dark, branch 6.35 / 7.40, node rings 11.7 / 11.1.
 
 ### Interaction
 

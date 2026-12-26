@@ -169,7 +169,7 @@ export const versionUrl = (boardId: string, versionId: string): string =>
 export const restoreUrl = (boardId: string, versionId: string): string =>
   `${versionUrl(boardId, versionId)}/restore`;
 
-/** "Restoring changes 6 rows and removes 4." One sentence for the panel's footer. */
+/** "Restoring this version changes 6 rows and removes 4." One sentence for the panel's footer. */
 export function oneLineSummary(parts: readonly SummaryPart[]): string {
   if (parts.length === 0) return 'The board matches this version.';
   let nounShown = false;
@@ -186,7 +186,7 @@ export function oneLineSummary(parts: readonly SummaryPart[]): string {
     clauses.length === 1
       ? clauses[0]!
       : `${clauses.slice(0, -1).join(', ')} and ${clauses[clauses.length - 1]!}`;
-  return `Restoring ${joined}.`;
+  return `Restoring this version ${joined}.`;
 }
 
 /** The short form the Gantt chip and tooltip use: "Mon 15:10", or "Today 14:02". */

@@ -1,16 +1,13 @@
-// The history graph's drawing: one `aria-hidden` SVG, 56 px wide and as tall as the
-// list, laid behind the rows. Rows have fixed heights (`ITEM_HEIGHT`), so the graph
+// The history graph's drawing: one `aria-hidden` SVG, as wide as its lanes need and as
+// tall as the list, laid above the rows' backgrounds (it ignores the pointer). Rows have fixed heights (`ITEM_HEIGHT`), so the graph
 // reads its y positions from the model and never measures the DOM. Edges first, then
 // nodes. A fork is a vertical run that turns into its parent's lane with an 8 px
 // quarter arc, never a diagonal. Every colour is a token; the rows carry the same
 // facts in text.
 
 import type { HistoryGraph as Graph } from './historyGraph';
-import { ITEM_HEIGHT, itemCentres } from './historyGraph';
+import { ITEM_HEIGHT, LANE_PITCH, LANE_X0, gutterFor, itemCentres } from './historyGraph';
 
-export const GUTTER = 56;
-const LANE_X0 = 20;
-const LANE_PITCH = 16;
 const ARC = 8;
 
 const laneX = (lane: number): number => LANE_X0 + lane * LANE_PITCH;
@@ -19,14 +16,15 @@ export function GraphSvg({ graph, pickedId }: { graph: Graph; pickedId: string |
   const { items, edges } = graph;
   const centres = itemCentres(items);
   const height = items.reduce((h, i) => h + ITEM_HEIGHT[i.kind], 0);
+  const gutter = gutterFor(graph.laneCount);
   const yOf = new Map(items.map((it, i) => [it.key, centres[i]!]));
 
   return (
     <svg
       className="tl-tmp__graph"
-      width={GUTTER}
+      width={gutter}
       height={height}
-      viewBox={`0 0 ${GUTTER} ${height}`}
+      viewBox={`0 0 ${gutter} ${height}`}
       aria-hidden="true"
       focusable="false"
     >
@@ -38,18 +36,23 @@ export function GraphSvg({ graph, pickedId }: { graph: Graph; pickedId: string |
         if (y2 === undefined) return null;
         const x1 = laneX(e.fromLane);
         const x2 = laneX(e.toLane);
-        const cls = e.dropped ? 'tl-tmp__edge tl-tmp__edge--dropped' : 'tl-tmp__edge';
         const dotted = below && !e.dropped ? ' tl-tmp__edge--below' : '';
-        let d: string;
+        const key = `${e.from}>${e.to}`;
+        const cls = e.dropped ? 'tl-tmp__edge tl-tmp__edge--dropped' : 'tl-tmp__edge';
         if (x1 === x2) {
-          d = `M${x1} ${y1}V${y2}`;
-        } else {
-          const dir = x2 < x1 ? -1 : 1;
-          const sweep = dir < 0 ? 1 : 0;
-          const arcEnd = Math.min(y2, Math.max(y1, y2 - ARC));
-          d = `M${x1} ${y1}V${arcEnd}a${ARC} ${ARC} 0 0 ${sweep} ${dir * ARC} ${y2 - arcEnd}H${x2}`;
+          return <path key={key} className={cls + dotted} d={`M${x1} ${y1}V${y2}`} />;
         }
-        return <path key={`${e.from}>${e.to}`} className={cls + dotted} d={d} />;
+        const dir = x2 < x1 ? -1 : 1;
+        const sweep = dir < 0 ? 1 : 0;
+        const arcEnd = Math.min(y2, Math.max(y1, y2 - ARC));
+        const fork = `M${x1} ${arcEnd}a${ARC} ${ARC} 0 0 ${sweep} ${dir * ARC} ${y2 - arcEnd}H${x2}`;
+        // A branch is a solid run on its own lane; only the fork into the parent's lane is dashed.
+        return (
+          <g key={key}>
+            {arcEnd > y1 ? <path className={cls} d={`M${x1} ${y1}V${arcEnd}`} /> : null}
+            <path className={cls + (e.dropped ? ' tl-tmp__edge--fork' : dotted)} d={fork} />
+          </g>
+        );
       })}
       {items.map((it, i) => {
         const cy = centres[i]!;
@@ -92,10 +95,10 @@ export function GraphSvg({ graph, pickedId }: { graph: Graph; pickedId: string |
               }
               cx={x}
               cy={cy}
-              r={picked ? 6 : it.dropped ? 4 : 5}
+              r={picked ? 6 : 5}
             />
             {it.branchEnd ? (
-              <path className="tl-tmp__cap" d={`M${x - 6} ${cy - 8}H${x + 6}`} />
+              <path className="tl-tmp__cap" d={`M${x - 8} ${cy - 10}H${x + 8}`} />
             ) : null}
           </g>
         );
