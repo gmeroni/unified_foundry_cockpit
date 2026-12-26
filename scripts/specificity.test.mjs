@@ -201,20 +201,22 @@ describe('a selector with two or more :not()/:is()/:has() states its weight', ()
   });
 });
 
-describe('the Timelines board out-weighs the shell’s ultrawide cap', () => {
+describe('Project Planning pages out-weigh the shell’s ultrawide cap', () => {
   it('overrides `.shell__content > :not(.layout):not(.meas)` (0,3,0) with (0,4,0)', () => {
-    // The shell caps every non-grid child at --page-col from 2560px. The board
-    // is the one child that takes the width (timelines.css, "THE BOARD TAKES THE
-    // WIDTH"). A three-class override TIES at (0,3,0) and loses or wins by sheet
+    // The shell caps every non-grid child at --page-col from 2560px. Project Planning
+    // lifts it so its pages fill the nav's frame (timelines.css, "THE PAGE FILLS THE
+    // NAV'S FRAME"). A three-class override TIES at (0,3,0) and loses or wins by sheet
     // order, so the weight is written down here and checked against both files.
     const cap = specificity('.shell__content > :not(.layout):not(.meas)');
-    const board = specificity('.tl-root .tl-main > .tl-page:has(> .tl-board)');
+    const page = specificity('.tl-root .tl-main > .tl-root.tl-page');
     expect(cap).toEqual([0, 3, 0]);
-    expect(board).toEqual([0, 4, 0]);
-    expect(board[1]).toBeGreaterThan(cap[1]);
+    expect(page).toEqual([0, 4, 0]);
+    expect(page[1]).toBeGreaterThan(cap[1]);
 
     const css = readFileSync(join(ROOT, 'src/features/timelines/timelines.css'), 'utf8');
-    expect(css).toContain('.tl-root .tl-main > .tl-page:has(> .tl-board)');
+    expect(css).toContain('.tl-root .tl-main > .tl-root.tl-page');
     expect(css).toContain('(0,4,0)');
+    // The bleed is gone: nothing widens a page past the content box.
+    expect(css).not.toContain('100vw - var(--page-max)');
   });
 });

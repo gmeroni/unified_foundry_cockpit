@@ -8,6 +8,14 @@ describe('canExpand', () => {
     expect(canExpand(1691)).toBe(false);
     expect(canExpand(1376)).toBe(false);
   });
+
+  // The board now fills the nav's frame and no more (no bleed past it), so its body is
+  // the frame width: 1396 at 1920 (no expand), 2433 at 2560 and 2552 at 3440 (expand).
+  it('follows the nav frame: 1920 cannot expand, 2560 and 3440 can', () => {
+    expect(canExpand(1396)).toBe(false);
+    expect(canExpand(2433)).toBe(true);
+    expect(canExpand(2552)).toBe(true);
+  });
 });
 
 describe('panelQuery', () => {

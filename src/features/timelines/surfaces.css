@@ -1545,8 +1545,11 @@
   position: relative;
 }
 
+/* ABOVE THE ROW BACKGROUNDS. The graph is painted after the rows' selected and hover
+   fills, or those fills cover the picked node; pointer-events: none lets clicks through. */
 .tl-root .tl-tmp__graph {
   position: absolute;
+  z-index: 1;
   inset-block-start: 0;
   inset-inline-start: 0;
   pointer-events: none;
@@ -1702,8 +1705,10 @@
 }
 
 .tl-root .tl-tmp__edge--dropped {
-  stroke: var(--c-text-faint);
-  stroke-width: 1.5;
+  stroke: var(--tl-branch);
+}
+
+.tl-root .tl-tmp__edge--fork {
   stroke-dasharray: 4 3;
 }
 
@@ -1732,8 +1737,8 @@
 
 .tl-root .tl-tmp__node--dropped {
   fill: var(--c-surface);
-  stroke: var(--c-text-faint);
-  stroke-width: 1.5;
+  stroke: var(--tl-branch);
+  stroke-width: 2;
 }
 
 .tl-root .tl-tmp__node--restore circle {
@@ -1752,8 +1757,8 @@
 
 .tl-root .tl-tmp__cap {
   fill: none;
-  stroke: var(--c-text-faint);
-  stroke-width: 1.5;
+  stroke: var(--tl-branch);
+  stroke-width: 2;
 }
 
 /* Footer (collapsed) and detail pane (expanded). */

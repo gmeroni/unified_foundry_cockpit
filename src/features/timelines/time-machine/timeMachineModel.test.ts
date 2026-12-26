@@ -138,14 +138,14 @@ describe('oneLineSummary', () => {
         },
       }),
     );
-    expect(oneLineSummary(parts)).toBe('Restoring removes 1 row and changes 2.');
+    expect(oneLineSummary(parts)).toBe('Restoring this version removes 1 row and changes 2.');
   });
 
   it('keeps the count of a single changes part', () => {
     const parts = summaryParts(
       summary({ rows: { added: [], removed: [], changed: [{ id: 'c', num: 2, name: 'b' }] } }),
     );
-    expect(oneLineSummary(parts)).toBe('Restoring changes 1 row.');
+    expect(oneLineSummary(parts)).toBe('Restoring this version changes 1 row.');
   });
 
   it('joins three parts with commas and and', () => {
@@ -157,7 +157,7 @@ describe('oneLineSummary', () => {
       }),
     );
     expect(oneLineSummary(parts)).toBe(
-      "Restoring brings back 1 row, removes 2 dependencies and sets the board's name back.",
+      "Restoring this version brings back 1 row, removes 2 dependencies and sets the board's name back.",
     );
   });
 

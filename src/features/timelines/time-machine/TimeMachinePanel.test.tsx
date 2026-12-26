@@ -57,7 +57,7 @@ interface Opts {
   access?: TlAccess;
   versions?: () => TlBoardVersionMeta[];
   listStatus?: number;
-  restore?: () => Response;
+  restore?: () => Response | Promise<Response>;
   summary?: (id: string) => Promise<Response> | Response;
   props?: Partial<TimeMachinePanelProps>;
   archived?: boolean;
@@ -175,7 +175,9 @@ describe('TimeMachinePanel', () => {
     const p = h.store.getState().preview!;
     expect(p.when).toMatch(/^\w{3} \d\d:\d\d$/);
     expect([...p.rows.keys()]).toEqual(['a']);
-    expect(await screen.findByText('Restoring brings back 1 row.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Restoring this version brings back 1 row.'),
+    ).toBeInTheDocument();
     const footer = screen.getByRole('complementary').querySelector('.tl-tmp__footer')!;
     expect(footer).toHaveTextContent("Before Person B's edits");
     expect(footer).toHaveTextContent('2 rows');
@@ -222,7 +224,7 @@ describe('TimeMachinePanel', () => {
         { status: 200 },
       );
     pending.get('v1')!(sumFor('v1', 7));
-    await screen.findByText('Restoring changes 1 row.');
+    await screen.findByText('Restoring this version changes 1 row.');
     await act(async () => {
       pending.get('v4')!(sumFor('v4', 9));
     });
@@ -264,7 +266,9 @@ describe('TimeMachinePanel', () => {
   it('lets a viewer preview but not restore', async () => {
     const { h, posts } = await mount({ access: READ });
     await userEvent.click(await rowBtn(/Before Person B's edits/));
-    expect(await screen.findByText('Restoring brings back 1 row.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Restoring this version brings back 1 row.'),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Restore this version/ })).not.toBeInTheDocument();
     expect(
       screen.getByText('You can browse versions. Restoring needs edit access to Project Planning.'),
@@ -285,7 +289,7 @@ describe('TimeMachinePanel', () => {
   it('restores after a confirm, offers Undo restore, and clears the pick', async () => {
     const { h, posts } = await mount();
     await userEvent.click(await rowBtn(/Before Person B's edits/));
-    await screen.findByText('Restoring brings back 1 row.');
+    await screen.findByText('Restoring this version brings back 1 row.');
     await userEvent.click(await rowBtn('Restore this version…'));
     const dialog = await screen.findByRole('dialog');
     expect(
@@ -309,6 +313,77 @@ describe('TimeMachinePanel', () => {
     );
   });
 
+  it('ignores a second Undo restore while one is in flight', async () => {
+    let calls = 0;
+    let release: (r: Response) => void = () => {};
+    const ok = () =>
+      new Response(
+        JSON.stringify({
+          rev: 9,
+          applied: 3,
+          refused: [],
+          undoVersionId: 'version-undo',
+          replayed: false,
+        } satisfies TlRestoreResult),
+        { status: 200 },
+      );
+    const { posts } = await mount({
+      restore: () => {
+        calls += 1;
+        return calls === 1 ? ok() : new Promise<Response>((resolve) => (release = resolve));
+      },
+    });
+    await userEvent.click(await rowBtn(/Before Person B's edits/));
+    await screen.findByText('Restoring this version brings back 1 row.');
+    await userEvent.click(await rowBtn('Restore this version…'));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }),
+    );
+    const status = await screen.findByRole('status', { name: 'Restore result' });
+    // Both Undo buttons hold the first render's closure, where `busy` is stale; two clicks
+    // inside one act() reach `restore` before React re-renders.
+    const [toastUndo] = screen.getAllByRole('button', { name: 'Undo restore' });
+    const panelUndo = within(status).getByRole('button', { name: 'Undo restore' });
+    act(() => {
+      fireEvent.click(toastUndo!);
+      fireEvent.click(panelUndo);
+    });
+    await waitFor(() => expect(posts).toHaveLength(2));
+    release(ok());
+    await waitFor(() => expect(posts).toHaveLength(2));
+  });
+
+  it('clears the last outcome when a new restore starts, so a failure stands alone', async () => {
+    let calls = 0;
+    await mount({
+      restore: () => {
+        calls += 1;
+        return calls === 1
+          ? new Response(
+              JSON.stringify({
+                rev: 9,
+                applied: 3,
+                refused: [],
+                undoVersionId: 'version-undo',
+                replayed: false,
+              }),
+              { status: 200 },
+            )
+          : new Response(JSON.stringify({ error: 'This board is archived.' }), { status: 409 });
+      },
+    });
+    await userEvent.click(await rowBtn(/Before Person B's edits/));
+    await screen.findByText('Restoring this version brings back 1 row.');
+    await userEvent.click(await rowBtn('Restore this version…'));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }),
+    );
+    const status = await screen.findByRole('status', { name: 'Restore result' });
+    fireEvent.click(within(status).getByRole('button', { name: 'Undo restore' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This board is archived.');
+    expect(screen.queryByRole('status', { name: 'Restore result' })).not.toBeInTheDocument();
+  });
+
   it('lists what the restore could not put back', async () => {
     await mount({
       restore: () =>
@@ -324,7 +399,7 @@ describe('TimeMachinePanel', () => {
         ),
     });
     await userEvent.click(await rowBtn(/Before Person B's edits/));
-    await screen.findByText('Restoring brings back 1 row.');
+    await screen.findByText('Restoring this version brings back 1 row.');
     await userEvent.click(await rowBtn('Restore this version…'));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }),
@@ -340,7 +415,7 @@ describe('TimeMachinePanel', () => {
         new Response(JSON.stringify({ error: 'This board is archived.' }), { status: 409 }),
     });
     await userEvent.click(await rowBtn(/Before Person B's edits/));
-    await screen.findByText('Restoring brings back 1 row.');
+    await screen.findByText('Restoring this version brings back 1 row.');
     await userEvent.click(await rowBtn('Restore this version…'));
     await userEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Restore' }),

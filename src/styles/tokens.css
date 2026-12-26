@@ -300,6 +300,9 @@
   --tl-late: var(--c-deficit);
   --tl-critical: var(--c-text);
   --tl-baseline: var(--c-text-faint);
+  /* The time machine's dropped branch: a group hue, so it clears 3:1 on --c-surface in
+     both themes and shares nothing with the slate main line or the accent. */
+  --tl-branch: var(--tl-group-2);
   --tl-moved: var(--c-text-faint);
   --tl-ghost: var(--c-accent);
   --tl-ghost-fill: var(--c-accent-weak);

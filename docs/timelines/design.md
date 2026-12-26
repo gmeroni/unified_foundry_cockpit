@@ -632,7 +632,7 @@ Docked, non-modal, beside the board: `/timelines/[boardId]?panel=time-machine` (
   Ghosts morph between picks with `transform` only (`--dur-4`, `--ease-out`); under reduced
   motion they swap in place. Table view has no Gantt: the footer says so.
 - **Footer (collapsed) and detail pane (expanded).** Title, date, row count, a one-line summary
-  ("Restoring changes 6 rows and removes 4."), **Restore this version…** (secondary: the board
+  ("Restoring this version changes 6 rows and removes 4."), **Restore this version…** (secondary: the board
   already has its one filled pill) and "Show what changes". A viewer previews but is told
   restoring needs edit access. An archived board says to restore it first. A pick that left the
   list says "That version is older than 30 days now."

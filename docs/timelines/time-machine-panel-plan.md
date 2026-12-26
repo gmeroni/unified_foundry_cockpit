@@ -262,7 +262,7 @@ export interface TimeMachinePanelProps {
 }
 export function TimeMachinePanel(props: TimeMachinePanelProps): JSX.Element;
 // timeMachineModel.ts
-export function oneLineSummary(parts: readonly SummaryPart[]): string; // "Restoring changes 6 rows and removes 4."
+export function oneLineSummary(parts: readonly SummaryPart[]): string; // "Restoring this version changes 6 rows and removes 4."
 export function previewLabel(
   v: Pick<TlBoardVersionMeta, 'takenAt'>,
   timeZone: string,
@@ -273,7 +273,7 @@ export function previewLabel(
 Markup the e2e relies on: `<aside aria-label="Time machine">` with an `h2` "Time machine"; the list is
 `<nav aria-label="Versions">` of `button[aria-pressed]` rows; the outcome is `role="status" aria-label="Restore result"`
 holding Undo restore. `oneLineSummary` lowercases each part's first word after "Restoring", joins with ", " and
-" and ", ends with a full stop; a "Changes N rows" part keeps its count (`Restoring changes 1 row.`).
+" and ", ends with a full stop; a "Changes N rows" part keeps its count (`Restoring this version changes 1 row.`).
 
 - [ ] **Step 1: Write the failing tests** in `TimeMachinePanel.test.tsx` (port the fixtures and fetch stubs from the
       deleted `TimeMachinePage.test.tsx`), plus `oneLineSummary` and `previewLabel` cases in `timeMachineModel.test.ts`:

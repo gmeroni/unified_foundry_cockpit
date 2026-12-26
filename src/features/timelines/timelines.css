@@ -790,43 +790,29 @@
   min-block-size: 480px;
 }
 
-/* THE BOARD TAKES THE WIDTH. The shell caps a page at --page-max (1480) and, from
-   2560, caps its children at --page-col (1800) left-aligned. That cap is about
-   ROWS (DESIGN.md, "The 1800 cap is about ROWS"); a time axis is not a column of
-   rows and wants every pixel. So the board keeps its left edge where the frame
-   puts it and grows its RIGHT edge out to the viewport gutter:
+/* THE PAGE FILLS THE NAV'S FRAME, ON EVERY WIDTH. The top nav is as wide as the shell's
+   content box (--page-max to 2559, --page-wide from 2560). Below 2560 a page fills that
+   box with no help. From 2560 the shell caps every non-grid child at --page-col (1800)
+   and left-aligns it (AppShell.css), which left the boards index, the portfolio and the
+   settings page 750px short of the nav's right edge at 3440. Project Planning is tables
+   and a time axis, not a column of rows to read across, so it lifts that cap and its
+   outer edges land on the nav pill's at every width, panel closed, open or expanded.
 
-     width = 100% of the content box + the empty margin to the right of the frame
-     margin = max(0, (100vw - frameMax) / 2),  frameMax = --page-max, --page-wide from 2560
+   This replaces a rule that bled the board PAST the nav's right edge (+220px at 1920,
+   +380px at 3440). Decided 2026-12-26: content edges match the nav, and the Gantt gives
+   up its right gutter.
 
-   which is 100vw - left edge - gutter, at 1280 (+0), 1920 (+220), 2560 (+0, the
-   frame is already --page-wide), 3440 (+380).
+   THE RULE IS ON `.tl-page`, NOT `.tl-board`. The DOM is main.shell__content.tl-main >
+   div.tl-root.tl-page (app/(timelines)/timelines-root.tsx) > the page, so the wrapper is
+   what the shell caps.
 
-   WHY `vw` AND NOT 100%: a percentage resolves against the content box, which is
-   what we are extending, and nothing above it is a container to measure. `100vw`
-   counts a vertical scrollbar, but only inside the margin term, so a scrollbar of
-   width S moves the right edge by S/2 into the gutter (>= 16px) and never past
-   the viewport: no horizontal page overflow. The page itself does not scroll
-   vertically (the board is 100dvh less the nav), so in practice S is 0.
-
-   THE RULE IS ON `.tl-page`, NOT `.tl-board`. The DOM is main.shell__content.tl-main
-   > div.tl-root.tl-page (app/(timelines)/timelines-root.tsx) > div.tl-board, so it
-   is the page wrapper the shell caps, and widening the board inside a capped
-   wrapper does nothing. The first version targeted `.tl-main > .tl-board`, matched
-   no element, and the board stayed 1395px at 1920 and 1800 at 3440.
-
-   SPECIFICITY (0,4,0): .tl-root + .tl-main + .tl-page + :has(> .tl-board). The
-   shell's ultrawide cap `.shell__content > :not(.layout):not(.meas)` is (0,3,0),
-   and an override of it with three classes ties on weight and the source order of
-   two different sheets decides; see scripts/specificity.test.mjs. */
-.tl-root .tl-main > .tl-page:has(> .tl-board) {
-  max-inline-size: none;
-  inline-size: calc(100% + max(0px, (100vw - var(--page-max)) / 2));
-}
-
+   SPECIFICITY (0,4,0): .tl-root + .tl-main + .tl-root + .tl-page. The shell's cap
+   `.shell__content > :not(.layout):not(.meas)` is (0,3,0), and a three-class override
+   ties on weight and the source order of two sheets decides; see
+   scripts/specificity.test.mjs. */
 @media (min-width: 2560px) {
-  .tl-root .tl-main > .tl-page:has(> .tl-board) {
-    inline-size: calc(100% + max(0px, (100vw - var(--page-wide)) / 2));
+  .tl-root .tl-main > .tl-root.tl-page {
+    max-inline-size: none;
   }
 }
 

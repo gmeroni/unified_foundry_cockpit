@@ -25,12 +25,14 @@
 // Data is whatever the seed holds; no assertion depends on a figure.
 
 import type { Page } from '@playwright/test';
-import { expect, gotoRoute, landmark, test } from './fixtures';
+import { expect, gotoRoute, landmark, seedTlBoard, test, timelinesApi } from './fixtures';
+import { STORAGE_STATE } from './auth';
 import {
   NAV_LABEL,
   PLANS_SETTINGS_URL,
   ROUTE_NAMES,
   routeUrl,
+  TIMELINES_URL,
   WORKSPACE_OF,
   type RouteName,
   type WorkspaceName,
@@ -202,4 +204,42 @@ test('at 3440 a two-region page keeps its content column inside the hero', async
     checked += 1;
   }
   expect(checked, 'some route has a two-region layout under a hero').toBeGreaterThan(0);
+});
+
+// PROJECT PLANNING FILLS THE NAV'S FRAME. The page card's outer left and right edges sit on
+// the nav pill's, at every width: the boards index, the portfolio, settings and a board
+// with its panel closed and open. The board used to bleed past the nav's right edge (+220px
+// at 1920, +380px at 3440) and the index stopped 750px short of it at 3440 (the shell's
+// --page-col cap). DESIGN.md, "Project Planning fills the nav's frame, and no more".
+test.describe('Project Planning edges sit on the nav pill', () => {
+  test.use({ storageState: STORAGE_STATE.admin });
+
+  for (const width of [1280, 1440, 1920, 2560, 3440]) {
+    test(`at ${width}px`, async ({ page, playwright, baseURL }) => {
+      await page.setViewportSize({ width, height: 1000 });
+      const api = await timelinesApi(playwright, baseURL as string, 'admin');
+      const board = await seedTlBoard(api, `Harbour Frame ${Date.now().toString(36)}`);
+      const urls = [
+        TIMELINES_URL,
+        `${TIMELINES_URL}?view=portfolio`,
+        `${TIMELINES_URL}/settings`,
+        `${TIMELINES_URL}/${board.id}`,
+        `${TIMELINES_URL}/${board.id}?panel=time-machine`,
+      ];
+      for (const url of urls) {
+        await page.goto(url);
+        await expect(page.locator('.tl-page')).toBeVisible();
+        const nav = await box(page, '.topnav');
+        const card = await box(page, '.tl-page');
+        expect(
+          Math.abs(card.x - nav.x),
+          `${url}: left ${card.x} vs nav ${nav.x}`,
+        ).toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(card.x + card.width - (nav.x + nav.width)),
+          `${url}: right ${card.x + card.width} vs nav ${nav.x + nav.width}`,
+        ).toBeLessThanOrEqual(1);
+      }
+    });
+  }
 });

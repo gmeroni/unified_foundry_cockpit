@@ -452,12 +452,16 @@ so the cap buys it nothing and costs it axis; a field whose labels are local to
 their marks takes the full width. Capping a time axis at 1800 on a 3440 screen
 defeats the point.
 
-**An editable Gantt takes the width.** The Project Planning board keeps its left
-edge on the frame (so `wordmark.left === h1.left` still holds) and bleeds to the
-viewport's right gutter: ~1616px at 1920, ~2930px at 3440, against the shell's
-1480/1800. It is CSS only, in `src/features/timelines/timelines.css`, at the (0,4,0)
-specificity `scripts/specificity.test.mjs` records. Every other page keeps the
-cap.
+**Project Planning fills the nav's frame, and no more.** On every Project Planning
+route (the boards index, the portfolio, a board with its panel closed, open or
+expanded, settings) the page's outer left and right edges sit on the top nav pill's,
+at every width. Below 2560 the shell already does this. From 2560 it caps non-grid
+children at 1800, which left the boards index 750px short of the nav at 3440; Project
+Planning lifts that cap in `src/features/timelines/timelines.css`, at the (0,4,0)
+specificity `scripts/specificity.test.mjs` records. The Gantt used to bleed past the
+nav's right edge (+220px at 1920, +380px at 3440) to take every pixel. The user's
+decision on 2026-12-26 is that content edges match the nav, which costs the Gantt its
+right-gutter bleed; it keeps the whole frame instead. Other pages keep the 1800 cap.
 
 ### The ultrawide dividend is not always an axis
 

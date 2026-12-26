@@ -241,3 +241,11 @@ export function buildHistory(
   }
   return { items, edges, laneCount };
 }
+
+/** Lane 0's x, and the distance between lanes (4 px grid). */
+export const LANE_X0 = 20;
+export const LANE_PITCH = 24;
+
+/** The gutter the rows leave for the graph: its lanes plus 28 px of air on the right. */
+export const gutterFor = (laneCount: number): number =>
+  LANE_X0 + Math.max(0, laneCount - 1) * LANE_PITCH + 28;
