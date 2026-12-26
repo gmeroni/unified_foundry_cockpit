@@ -430,15 +430,26 @@ instrument.
 > stops being readable around 1600–1800px, because the eye has to travel from a
 > sticky row label to a trailing total.
 
-`.layout` — content, then a rail at 1400, then a wider rail at 2560 with content
-capped at 1800. **The frame never depends on what a page holds**: at 2560+ every
-route takes the wide frame (`--page-wide`) and anything that is not a two-region
-grid caps at 1800 and aligns left, leaving the right empty. It used to widen
-only for a page containing `.layout`, so Data & Settings and
-the plans loading state rendered 752px narrower and 376px further right than
-the page before them (docs/audits/2026-12-layout-alignment-audit.md). `.band__cols` — copy left, figures right, same 1800 cap, for any
-band **outside** `.layout` that holds a table. `.meas` — 1240, for a reference
-table, because a token table is not a data grid.
+**One rule: content edges equal the nav edges, on every route at every width.** The
+frame is the top nav pill's box (`--page-max` to 2559, `--page-wide` from 2560) and
+every card, band and panel spans it edge to edge, with the wordmark's left and the h1's
+left still matching. **The frame belongs to cards; the 1800 measure belongs to rows.** A
+data table or row grid inside a card stops at `--page-col` (1800) and aligns left, so the
+card's surface and keyline run to the frame's edge and the empty area sits inside the
+card, to the table's right. The cap only binds from about 2560; below that the frame is
+narrower than 1800 and tables fill the card. A time axis is not a table: the Gantt and
+the roadmap field fill their card. Text keeps its own measure inside the card (paragraph
+`max-width` in `ch`, form field widths).
+
+The 1800 cap that used to shorten the whole page from 2560, and the Gantt's bleed past
+the nav's right edge (+220px at 1920, +380px at 3440), are retired by the user's decision
+on 2026-12-26. `.layout` — content, then a rail at 1400, then a wider rail at 2560 with
+the content column's rows held at 1800 — spends the frame as two regions.
+`.band__cols` — copy left, figures right, for any band **outside** `.layout` that holds
+a table; its table caps at 1800 inside the band. `.meas` — a stack of panels on a
+reference page (Planning settings): the panels span the frame, their fields keep their
+own widths. The frame never depends on what a page holds
+(docs/audits/2026-12-layout-alignment-audit.md).
 
 **"Copy left, figures right" undercounts the band by two slots.** All three
 mockups put a third thing in the left column — tags on Capacity, a quarter
@@ -450,18 +461,7 @@ screen described one screen.
 **The 1800 cap is about ROWS.** A gantt's label sits directly above its own mark,
 so the cap buys it nothing and costs it axis; a field whose labels are local to
 their marks takes the full width. Capping a time axis at 1800 on a 3440 screen
-defeats the point.
-
-**Project Planning fills the nav's frame, and no more.** On every Project Planning
-route (the boards index, the portfolio, a board with its panel closed, open or
-expanded, settings) the page's outer left and right edges sit on the top nav pill's,
-at every width. Below 2560 the shell already does this. From 2560 it caps non-grid
-children at 1800, which left the boards index 750px short of the nav at 3440; Project
-Planning lifts that cap in `src/features/timelines/timelines.css`, at the (0,4,0)
-specificity `scripts/specificity.test.mjs` records. The Gantt used to bleed past the
-nav's right edge (+220px at 1920, +380px at 3440) to take every pixel. The user's
-decision on 2026-12-26 is that content edges match the nav, which costs the Gantt its
-right-gutter bleed; it keeps the whole frame instead. Other pages keep the 1800 cap.
+defeats the point. The cap now lives on the table inside the card, never on the card.
 
 ### The ultrawide dividend is not always an axis
 
@@ -544,9 +544,8 @@ finishes_. One such landmark hid 378 pairs per theme for a day.
 
 The nav box is identical on every screen at every width — chrome that changes
 between screens reads as a different site, which is a worse failure than an
-imperfect seam on one page. A page whose body is narrower than the frame (the
-plans settings measure, any page at 2560+) keeps a full-width nav, and its body
-starts at the same left edge as every other page.
+imperfect seam on one page. Every page's cards span the frame the nav spans, and start at the
+same left edge as every other page.
 Nothing in the nav may depend on the route _within a workspace_. The bar shows
 one workspace's links at a time — Financials (Team, Quotations, Roadmap,
 Contracting, Settings) or Planning (Delivery Monitor, Project Planning,

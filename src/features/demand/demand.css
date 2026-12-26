@@ -357,8 +357,8 @@
    fixed layout, no horizontal scroll — with Role 240 + Rate 96 + Avg 64
    fixed, and a year-crossing horizon makes twelve months ordinary. Beside a
    400px rail at 1460 that left ~46px a month and the FTE values clipped;
-   stacked, the same twelve get ~85px. From 2560 the shared rule holds the
-   content at --page-col and there is room for both.
+   stacked, the same twelve get ~85px. From 2560 the card spans the frame, its table holds at --page-col
+   (styles/app.css) and there is room for both.
 
    COUNTED: app.css's `.layout` inside `@media (min-width: 1400px)` is
    (0,1,0); this is (0,2,0), so it wins without leaning on source order. */

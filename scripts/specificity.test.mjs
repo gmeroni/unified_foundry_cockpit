@@ -201,22 +201,14 @@ describe('a selector with two or more :not()/:is()/:has() states its weight', ()
   });
 });
 
-describe('Project Planning pages out-weigh the shell’s ultrawide cap', () => {
-  it('overrides `.shell__content > :not(.layout):not(.meas)` (0,3,0) with (0,4,0)', () => {
-    // The shell caps every non-grid child at --page-col from 2560px. Project Planning
-    // lifts it so its pages fill the nav's frame (timelines.css, "THE PAGE FILLS THE
-    // NAV'S FRAME"). A three-class override TIES at (0,3,0) and loses or wins by sheet
-    // order, so the weight is written down here and checked against both files.
-    const cap = specificity('.shell__content > :not(.layout):not(.meas)');
-    const page = specificity('.tl-root .tl-main > .tl-root.tl-page');
-    expect(cap).toEqual([0, 3, 0]);
-    expect(page).toEqual([0, 4, 0]);
-    expect(page[1]).toBeGreaterThan(cap[1]);
-
-    const css = readFileSync(join(ROOT, 'src/features/timelines/timelines.css'), 'utf8');
-    expect(css).toContain('.tl-root .tl-main > .tl-root.tl-page');
-    expect(css).toContain('(0,4,0)');
-    // The bleed is gone: nothing widens a page past the content box.
-    expect(css).not.toContain('100vw - var(--page-max)');
+describe('the shell no longer caps direct children', () => {
+  it('has no --page-col rule in AppShell.css, so no view needs an out-weighing override', () => {
+    // The 2560px cap `.shell__content > :not(.layout):not(.meas)` (0,3,0) is retired
+    // (DESIGN.md, "Layout", 2026-12-26): cards span the nav's frame and only tables inside
+    // them cap at --page-col (styles/app.css). A view that wants the frame needs no override.
+    const shell = readFileSync(join(ROOT, 'src/components/AppShell.css'), 'utf8');
+    expect(shell).not.toMatch(/max-width:\s*var\(--page-col\)/);
+    const app = readFileSync(join(ROOT, 'src/styles/app.css'), 'utf8');
+    expect(app).toContain(".shell__content :is(table, [role='table'], [role='grid'])");
   });
 });

@@ -76,8 +76,8 @@
    shrink-wrapped to its widest open panel — 680px of a 946px track with only
    the Work Order registry open, 1172 of 1240 at 3440 with two open — and
    changed width as panels opened and closed. Here it is a direct child of
-   `.shell__content` and fills it; at 2560+ AppShell.css caps it at
-   --page-col and aligns it left, like the hero and the band.
+   `.shell__content` and fills it, like the hero and the band; its tables cap at
+   --page-col inside the panels (styles/app.css).
    /plans/settings still takes `.meas data-col` for its one panel, and this
    rule is the stack only. */
 .data-col {

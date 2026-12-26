@@ -453,10 +453,13 @@
  *   1480-2559    1480 centred. Unchanged from today, deliberately: every view
  *                is tuned for this measure and widening them was not the job.
  *   2560 and up  the container (and the nav) is --page-wide (2680), always. The
- *                `.layout` grid spends it on a content column and a rail;
- *                everything else caps at --page-col (1800) and aligns LEFT, so
- *                every page starts at the wordmark's edge and the space on the
- *                right of a one-column page is simply empty.
+ *                `.layout` grid spends it on a content column and a rail.
+ *                EVERY direct child fills the frame, so every card, band and
+ *                panel ends where the nav does (2026-12-26). The 1800 cap that
+ *                used to shorten them is retired from the card and kept on
+ *                the rows: a table inside a card stops at --page-col and
+ *                aligns left (styles/app.css), so the empty space sits
+ *                inside the card, to the table's right.
  *
  * ONE FRAME, NOT ONE PER PAGE. The container used to be sized to what the page
  * contained (`:has(.layout)` -> 2680, else 1928), and the nav followed it, so a
@@ -464,8 +467,8 @@
  * and 376px further right at 3440 than the Team page, and the nav jumped when
  * you moved between them. A frame that depends on the page's contents is a
  * frame that changes between pages. Width past 1800 becomes a rail or it
- * becomes empty space on the right; it never becomes a wider grid and it never
- * moves the left edge. The nav reads the same value (`--nav-cap`, above).
+ * becomes empty space inside a card; it never becomes a wider table and it
+ * never moves the left edge. The nav reads the same value (`--nav-cap`, above).
  *
  * `.layout` IS STILL THE ONLY WAY TO SPEND THE WIDTH. It is defined in
  * styles/app.css and declared by the Team, Quotations, Contract and
@@ -482,25 +485,6 @@
 @media (min-width: 2560px) {
   .shell__content {
     max-width: var(--page-wide);
-  }
-
-  /* Anything that is NOT the region grid is a column of rows and owes the cap.
-     `.meas` is excluded as well as `.layout` because it is ALREADY a cap and a
-     narrower one: a view that has stated its own measure has answered the
-     question already.
-
-     THIS SELECTOR IS (0,3,0): .shell__content + :not(.layout) + :not(.meas).
-     `:not(a):not(b)` SUMS its arguments, so it is not (0,1,0). An override
-     from a view sheet needs four classes or it loses silently and renders
-     identically to no override; `scripts/specificity.test.mjs` makes you write
-     the number down. */
-  .shell__content > :not(.layout):not(.meas) {
-    max-width: var(--page-col);
-    /* `0 auto`, NOT `auto`. The nav is --page-wide and the region grid starts
-       at the gutter, so centring a non-grid child puts its left edge hundreds
-       of pixels right of the wordmark. Everything shares the left edge; only
-       the right edge differs, because only the grid has a rail. */
-    margin-inline: 0 auto;
   }
 }
 

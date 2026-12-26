@@ -790,31 +790,11 @@
   min-block-size: 480px;
 }
 
-/* THE PAGE FILLS THE NAV'S FRAME, ON EVERY WIDTH. The top nav is as wide as the shell's
-   content box (--page-max to 2559, --page-wide from 2560). Below 2560 a page fills that
-   box with no help. From 2560 the shell caps every non-grid child at --page-col (1800)
-   and left-aligns it (AppShell.css), which left the boards index, the portfolio and the
-   settings page 750px short of the nav's right edge at 3440. Project Planning is tables
-   and a time axis, not a column of rows to read across, so it lifts that cap and its
-   outer edges land on the nav pill's at every width, panel closed, open or expanded.
-
-   This replaces a rule that bled the board PAST the nav's right edge (+220px at 1920,
-   +380px at 3440). Decided 2026-12-26: content edges match the nav, and the Gantt gives
-   up its right gutter.
-
-   THE RULE IS ON `.tl-page`, NOT `.tl-board`. The DOM is main.shell__content.tl-main >
-   div.tl-root.tl-page (app/(timelines)/timelines-root.tsx) > the page, so the wrapper is
-   what the shell caps.
-
-   SPECIFICITY (0,4,0): .tl-root + .tl-main + .tl-root + .tl-page. The shell's cap
-   `.shell__content > :not(.layout):not(.meas)` is (0,3,0), and a three-class override
-   ties on weight and the source order of two sheets decides; see
-   scripts/specificity.test.mjs. */
-@media (min-width: 2560px) {
-  .tl-root .tl-main > .tl-root.tl-page {
-    max-inline-size: none;
-  }
-}
+/* THE PAGE FILLS THE NAV'S FRAME on every width, with no rule of its own: the shell no
+   longer caps its children (AppShell.css), so `.tl-page` spans the content box the nav
+   spans. The boards index and settings tables cap at --page-col inside their full-width
+   cards (styles/app.css); the Gantt is a time axis, not a table, and fills its card.
+   Decided 2026-12-26; the board's old bleed past the nav's right edge is gone. */
 
 .tl-root .tl-board > * {
   flex: none;
