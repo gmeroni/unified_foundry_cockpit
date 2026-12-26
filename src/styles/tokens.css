@@ -448,7 +448,8 @@
    *                  1480 is the incumbent value every view is already tuned
    *                  for, kept on purpose — this change is about there being
    *                  ONE of them, not about picking a new one.
-   *   --page-col     the cap on a column of ROWS once width is reclaimed.
+   *   --page-col     the cap on a TABLE or row grid inside a card (2026-12-26: it
+   *                  no longer caps the card, which spans the nav's frame).
    *                  DESIGN.md: a grid stops being readable somewhere around
    *                  1600–1800 because the eye has to travel from a sticky row
    *                  label to a trailing total. It is a fact about rows, which

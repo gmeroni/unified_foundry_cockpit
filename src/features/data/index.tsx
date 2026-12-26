@@ -37,10 +37,9 @@
 // cannot disagree with each other. The panels take the model and the store;
 // they count nothing themselves.
 //
-// NOT `.meas` AND NOT `.layout`: a plain column, so at 2560+ it caps at
-// --page-col and aligns left by `.shell__content > :not(.layout):not(.meas)`,
-// exactly like the hero and the band above it — one left edge and one right
-// edge for all three.
+// NOT `.meas` AND NOT `.layout`: a plain column, so it fills the nav's
+// frame like the hero and the band above it — one left edge and one right edge for
+// all three. Its tables cap at --page-col inside their panels (styles/app.css).
 //
 // `.page-inset` ON EVERY DIRECT CHILD BELOW THE HERO, which is what holds
 // `wordmark.left === h1.left`: the hero is a card with a keyline and sp-4 of

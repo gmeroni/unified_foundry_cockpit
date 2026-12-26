@@ -334,8 +334,8 @@ export function Roadmap() {
       </section>
 
       {/* A DIRECT CHILD OF THE PAGE CONTAINER, AND IT HAS TO BE. AppShell.css
-          caps every direct child that is not `.layout` at `--page-col` on an
-          ultrawide, so wrapping this grid in the soft band that heads it would
+          once capped every direct child that is not `.layout` at `--page-col` on an
+          ultrawide (retired 2026-12-26), and wrapping this grid in the soft band that heads it would
           hand the cap straight back and the rail would never leave the column.
           The seam the band would have drawn is `.rm-close`'s own keyline. */}
       <div className="layout page-inset rm-close">

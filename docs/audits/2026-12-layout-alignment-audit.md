@@ -3,6 +3,8 @@
 Scope: why the app "shifts" when going to Delivery plans, and why Data & Settings "is aligned completely differently".
 Measured, not read. No fixes made. No project or client names in this file.
 
+> **Superseded 2026-12-26 (P2 and the 1800 cap).** The user decided that content edges equal the nav edges on every route: the shell's 1800 cap on direct children is gone, cards span the frame, and only tables inside a card cap at 1800 (DESIGN.md, "Layout"). The cap described below is history.
+
 ## Method
 
 - Production build already in `.next` (blank DB), served with `next start -H 127.0.0.1` on the e2e port 5273 through Playwright's webServer (in-memory PGlite, invented Auth0 env), signed in as the seeded editor.

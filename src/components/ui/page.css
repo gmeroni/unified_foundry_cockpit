@@ -44,9 +44,8 @@
 /* Vertical rhythm between page blocks                                     */
 /* ---------------------------------------------------------------------- */
 /* MARGIN AND NOT A FLEX GAP, because a view returns a FRAGMENT:
-   `.shell__content > :not(.layout):not(.meas)` is a
-   direct-child selector, so a wrapper <section> would absorb it and cap the
-   rail grid at 1800 on a 3440 screen.
+   the sibling selector below is a direct-child selector, so a wrapper
+   <section> would absorb it.
    ONE DIRECTION ONLY — a trailing margin on the hero AND a leading one on the
    band is two gaps where the layout asks for one. Space FLOWS where type
    steps, so this is the same 2.2vw clamp the page gutter uses.

@@ -223,10 +223,10 @@ h3 {
  *             a metre from the value it names. This is what `.data-view` takes
  *             instead of the 880 it used to invent for itself.
  *
- * `.layout` IS THE ONLY WAY TO SPEND THE ULTRAWIDE CONTAINER. At 2560+ the
- * container and the nav are --page-wide on every route (AppShell.css); a page
- * with a `.layout` spends it, and every other direct child caps at --page-col
- * and aligns left.
+ * EVERY DIRECT CHILD FILLS THE FRAME. At 2560+ the container and the nav are
+ * --page-wide on every route (AppShell.css); a page with a `.layout` spends it
+ * on a rail, and every other card or band spans it too. Only tables inside a
+ * card cap at --page-col and align left (the rule below).
  *
  * 1400 AND 2560 ARE LITERALS AND HAVE TO BE. A custom property cannot appear
  * in a media query's condition, so the breakpoints live where they are used.
@@ -290,13 +290,22 @@ h3 {
   top: calc(var(--nav-dock) + var(--sp-3));
 }
 
-/* LEFT-ALIGNED, NOT CENTRED. The wordmark and the h1 sit on the container's
-   left edge at every width, and a measure centred inside a wider column put the
-   Data page's panels left of or right of that edge depending on the width.
-   Every page starts at the same left edge; the cap only shortens the right. */
+/* THE FRAME BELONGS TO CARDS, THE 1800 MEASURE TO ROWS (decided 2026-12-26). Every card,
+   band and panel spans the nav pill's frame edge to edge; a data table inside one stops
+   at --page-col and aligns LEFT, so the card's surface and keyline run to the frame edge
+   and the empty area sits inside the card, to the table's right. The cap only binds from
+   about 2560; below that the frame is narrower than 1800 and tables fill the card.
+   A time axis is not a table: the Gantt and the roadmap field are `[role=treegrid]` or
+   divs and are not capped. */
+.shell__content :is(table, [role='table'], [role='grid']) {
+  max-inline-size: var(--page-col);
+}
+
+/* `.meas` is a measure for a stack of panels on a reference page (Planning settings): the
+   panels are cards and span the frame, and what a reader sees at a readable width are the
+   fields and paragraphs inside them, so the wrapper itself no longer caps. */
 .meas {
-  max-width: 1240px;
-  margin-inline: 0 auto;
+  max-width: none;
 }
 
 /* ---- Tag / Badge: FOUR REGISTERS, and the base is one of them --------------

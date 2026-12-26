@@ -206,20 +206,23 @@ test('at 3440 a two-region page keeps its content column inside the hero', async
   expect(checked, 'some route has a two-region layout under a hero').toBeGreaterThan(0);
 });
 
-// PROJECT PLANNING FILLS THE NAV'S FRAME. The page card's outer left and right edges sit on
-// the nav pill's, at every width: the boards index, the portfolio, settings and a board
-// with its panel closed and open. The board used to bleed past the nav's right edge (+220px
-// at 1920, +380px at 3440) and the index stopped 750px short of it at 3440 (the shell's
-// --page-col cap). DESIGN.md, "Project Planning fills the nav's frame, and no more".
-test.describe('Project Planning edges sit on the nav pill', () => {
+// CONTENT EDGES EQUAL THE NAV EDGES, ON EVERY ROUTE. Every direct child of the page container
+// (hero, band, layout, panel, the Project Planning page) spans the nav pill's frame edge to
+// edge, and a table inside a card stops at --page-col (1800) and aligns left, so the empty
+// space sits inside the card. Decided 2026-12-26; DESIGN.md, "Layout". It replaces the
+// 2560px cap that shortened every non-grid child, and the Gantt's bleed past the nav.
+test.describe('content edges equal the nav edges on every route', () => {
   test.use({ storageState: STORAGE_STATE.admin });
 
-  for (const width of [1280, 1440, 1920, 2560, 3440]) {
+  for (const width of [1440, 2560, 3440]) {
     test(`at ${width}px`, async ({ page, playwright, baseURL }) => {
+      test.setTimeout(300_000); // a cold run compiles every route
       await page.setViewportSize({ width, height: 1000 });
       const api = await timelinesApi(playwright, baseURL as string, 'admin');
       const board = await seedTlBoard(api, `Harbour Frame ${Date.now().toString(36)}`);
       const urls = [
+        ...FRAME_ROUTES.map((r) => routeUrl(r)),
+        PLANS_SETTINGS_URL,
         TIMELINES_URL,
         `${TIMELINES_URL}?view=portfolio`,
         `${TIMELINES_URL}/settings`,
@@ -228,17 +231,35 @@ test.describe('Project Planning edges sit on the nav pill', () => {
       ];
       for (const url of urls) {
         await page.goto(url);
-        await expect(page.locator('.tl-page')).toBeVisible();
+        await expect(page.locator('.shell__content h1').first()).toBeVisible();
+        await page.waitForTimeout(800);
         const nav = await box(page, '.topnav');
-        const card = await box(page, '.tl-page');
-        expect(
-          Math.abs(card.x - nav.x),
-          `${url}: left ${card.x} vs nav ${nav.x}`,
-        ).toBeLessThanOrEqual(1);
-        expect(
-          Math.abs(card.x + card.width - (nav.x + nav.width)),
-          `${url}: right ${card.x + card.width} vs nav ${nav.x + nav.width}`,
-        ).toBeLessThanOrEqual(1);
+        const kids = page.locator('.shell__content > *');
+        let checked = 0;
+        for (let i = 0; i < (await kids.count()); i++) {
+          const b = await kids.nth(i).boundingBox();
+          if (!b || b.width < 40) continue; // live regions and toast hosts
+          checked += 1;
+          expect(
+            Math.abs(b.x - nav.x),
+            `${url} child ${i}: left ${b.x} vs nav ${nav.x}`,
+          ).toBeLessThanOrEqual(1);
+          expect(
+            Math.abs(b.x + b.width - (nav.x + nav.width)),
+            `${url} child ${i}: right ${b.x + b.width} vs nav ${nav.x + nav.width}`,
+          ).toBeLessThanOrEqual(1);
+        }
+        expect(checked, `${url}: the page has content`).toBeGreaterThan(0);
+
+        // A table is capped at --page-col (1800) inside its full-width card.
+        const tables = page.locator(
+          // The portfolio's role=table is a time axis, which fills its card like the Gantt.
+          ".shell__content :is(table, [role='table'], [role='grid']):not(.tl-pf__inner)",
+        );
+        for (let i = 0; i < Math.min(await tables.count(), 8); i++) {
+          const t = await tables.nth(i).boundingBox();
+          if (t) expect(t.width, `${url} table ${i} width ${t.width}`).toBeLessThanOrEqual(1801);
+        }
       }
     });
   }

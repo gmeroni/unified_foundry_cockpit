@@ -52,7 +52,8 @@
  * mark, so the cap buys it nothing and costs it axis; a field whose labels are
  * local to their marks takes the full width."
  *
- * WHAT IT IS OVERRIDING. AppShell.css caps every direct child of the page
+ * WHAT IT WAS OVERRIDING (the shell cap is retired, 2026-12-26; the field still fills
+ * its card because it is a time axis, not a table). AppShell.css capped every direct child of the page
  * container that is not `.layout` or `.meas` at `--page-col` (1800) once the
  * page declares a second region, which this one does — so above 2560 the
  * field stopped 880px short of the closing table beneath it. Left edges still
