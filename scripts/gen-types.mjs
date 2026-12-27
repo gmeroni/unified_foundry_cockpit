@@ -141,7 +141,7 @@ const camel = (s) =>
     .join('');
 
 function domainModule({ columns, fundingSources }) {
-  const union = fundingSources.map((s) => `'${s.replace(/'/g, "\\'")}'`);
+  const union = fundingSources.map((s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`);
 
   const rateKeys = columns.rate_config
     .filter((c) => c.column_name !== 'id' && c.data_type !== 'text')

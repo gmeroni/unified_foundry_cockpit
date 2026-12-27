@@ -48,6 +48,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import {
   handleStateRequest,
   INTERNAL_ERROR,
+  EMPTY_WRITE_REFUSED,
   INVALID_SNAPSHOT,
   RETRY_AFTER_SECONDS,
   ROUTE,
@@ -338,6 +339,213 @@ describe('PUT /api/state inside a write scope', () => {
     data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
     const res = await scoped(data, revision, { ...ALL_EDIT, roadmap: 'none' });
     expect(res.status).toBe(200);
+  });
+
+  // AN If-Match AHEAD OF THE STORE. The basis the change is measured against is
+  // the one read here; a basis the store has not reached yet was never measured,
+  // so it is answered like a behind one -- 409, adopt, retry -- and never written.
+  it('refuses an If-Match AHEAD of the store with a 409, and never writes', async () => {
+    const { data, revision } = await store.read();
+    const writes: unknown[] = [];
+    const recording: StateStoreSurface = {
+      has: () => store.has(),
+      read: () => store.read(),
+      revision: () => store.revision(),
+      write: (d, e) => {
+        writes.push(e);
+        return store.write(d, e);
+      },
+    };
+    data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
+    const res = await handleStateRequest(
+      opened(recording),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(revision + 1) },
+        body: JSON.stringify(data),
+      }),
+      { mayAutoSeed: EMBEDDED, writeScope: TEAM_ONLY },
+    );
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { revision: number; expected: number };
+    expect(body).toMatchObject({ revision, expected: revision + 1 });
+    expect(writes).toEqual([]);
+    expect(await store.revision()).toBe(revision);
+  });
+
+  it('refuses an ahead If-Match even when a concurrent save makes it current before the write', async () => {
+    // THE RACE, MADE DETERMINISTIC. This store's read() returns the snapshot at
+    // R and then lets someone else's in-scope save commit R+1 before the handler
+    // reaches write(). An out-of-scope change sent with If-Match R+1 would then
+    // pass the store's own revision check -- the scope diff, measured against R,
+    // would never have run on it.
+    const before = await store.read();
+    const racing: StateStoreSurface = {
+      has: () => store.has(),
+      read: async () => {
+        const snap = await store.read();
+        await store.write(snap.data, snap.revision);
+        return snap;
+      },
+      revision: () => store.revision(),
+      write: (d, e) => store.write(d, e),
+    };
+    const hostile = structuredClone(before.data);
+    hostile.rateConfig = {
+      ...hostile.rateConfig,
+      baselineRate: hostile.rateConfig.baselineRate + 100,
+    };
+    const res = await handleStateRequest(
+      opened(racing),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(before.revision + 1) },
+        body: JSON.stringify(hostile),
+      }),
+      { mayAutoSeed: EMBEDDED, writeScope: TEAM_ONLY },
+    );
+    expect(res.status).toBe(409);
+    expect((await store.read()).data.rateConfig).toEqual(before.data.rateConfig);
+  });
+});
+
+describe('PUT /api/state that would empty the dataset', () => {
+  /** Every collection a snapshot write stores, emptied; the scalars kept. */
+  const emptied = (from: AppState): AppState => ({
+    ...from,
+    skillProfiles: [],
+    resources: [],
+    allocations: [],
+    resourceQuarters: [],
+    projects: [],
+    estimateRows: [],
+    estimates: [],
+    sows: [],
+    businessDayOverrides: [],
+    projectNames: [],
+    planLinks: [],
+  });
+
+  it('refuses to replace a present dataset with an empty one, and writes nothing', async () => {
+    const before = await store.read();
+    const res = await put(emptied(before.data), before.revision);
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { error: string };
+    expect(body.error).toBe(EMPTY_WRITE_REFUSED);
+    expect(await store.revision()).toBe(before.revision);
+    expect((await store.read()).data.projects).toHaveLength(before.data.projects.length);
+  });
+
+  it('refuses it for an editor of every page too', async () => {
+    const before = await store.read();
+    const res = await handleStateRequest(
+      opened(store),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(emptied(before.data)),
+      }),
+      { mayAutoSeed: EMBEDDED, writeScope: ALL_EDIT },
+    );
+    expect(res.status).toBe(400);
+    expect(await store.revision()).toBe(before.revision);
+  });
+
+  it('still lets an empty snapshot CREATE a store that has none', async () => {
+    const writes: unknown[] = [];
+    const absent: StateStoreSurface = {
+      has: () => Promise.resolve(false),
+      read: () => Promise.reject(new Error('read() must not be reached')),
+      revision: () => Promise.resolve(0),
+      write: (d) => {
+        writes.push(d);
+        return Promise.resolve(1);
+      },
+    };
+    const res = await handleStateRequest(
+      opened(absent),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(emptied(seedState())),
+      }),
+      { mayAutoSeed: EMBEDDED },
+    );
+    expect(res.status).toBe(200);
+    expect(writes).toHaveLength(1);
+  });
+
+  it('still accepts a write that removes some rows but not all', async () => {
+    const { data, revision } = await store.read();
+    data.allocations = data.allocations.slice(1);
+    expect((await put(data, revision)).status).toBe(200);
+  });
+});
+
+describe('the audit line a successful write leaves', () => {
+  let info: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    info = vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    info.mockRestore();
+  });
+
+  const writeAs = (data: AppState, ifMatch: number, actor?: string) =>
+    handleStateRequest(
+      opened(store),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'If-Match': String(ifMatch) },
+        body: JSON.stringify(data),
+      }),
+      { mayAutoSeed: EMBEDDED, actor },
+    );
+
+  /** The entries logged, parsed from the one structured line format. */
+  const entries = () =>
+    info.mock.calls
+      .map((args: unknown[]) => String(args[0]))
+      .filter((line: string) => line.startsWith('[state] write '))
+      .map((line: string) => JSON.parse(line.slice('[state] write '.length)) as AuditEntry);
+  type AuditEntry = {
+    event: string;
+    revision: number;
+    basis: number;
+    sub: string | null;
+    units: string[];
+    exact: boolean;
+  };
+
+  it('names the revision, the actor and what changed, in one line', async () => {
+    const { data, revision } = await store.read();
+    data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
+    const res = await writeAs(data, revision, 'test|actor-1');
+    expect(res.status).toBe(200);
+    expect(entries()).toEqual([
+      {
+        event: 'state-write',
+        revision: revision + 1,
+        basis: revision,
+        sub: 'test|actor-1',
+        units: ['the rate card'],
+        exact: true,
+      },
+    ]);
+  });
+
+  it('logs nothing for a write that was refused', async () => {
+    const { data, revision } = await store.read();
+    await put(data, revision);
+    info.mockClear();
+    expect((await writeAs(data, revision, 'test|actor-1')).status).toBe(409);
+    expect(entries()).toEqual([]);
+  });
+
+  it('says null for the actor when an embedded caller names none', async () => {
+    const { data, revision } = await store.read();
+    await writeAs(data, revision);
+    expect(entries()[0]?.sub).toBeNull();
   });
 });
 

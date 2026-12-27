@@ -408,7 +408,7 @@ export interface TlChange {
   at: IsoInstant;
   /** The opId of the batch, so a client can skip its own echoes. */
   opId: string;
-  /** app_user sub; the activity view resolves it to a display name. */
+  /** Opaque per-person id (an HMAC of the app_user sub, never the sub); only for grouping. */
   actor: string | null;
   entity: TlEntity;
   entityId: string;

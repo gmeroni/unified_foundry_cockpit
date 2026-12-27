@@ -52,6 +52,7 @@ import { argv, env, exit, stderr, stdout } from 'node:process';
 // STATIC, RELATIVE, WITH THE `.ts` EXTENSION, as scripts/role.mjs does: an
 // absolute Windows path handed to the ESM loader is refused.
 import { openDb } from '../db/pg.ts';
+import { confirmWrite } from './confirm-write.mjs';
 import { executeEmailTopUp, planEmailTopUp } from '../db/personEmail.ts';
 import {
   buildReport,
@@ -63,7 +64,7 @@ import {
 
 const USAGE = `Usage:
   node scripts/timelines-import.mjs --file <projects.json> [--dry-run] [--replace] [--force]
-                                    [--env-file <path>] [--verbose]
+                                    [--env-file <path>] [--verbose] [--yes]
   node scripts/timelines-import.mjs --file <projects.json> --emails-only [--dry-run]
                                     [--env-file <path>] [--verbose]
 
@@ -72,10 +73,12 @@ const USAGE = `Usage:
   --force     accept a file that does not look like the live export; in replace
               mode, delete boards even if someone edited them in the app
   --env-file  read DATABASE_URL (and friends) from this file; never printed
+  --yes       skip the y/N prompt before a real write (the target is still printed)
   --verbose   print every warning, not only the counts per category
   --emails-only  import only owners' work emails, for people already in the store;
               never overwrites a stored address, never prints one
 
+A real run prints its target database and needs a y at the prompt (or --yes).
 A real run needs DATABASE_URL. Without it, only --dry-run works, against a
 throwaway in-memory database.
 `;
@@ -172,6 +175,10 @@ async function main() {
   );
   stdout.write(`${formatReport(buildReport(plan), { messages: hasFlag('verbose') })}\n\n`);
 
+  if (!dryRun && databaseUrl !== undefined) {
+    // A real run against a configured database: show the target, need a yes.
+    if (!(await confirmWrite({ url: databaseUrl, yes: hasFlag('yes') }))) exit(1);
+  }
   const db = await openDb({ databaseUrl, dataDir });
   try {
     const result = await executeImport(db, plan, {
@@ -219,6 +226,10 @@ async function importEmails(data, { dryRun, target, databaseUrl, dataDir }) {
       `warnings: ${plan.warnings.length}.\n`,
   );
   if (hasFlag('verbose')) for (const w of plan.warnings) stdout.write(`  - ${w.message}\n`);
+  if (!dryRun && databaseUrl !== undefined) {
+    // A real run against a configured database: show the target, need a yes.
+    if (!(await confirmWrite({ url: databaseUrl, yes: hasFlag('yes') }))) exit(1);
+  }
   const db = await openDb({ databaseUrl, dataDir });
   try {
     const out = await executeEmailTopUp(db, plan, { now: new Date().toISOString(), dryRun });

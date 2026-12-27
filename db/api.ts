@@ -5,6 +5,10 @@
 //   HEAD /api/state   200 (204 when empty) + `X-State-Revision`, no body
 //   PUT  /api/state   200 { ok, revision } + `X-State-Revision`
 //                     409 { error, revision, expected } when `If-Match` is stale
+//                     (for a write scope: when it is anything but the revision
+//                     the change was measured against, AHEAD included)
+//                     400 { error: EMPTY_WRITE_REFUSED } when the body would
+//                     replace a dataset that has rows with one that has none
 //                     503 { error } + `Retry-After` when the write lock is held
 //                     400 { error, details } when the body is not a snapshot
 //                     400 { error } for a constraint the SCHEMA refuses
@@ -55,9 +59,13 @@ import {
   isStaleSchemaError,
 } from './store.ts';
 import type { StateStore } from './store.ts';
+import { StaleRevisionError } from './store.ts';
 import { parseSnapshot } from './wire.ts';
+import { APP_STATE_COLLECTIONS } from '../src/domain/generated.ts';
 import type { PageGrants } from '../src/domain/pages.ts';
+import type { AppState } from '../src/domain/types.ts';
 import {
+  type ChangeUnit,
   changeUnits,
   editsEverySnapshotPage,
   refusalSentence,
@@ -204,6 +212,79 @@ export const INVALID_SNAPSHOT =
   '`details` lists what has to change.';
 
 /**
+ * What a 400 says when a write would leave the dataset with no rows at all.
+ *
+ * WHY A SNAPSHOT SAVE CAN DO THAT. `writeSnapshot` (db/snapshot.ts) deletes every
+ * table in CLEAR_ORDER and re-inserts from the body, and db/wire.ts accepts an
+ * array of length 0 for every collection -- so one PUT with every collection
+ * emptied deletes every project, estimate, SOW and person, and the only way back
+ * is a point-in-time restore. No screen of this app empties the whole dataset;
+ * a body that does is a broken tab or a hand-built request, and either way it is
+ * refused rather than trusted. A deliberate wipe is a database operation.
+ *
+ * CREATING FROM NOTHING STAYS ALLOWED: the check needs a stored snapshot that
+ * holds rows. A store with no snapshot, or one whose snapshot already has none,
+ * loses nothing to an empty body.
+ */
+export const EMPTY_WRITE_REFUSED =
+  'This save would delete every row of the dataset, so it was refused. Nothing was ' +
+  'saved. Reload the page to get the stored data back.';
+
+/**
+ * The collections a snapshot write STORES: every array on AppState except the
+ * two the Delivery Monitor writes through /api/monitor, which a snapshot save
+ * does not touch (db/snapshot.ts MONITOR_TABLES; src/state/pageOwnership.ts's
+ * header). Derived from APP_STATE_COLLECTIONS so a new collection counts the day
+ * it lands.
+ */
+const NOT_STORED_BY_A_SNAPSHOT_SAVE: ReadonlySet<string> = new Set(['tagRules', 'burnArchive']);
+const STORED_COLLECTIONS = APP_STATE_COLLECTIONS.filter(
+  (key) => !NOT_STORED_BY_A_SNAPSHOT_SAVE.has(key),
+);
+
+/** Does this snapshot hold at least one row in a collection a save stores? */
+function holdsRows(state: AppState): boolean {
+  return STORED_COLLECTIONS.some((key) => state[key].length > 0);
+}
+
+/**
+ * ONE STRUCTURED LINE PER SUCCESSFUL WRITE: the audit trail, without a schema
+ * change.
+ *
+ * Financials keeps no version history and no author column, so before this a
+ * write that destroyed data left nothing to say whose session sent it. The line
+ * names the revision written, the revision it was measured against, the actor's
+ * Auth0 `sub` (null for an embedded caller: tests, scripts), and the change as
+ * `changeUnits` names it -- category labels such as "the rate card", never a
+ * submitted value, so the log holds no client figures.
+ *
+ * `exact` says whether the units describe THIS write. They are measured against
+ * the snapshot read before the write; a conditional write cannot land on any
+ * other, but an unconditional one can if someone else committed in between, and
+ * then the line says so rather than attribute the wrong change.
+ *
+ * A LOG LINE IS NOT A RECORD. It lives as long as the platform keeps logs and can
+ * be lost; the durable version is a `state_write_log` row written inside the same
+ * transaction, which needs a migration and is left to one.
+ */
+function logWrite(
+  revision: number,
+  basis: number | null,
+  actor: string | undefined,
+  units: readonly ChangeUnit[] | null,
+): void {
+  const entry = {
+    event: 'state-write',
+    revision,
+    basis,
+    sub: actor ?? null,
+    units: units === null ? null : [...new Set(units.map((u) => u.what))],
+    exact: basis !== null && revision === basis + 1,
+  };
+  console.info(`[state] write ${JSON.stringify(entry)}`);
+}
+
+/**
  * THE SEED REFUSAL, RE-CHECKED PER REQUEST -- the same check, for the same
  * reason, as the one in `bootSnapshot` (server/state.ts).
  *
@@ -274,6 +355,7 @@ async function handle(
   request: Request,
   mayAutoSeed: boolean,
   writeScope: PageGrants | undefined,
+  actor: string | undefined,
 ): Promise<Response> {
   const [present, revision] = await Promise.all([store.has(), store.revision()]);
   refuseEmptyStore(present, mayAutoSeed);
@@ -322,6 +404,16 @@ async function handle(
       // store again.
       return jsonResponse(400, { error: INVALID_SNAPSHOT, details: parsed.errors }, revision);
     }
+    // THE STORED SNAPSHOT, READ ONCE. Three things below measure the body
+    // against it: the empty-dataset refusal, the write scope, and the audit
+    // line. It costs one snapshot read per save, which fires once per edit
+    // burst, against a write that deletes and re-inserts every table.
+    const stored = present ? await store.read() : undefined;
+
+    if (stored !== undefined && holdsRows(stored.data) && !holdsRows(parsed.data)) {
+      return jsonResponse(400, { error: EMPTY_WRITE_REFUSED }, stored.revision);
+    }
+
     // THE WRITE SCOPE. A person with edit on some pages only may change only
     // what those pages own (src/state/pageOwnership.ts has the table). Nothing
     // in the body says where it came from, so the check is on the CHANGE: the
@@ -332,25 +424,39 @@ async function handle(
     // write lock -- so the snapshot the change was measured against is the one
     // it replaces, or the write is a 409. An absent `If-Match` (an
     // unconditional write) becomes conditional on that same read.
+    //
+    // ANY OTHER `If-Match` IS A 409, AHEAD AS WELL AS BEHIND. The read above
+    // takes no lock, so a basis one revision ahead of it is not proof the client
+    // is behind: a concurrent save can commit that revision between this read
+    // and the write's lock, and a write conditional on it would then pass the
+    // store's check with a change nobody measured. So the only basis a scoped
+    // write may carry is the one that was diffed; anything else is answered
+    // like a stale one here, before the store is asked, and the client adopts
+    // the newer snapshot and tries again.
     let expected = ifMatch(request);
+    const units = stored === undefined ? null : changeUnits(stored.data, parsed.data);
     if (writeScope !== undefined && !editsEverySnapshotPage(writeScope)) {
-      if (!present) {
+      if (stored === undefined || units === null) {
         return scopeRefusal(
           'Creating the dataset needs edit access on every Financials page. Nothing was saved.',
           revision,
         );
       }
-      const stored = await store.read();
-      if (expected === undefined || expected === stored.revision) {
-        expected = stored.revision;
-        const refused = refusedUnits(changeUnits(stored.data, parsed.data), writeScope);
-        if (refused.length > 0) return scopeRefusal(refusalSentence(refused), stored.revision);
+      if (expected !== undefined && expected !== stored.revision) {
+        const stale = new StaleRevisionError(expected, stored.revision);
+        return jsonResponse(
+          409,
+          { error: stale.message, revision: stale.actual, expected: stale.expected },
+          stored.revision,
+        );
       }
-      // Otherwise the client is behind: the write below answers the usual 409
-      // and the client adopts the newer snapshot before it tries again.
+      expected = stored.revision;
+      const refused = refusedUnits(units, writeScope);
+      if (refused.length > 0) return scopeRefusal(refusalSentence(refused), stored.revision);
     }
     try {
       const revision = await store.write(parsed.data, expected);
+      logWrite(revision, stored?.revision ?? null, actor, units);
       return jsonResponse(200, { ok: true, revision }, revision);
     } catch (e) {
       // isStaleRevisionError, not `instanceof`: Next gives Server Components and
@@ -577,6 +683,7 @@ export async function handleStateRequest(
   {
     mayAutoSeed,
     writeScope,
+    actor,
   }: {
     mayAutoSeed: boolean;
     /**
@@ -585,10 +692,16 @@ export async function handleStateRequest(
      * and only embedded callers (tests, scripts) leave it out.
      */
     writeScope?: PageGrants;
+    /**
+     * The caller's Auth0 `sub`, named on the audit line every successful write
+     * logs. The route passes it for every signed-in caller; embedded callers
+     * leave it out and the line says null.
+     */
+    actor?: string;
   },
 ): Promise<Response> {
   try {
-    return await handle(await openStore(), request, mayAutoSeed, writeScope);
+    return await handle(await openStore(), request, mayAutoSeed, writeScope, actor);
   } catch (e) {
     const reference = failureReference();
     if (isEmptyStoreError(e)) {

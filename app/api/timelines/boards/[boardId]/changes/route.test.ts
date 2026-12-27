@@ -15,7 +15,12 @@ import { openMemoryDb, type PgDatabase } from '../../../../../../db/pg.ts';
 
 import { createBoard, applyBoardOps } from '../../../../../../db/timelinesOps.ts';
 import { touchPresence } from '../../../../../../db/timelinesPresence.ts';
-import { setLiveTimingForTests } from '../../../../../../server/timelines/live.ts';
+import {
+  MAX_HOLDS_PER_SUB,
+  holdsOpenForTests,
+  setLiveTimingForTests,
+} from '../../../../../../server/timelines/live.ts';
+import { MAX_TABS_PER_SUB } from '../../../../../../db/timelinesPresence.ts';
 import { presenceKey } from '../../../../../../src/domain/presence.ts';
 import type { TlBoardOp, TlRow } from '../../../../../../src/domain/timelines.ts';
 
@@ -438,6 +443,71 @@ describe('live sync and presence', () => {
     expect(out.ms).toBeLessThan(HOLD / 2);
     expect(out.body.live).toBe(false);
     expect(out.body.presence).toEqual([{ name: 'Viewer None', rowIds: [] }]);
+  });
+
+  it('caps held requests per person and answers past the cap at once', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    const ctl = new AbortController();
+    const open = (n: number) =>
+      GET(
+        new NextRequest(
+          `https://cockpit.test/api/timelines/boards/${id}/changes?since=${rev}&tab=tab-cap-${String(n).padStart(8, '0')}&wait=1`,
+          { signal: ctl.signal },
+        ),
+        { params: Promise.resolve({ boardId: id }) },
+      );
+    const held = Array.from({ length: MAX_HOLDS_PER_SUB }, (_, n) => open(n));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(holdsOpenForTests(READER.sub)).toBe(MAX_HOLDS_PER_SUB);
+    const t = Date.now();
+    const over = await open(99);
+    expect(Date.now() - t).toBeLessThan(HOLD / 2);
+    expect(await over.json()).toMatchObject({ changes: [], live: true });
+    expect(holdsOpenForTests(READER.sub)).toBe(MAX_HOLDS_PER_SUB);
+    ctl.abort();
+    await Promise.all(held);
+    expect(holdsOpenForTests(READER.sub)).toBe(0);
+  });
+
+  it('releases the hold slot after a normal timeout', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    await colleagueOn(id);
+    await timed(call(id, `?since=${rev}&tab=${MINE}&wait=1`));
+    expect(holdsOpenForTests(READER.sub)).toBe(0);
+  });
+
+  it('refuses presence for a new tab past the per-person tab bound', async () => {
+    const id = await newBoard();
+    const rev = await revOf(id);
+    for (let n = 0; n < MAX_TABS_PER_SUB; n++) {
+      await call(id, `?since=${rev}&tab=tab-bound-${String(n).padStart(6, '0')}`);
+    }
+    const out = await (await call(id, `?since=${rev}&tab=tab-bound-extra0001`)).json();
+    expect(out).toEqual({ rev, changes: [], reset: false, presence: [], live: false });
+    const rows = await db.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM tl_presence WHERE user_sub = $1',
+      [READER.sub],
+    );
+    expect(rows[0]!.n).toBe(MAX_TABS_PER_SUB);
+    // A tab already registered still refreshes.
+    const again = await call(id, `?since=${rev}&tab=tab-bound-000000`);
+    expect(again.status).toBe(200);
+  });
+
+  it('never puts an Auth0 sub in a change entry', async () => {
+    const id = await newBoard();
+    const r0 = await revOf(id);
+    await apply(id, [group('group-g1')]);
+    await apply(id, [group('group-g2', 2000)], 'auth0|other');
+    const body = await (await call(id, `?since=${r0}`)).json();
+    const text = JSON.stringify(body);
+    expect(text).not.toContain('auth0|');
+    const actors = body.changes.map((c: { actor: string }) => c.actor);
+    expect(actors[0]).toMatch(/^[0-9a-f]{24}$/);
+    expect(actors[1]).not.toBe(actors[0]);
   });
 
   for (const [name, query] of [
