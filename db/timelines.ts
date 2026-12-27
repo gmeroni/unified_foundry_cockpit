@@ -18,7 +18,8 @@
 // NO EMAILS IN A PLANNING PAYLOAD. The activity log names who made a change,
 // and app_user holds only an email as a display handle, so the name shown is
 // the part before the `@`, title-cased ("jane.doe@..." -> "Jane Doe"); the
-// address itself never leaves this file. A sub with no app_user row reads
+// address itself never leaves this file. Nor does the sub: a feed entry's
+// `actor` is `opaqueActorId`, an HMAC. A sub with no app_user row reads
 // "Former user", and a change with no actor (the importer) reads "Import".
 //
 // THE FEED NEVER SKIPS. A batch bumps `rev` by exactly one while it holds the
@@ -30,6 +31,7 @@
 // PORTABLE UNDER BARE NODE (db/portability.test.ts): relative `.ts` imports, no
 // enums, no parameter properties, no `@/` aliases.
 
+import { createHmac, randomBytes } from 'node:crypto';
 import type { Queryable } from './pg.ts';
 import type {
   DbTlArea,
@@ -235,13 +237,36 @@ export function changeFromDb(r: DbTlChange): TlChange {
     seq: r.seq,
     at: r.at,
     opId: typeof diff?.opId === 'string' ? diff.opId : '',
-    actor: r.actor,
+    actor: opaqueActorId(r.actor),
     entity: r.entity as TlEntity,
     entityId: r.entity_id,
     op: r.op as TlChange['op'],
     fields,
     after: diff?.after ?? null,
   };
+}
+
+let fallbackKey: Buffer | null = null;
+
+/**
+ * What a feed entry carries in `actor`: an HMAC of the Auth0 sub, never the sub
+ * itself (a sub could be email-shaped). It is stable per person, so the
+ * activity view can group one person's edits, and it cannot be reversed or
+ * matched against another system's ids. The key is derived from AUTH0_SECRET
+ * under a fixed label; with no secret (bare local dev) a per-process random key
+ * is used. The stored column keeps the sub.
+ */
+export function opaqueActorId(actor: string | null): string | null {
+  if (actor === null) return null;
+  const secret = process.env.AUTH0_SECRET;
+  let key: Buffer;
+  if (secret !== undefined && secret !== '') {
+    key = createHmac('sha256', secret).update('ufrm-tl-actor-id-v1').digest();
+  } else {
+    fallbackKey ??= randomBytes(32);
+    key = fallbackKey;
+  }
+  return createHmac('sha256', key).update(actor).digest('hex').slice(0, 24);
 }
 
 /**

@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { openMemoryDb, type PgDatabase } from './pg.ts';
 import { applyBoardOps, applyWorkspaceOps, createBoard, SAY } from './timelinesOps.ts';
-import { readActivity, readBoardPayload, readChanges } from './timelines.ts';
+import { opaqueActorId, readActivity, readBoardPayload, readChanges } from './timelines.ts';
 import {
   SESSION_GAP_MS,
   capturePayload,
@@ -196,7 +196,7 @@ describe('version capture', () => {
       rev: 0,
       rowCount: 0,
       reason: 'session',
-      actor: ACTOR,
+      actor: opaqueActorId(ACTOR),
       takenAt: at(0),
     });
   });
@@ -209,10 +209,10 @@ describe('version capture', () => {
     await apply(b, [group('group-g4', 4000)], { now: at(6 + SESSION_GAP_MS / 60_000 + 1) });
     const list = await versions(b);
     expect(list.map((v) => [v.rev, v.rowCount, v.actor])).toEqual([
-      [3, 3, ACTOR],
-      [2, 2, ACTOR],
-      [1, 1, OTHER],
-      [0, 0, ACTOR],
+      [3, 3, opaqueActorId(ACTOR)],
+      [2, 2, opaqueActorId(ACTOR)],
+      [1, 1, opaqueActorId(OTHER)],
+      [0, 0, opaqueActorId(ACTOR)],
     ]);
   });
 
@@ -776,7 +776,11 @@ describe('restoreBoardVersion', () => {
     const result = restored(await restore(b, versionA, { now: at(120) }));
     expect(result.undoVersionId).not.toBeNull();
     const list = await versions(b, at(121));
-    expect(list[0]).toMatchObject({ id: result.undoVersionId, reason: 'restore', actor: ACTOR });
+    expect(list[0]).toMatchObject({
+      id: result.undoVersionId,
+      reason: 'restore',
+      actor: opaqueActorId(ACTOR),
+    });
 
     const undo = restored(await restore(b, result.undoVersionId!, { now: at(121) }));
     expect(undo.refused).toEqual([]);
