@@ -18,12 +18,27 @@ export function hasEmail(text: string): boolean {
   return /@[^\s@]+\.[a-z]{2,}/i.test(text);
 }
 
-/** The text with every address cut out (spaces tidied), and how many went. */
+/** More passes than any real value needs; the loop stops as soon as none is left. */
+const MAX_PASSES = 20;
+
+/**
+ * The text with every address cut out (spaces tidied), and how many went.
+ *
+ * REPEATED UNTIL CLEAN. Removing a match can splice the text on either side of
+ * it into a new address (`a@b<x@y.com>.co`), so one pass is not enough; this
+ * repeats until `hasEmail` is false, bounded so hostile input cannot spin it.
+ */
 export function stripEmails(text: string): { text: string; removed: number } {
   let removed = 0;
-  const out = text.replace(EMAIL_RE, () => {
-    removed += 1;
-    return '';
-  });
+  let out = text;
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    const next = out.replace(EMAIL_RE, () => {
+      removed += 1;
+      return '';
+    });
+    if (next === out) break;
+    out = next;
+    if (!hasEmail(out)) break;
+  }
   return removed === 0 ? { text, removed } : { text: out.replace(/\s{2,}/g, ' ').trim(), removed };
 }

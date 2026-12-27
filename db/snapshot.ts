@@ -533,7 +533,9 @@ const DATE = 'date';
  */
 async function insertAll(
   tx: PgConnection,
-  table: string,
+  // A literal union, never a string: the name is interpolated into the SQL, so
+  // only a table this module owns may reach it (a caller cannot pass input).
+  table: (typeof CLEAR_ORDER)[number],
   columns: readonly Column[],
   rows: readonly (readonly unknown[])[],
 ): Promise<void> {

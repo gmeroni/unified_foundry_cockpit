@@ -1056,7 +1056,41 @@ async function openNeon(databaseUrl: string): Promise<PgDatabase> {
  * a dev server was already serving from.
  */
 export function connect(options: OpenOptions = {}): Promise<PgDatabase> {
-  return options.databaseUrl ? openNeon(options.databaseUrl) : openPglite(options.dataDir);
+  if (options.databaseUrl) {
+    try {
+      assertTlsUrl(options.databaseUrl);
+    } catch (err) {
+      return Promise.reject(err);
+    }
+    return openNeon(options.databaseUrl);
+  }
+  return openPglite(options.dataDir);
+}
+
+/**
+ * Refuse a remote `DATABASE_URL` that would not use TLS.
+ *
+ * `sslmode=disable`, `allow` and `prefer` all permit (or fall back to) a
+ * plaintext connection, which for a host that is not this machine puts the
+ * dataset and the credentials on the wire. Loopback hosts stay allowed (a local
+ * Postgres in dev); PGlite never reaches here. A URL without `sslmode`, or with
+ * `require`/`verify-*`, passes. Exported for the test.
+ */
+export function assertTlsUrl(databaseUrl: string): void {
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch {
+    return; // not a URL: the driver reports it
+  }
+  const mode = (url.searchParams.get('sslmode') ?? '').toLowerCase();
+  if (mode !== 'disable' && mode !== 'allow' && mode !== 'prefer') return;
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return;
+  throw new Error(
+    `DATABASE_URL uses sslmode=${mode} for a non-local host; refusing a connection that may be ` +
+      'unencrypted. Use sslmode=require (or stronger).',
+  );
 }
 
 /** Open (creating if needed), check the two server contracts, and migrate the store. */
