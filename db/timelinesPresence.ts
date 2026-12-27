@@ -29,6 +29,8 @@ import type { TlPresence } from '../src/domain/timelines.ts';
 
 /** A tab not seen for this long is not on the board. */
 export const PRESENCE_TTL_MS = 30_000;
+/** Live tabs (seen within the TTL) one person may have registered across all boards. */
+export const MAX_TABS_PER_SUB = 20;
 /** The retention purge drops presence rows older than this. */
 export const PRESENCE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -39,7 +41,12 @@ export interface PresenceRead {
   people: TlPresence[];
 }
 
-/** Record that `tabId` (signed in as `sub`) is on `boardId` now, with `rowId` selected. */
+/**
+ * Record that `tabId` (signed in as `sub`) is on `boardId` now, with `rowId`
+ * selected. Returns false, writing nothing, when `tabId` is new and `sub`
+ * already has MAX_TABS_PER_SUB live tabs: a read-only caller cannot grow the
+ * table with random tab ids. A tab already registered always refreshes.
+ */
 export async function touchPresence(
   db: Queryable,
   boardId: string,
@@ -47,7 +54,18 @@ export async function touchPresence(
   sub: string,
   rowId: string | null,
   now: Date,
-): Promise<void> {
+): Promise<boolean> {
+  const known = await db.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM tl_presence WHERE board_id = $1 AND tab_id = $2',
+    [boardId, tabId],
+  );
+  if ((known[0]?.n ?? 0) === 0) {
+    const live = await db.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM tl_presence WHERE user_sub = $1 AND seen_at >= $2',
+      [sub, new Date(now.getTime() - PRESENCE_TTL_MS).toISOString()],
+    );
+    if ((live[0]?.n ?? 0) >= MAX_TABS_PER_SUB) return false;
+  }
   await db.query(
     `INSERT INTO tl_presence (board_id, tab_id, user_sub, row_id, seen_at)
      VALUES ($1, $2, $3, $4, $5)
@@ -56,6 +74,7 @@ export async function touchPresence(
        WHERE tl_presence.user_sub = EXCLUDED.user_sub`,
     [boardId, tabId, sub, rowId, now.toISOString()],
   );
+  return true;
 }
 
 interface PresenceDbRow {

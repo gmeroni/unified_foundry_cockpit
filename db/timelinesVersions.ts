@@ -29,7 +29,7 @@
 import { randomBytes } from 'node:crypto';
 import type { PgConnection, Queryable } from './pg.ts';
 import type { DbTlBoardVersion } from './rows.generated.ts';
-import { actorDisplayName } from './timelines.ts';
+import { actorDisplayName, opaqueActorId } from './timelines.ts';
 import type {
   TlBoardOp,
   TlBoardVersionMeta,
@@ -223,7 +223,7 @@ function metaFromDb(r: VersionRow): TlBoardVersionMeta {
     boardId: r.board_id,
     rev: r.rev,
     takenAt: r.taken_at,
-    actor: r.actor,
+    actor: opaqueActorId(r.actor),
     actorName: actorDisplayName(r.actor, r.user_sub !== null, r.email),
     reason: r.reason as TlVersionReason,
     rowCount: r.row_count,

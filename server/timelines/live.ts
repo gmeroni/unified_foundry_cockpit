@@ -10,11 +10,50 @@
 // THE BRAKE. `TL_LIVE_SYNC=off` in the environment and the server never holds:
 // every answer says `live: false`, and every client falls back to the 15 s
 // check with no client deploy. Any other value, or none, means on.
+//
+// A CAP PER PERSON. `acquireHold(sub)` lets one signed-in person hold at most
+// MAX_HOLDS_PER_SUB requests at once; past it the route answers at once with
+// the normal "nothing yet" feed and the client simply polls again (a held
+// request is an optimisation, never a requirement). The counter is IN PROCESS,
+// so under Fluid compute it is per instance: a person spread over N instances
+// could hold N times the cap. That is still enough: each hold is bounded by
+// LIVE_HOLD_MS and every instance enforces its own cap, so the total grows
+// with the instance count Vercel chooses, not with how many requests a script
+// sends; and the staff population is small and signed-in. A shared counter
+// would cost a query per poll, which is the load the cap exists to avoid.
 
 /** How long a held request waits for a change before answering with nothing. */
 export const LIVE_HOLD_MS = 20_000;
 /** How often a held request re-reads the board's rev and presence. */
 export const LIVE_CHECK_MS = 1_000;
+
+/** Held change-feed requests one person may have open at once, per server instance. */
+export const MAX_HOLDS_PER_SUB = 4;
+
+const holds = new Map<string, number>();
+
+/**
+ * Take one hold slot for `sub`; the release function, or null when the person
+ * is at the cap. The release is idempotent: call it in a `finally`.
+ */
+export function acquireHold(sub: string): (() => void) | null {
+  const n = holds.get(sub) ?? 0;
+  if (n >= MAX_HOLDS_PER_SUB) return null;
+  holds.set(sub, n + 1);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const left = (holds.get(sub) ?? 1) - 1;
+    if (left <= 0) holds.delete(sub);
+    else holds.set(sub, left);
+  };
+}
+
+/** For tests: how many holds `sub` has open. */
+export function holdsOpenForTests(sub: string): number {
+  return holds.get(sub) ?? 0;
+}
 
 /** Whether the server may hold change-feed requests: `TL_LIVE_SYNC` is not `off`. */
 export function liveSyncEnabled(env: Record<string, string | undefined> = process.env): boolean {
