@@ -19,7 +19,7 @@ import {
   wouldCycle,
   type ApplyOutcome,
 } from './timelinesOps.ts';
-import { readBoardPayload, readChanges, readWorkspace } from './timelines.ts';
+import { opaqueActorId, readBoardPayload, readChanges, readWorkspace } from './timelines.ts';
 import type {
   BoardCopyReset,
   TlBoardOp,
@@ -386,7 +386,7 @@ describe('idempotency and rev order', () => {
       [2, 0, 'row', 'update'],
     ]);
     expect(feed!.changes[2]).toMatchObject({
-      actor: ACTOR,
+      actor: opaqueActorId(ACTOR),
       fields: { name: { from: 'Group group-g1', to: 'Build' } },
       after: { id: 'group-g1', name: 'Build', updatedRev: 2 },
     });

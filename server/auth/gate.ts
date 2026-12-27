@@ -79,6 +79,23 @@
 // WRITES TO /api/ ARE ALSO REFUSED WHEN `Sec-Fetch-Site` SAYS `cross-site` (403,
 // before any session is read); see `isCrossSiteWrite`.
 //
+// `/auth/logout` IS REFUSED UNLESS IT IS SAME-ORIGIN (`isSameOriginNavigation`),
+// and its `returnTo` must be a same-origin relative path (`safeReturnTo`): a link
+// on another site must not sign anybody out or wipe their local mirror, and the
+// open-redirect defence must not rest only on the tenant's Allowed Logout URLs.
+//
+// `/api/csp-report` IS THE ONE UNAUTHENTICATED API ENTRY (`isCspReportRequest`):
+// browsers send CSP and Trusted Types reports WITHOUT cookies, so behind the gate
+// every report was a 401 and the monitoring was blind. Exactly POST with a
+// reports content type; any other method or type under it stays gated. The route
+// itself caps the body, logs escaped lines and writes nothing.
+//
+// `/_next/image` IS ANSWERED BY VERCEL BEFORE THIS GATE RUNS (measured: the
+// optimiser returns its own 400 with `X-Matched-Path`, no proxy involved). So
+// the gate cannot protect it, and `images.remotePatterns` must NEVER be added to
+// next.config.ts without a review: it would make the optimiser an unauthenticated
+// fetcher of those hosts. See also PUBLIC_PREFIXES.
+//
 // AND IT IS NOT THE ONLY CHECK. `/api/state` and the six cockpit pages each
 // re-derive the decision themselves, in ./access.ts, because between them they
 // hand over the whole dataset and one file's worth of routing configuration
@@ -143,9 +160,12 @@ const REAUTH_SECONDS = 10 * 60;
  * Paths that answer WITHOUT a session, exactly and completely.
  *
  * Exact matches, not prefixes. A prefix would make `/denied-not-really` and
- * `/robots.txt.map` public too, and `new URL()` normalises `..` segments so
- * `/denied/../api/state` is already gone by the time this is called -- but
- * `%2E%2E` is not decoded, and an exact match refuses that as well.
+ * `/robots.txt.map` public too, and `new URL()` normalises `..` segments, and the
+ * WHATWG parser reads `%2E%2E` as `..` too, so `/denied/%2E%2E/api/state` has
+ * already become `/api/state` by the time this is called (gate.test.ts runs that
+ * through `gate`). What stays encoded is `%2F`: `/_next/static/..%2F..%2Fapi%2Fstate`
+ * keeps its prefix and passes the gate as an asset, and the framework answers 404
+ * for it. An exact match still refuses the near-misses.
  */
 export const PUBLIC_PATHS: readonly string[] = [DENIED_PATH, SIGN_IN_PATH, '/robots.txt'];
 
@@ -215,6 +235,10 @@ export const AUTH_PATHS: readonly string[] = Object.values(AUTH_ROUTES);
  * the entry would protect nothing and exist only against the day someone adds
  * one. Add it back WITH the first `next/image`, when there is something to check
  * it against.
+ *
+ * AND ON VERCEL THE GATE DOES NOT SEE `/_next/image` AT ALL: the platform's
+ * optimiser answers before the proxy runs. Never add `images.remotePatterns`
+ * without a review; today there are no remote hosts, so nothing leaks.
  */
 export const PUBLIC_PREFIXES: readonly string[] = ['/_next/static/'];
 
@@ -359,6 +383,52 @@ export function isCrossSiteWrite(
     MUTATING_METHODS.includes(method.toUpperCase()) &&
     secFetchSite?.toLowerCase() === 'cross-site'
   );
+}
+
+/**
+ * Is this logout request same-origin? The sign-out link in the TopNav is a plain
+ * same-origin anchor, so a real sign-out always passes; a link on another site
+ * does not.
+ *
+ * Fetch Metadata first: `same-origin` and `none` (typed URL, bookmark) pass,
+ * `cross-site` and `same-site` do not. A browser WITHOUT Fetch Metadata falls back
+ * to `Origin`, then `Referer`, which must equal this origin. Neither header and no
+ * Fetch Metadata means no browser evidence at all (curl, tests, a very old
+ * browser under `Referrer-Policy: no-referrer`) and is allowed: a cross-site
+ * forgery needs a browser, and every current browser sends Sec-Fetch-Site.
+ */
+export function isSameOriginNavigation(headers: Headers, origin: string): boolean {
+  const site = headers.get('sec-fetch-site')?.toLowerCase();
+  if (site !== undefined) return site === 'same-origin' || site === 'none';
+  for (const name of ['origin', 'referer']) {
+    const value = headers.get(name);
+    if (value === null) continue;
+    try {
+      return new URL(value).origin === origin;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+const CSP_REPORT_PATH = '/api/csp-report';
+/** The content types browsers use for CSP and Reporting API payloads. */
+const CSP_REPORT_TYPES: readonly string[] = ['application/csp-report', 'application/reports+json'];
+
+/**
+ * The single unauthenticated API entry: a POST of a report to `/api/csp-report`.
+ * Browsers send reports without cookies, so the session gate cannot apply. Any
+ * other method, content type or path under the prefix is not this and stays gated.
+ */
+export function isCspReportRequest(
+  method: string,
+  pathname: string,
+  contentType: string | null,
+): boolean {
+  if (method.toUpperCase() !== 'POST' || normalise(pathname) !== CSP_REPORT_PATH) return false;
+  const type = (contentType ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  return CSP_REPORT_TYPES.includes(type);
 }
 
 /** Is this request for an endpoint whose client wants a status code rather than a page? */
@@ -600,7 +670,6 @@ export async function gate(
         { error: 'forbidden' },
         { status: 403, headers: { 'Cache-Control': 'no-store' } },
       ),
-      nonce,
       csp,
       headers,
     );
@@ -611,6 +680,12 @@ export async function gate(
   // session and offer a sign-in. None carries data and none needs Auth0 to render.
   if (PUBLIC_PATHS.includes(normalise(pathname))) return pass(request, nonce, csp, headers);
 
+  // Reports carry no cookie; see `isCspReportRequest`. The cross-site-write
+  // check above has already run.
+  if (isCspReportRequest(request.method, pathname, request.headers.get('content-type'))) {
+    return pass(request, nonce, csp, headers);
+  }
+
   const auth = readAuth0Config(env);
   if (!auth.ok) {
     // THE FAILURE A CLIENT MUST NEVER BE TOLD ABOUT. A misconfigured deployment
@@ -620,7 +695,7 @@ export async function gate(
     // server/state.ts's boot failure: the reason to the server log against a
     // reference, and nothing to the client.
     console.error(`[auth] refusing every request (ref ${failureReference()}): ${auth.problem}`);
-    return refuse(request, pathname, nonce, csp, headers);
+    return refuse(request, pathname, csp, headers);
   }
 
   const client = auth0ClientFor(auth.config);
@@ -631,7 +706,18 @@ export async function gate(
     // application meant to allow. This one sends `screen_hint=signup` and
     // nothing else.
     if (!hasOnlyAllowedAuthParams(url)) {
-      return refuse(request, pathname, nonce, csp, headers);
+      return refuse(request, pathname, csp, headers);
+    }
+    if (normalise(pathname) === AUTH_ROUTES.logout) {
+      // Same-origin only, and a same-origin relative `returnTo` only. The home
+      // page is the answer: it is gated, so a signed-out visitor lands on /sign-in.
+      const wanted = url.searchParams.get('returnTo');
+      if (
+        !isSameOriginNavigation(request.headers, url.origin) ||
+        (wanted !== null && safeReturnTo(wanted) !== wanted)
+      ) {
+        return withHeaders(NextResponse.redirect(new URL('/', request.url), 303), csp, headers);
+      }
     }
     let response: NextResponse;
     try {
@@ -662,7 +748,7 @@ export async function gate(
       // future SDK version throws instead.
       const reference = failureReference();
       console.error(`[auth] ${pathname} failed (ref ${reference})`, e);
-      return refuse(request, pathname, nonce, csp, headers);
+      return refuse(request, pathname, csp, headers);
     }
     // Sign-out also clears this origin's web storage, which is where the client
     // dataset mirror lives (src/state/persistence.ts clearLocalMirror). `"storage"`
@@ -671,7 +757,7 @@ export async function gate(
     if (normalise(pathname) === AUTH_ROUTES.logout) {
       response.headers.set('Clear-Site-Data', '"storage"');
     }
-    return withHeaders(response, nonce, csp, headers);
+    return withHeaders(response, csp, headers);
   }
 
   let session: Awaited<ReturnType<typeof client.getSession>>;
@@ -682,11 +768,11 @@ export async function gate(
     // the configured tenant. Both are "not signed in" to the caller.
     const reference = failureReference();
     console.error(`[auth] session unreadable (ref ${reference})`, e);
-    return refuse(request, pathname, nonce, csp, headers);
+    return refuse(request, pathname, csp, headers);
   }
 
   if (session === null || session === undefined) {
-    return refuse(request, pathname, nonce, csp, headers);
+    return refuse(request, pathname, csp, headers);
   }
 
   // THE SAME EVIDENCE ./access.ts JUDGES: the post-login Action's claim, `amr`
@@ -714,10 +800,10 @@ export async function gate(
       console.error(
         `[auth] re-authenticating ${session.user.sub} (ref ${failureReference()}): ${why}`,
       );
-      return reauthenticate(request, pathname, nonce, csp, headers);
+      return reauthenticate(request, pathname, csp, headers);
     }
     console.error(`[auth] refusing ${session.user.sub} (ref ${failureReference()}): ${why}`);
-    return deny(request, pathname, nonce, csp, headers);
+    return deny(request, pathname, csp, headers);
   }
 
   return pass(request, nonce, csp, headers);
@@ -766,12 +852,10 @@ function pass(
  */
 function withHeaders(
   response: NextResponse,
-  nonce: string,
   csp: string,
   headers: Record<string, string>,
 ): NextResponse {
   response.headers.set('Content-Security-Policy', csp);
-  response.headers.set('x-nonce', nonce);
   for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
   return response;
 }
@@ -798,7 +882,6 @@ function withHeaders(
 function refuse(
   request: NextRequest,
   pathname: string,
-  nonce: string,
   csp: string,
   headers: Record<string, string>,
 ): NextResponse {
@@ -809,7 +892,7 @@ function refuse(
       )
     : NextResponse.redirect(entryUrl(SIGN_IN_PATH, request, pathname), 303);
 
-  return withHeaders(response, nonce, csp, headers);
+  return withHeaders(response, csp, headers);
 }
 
 /**
@@ -831,7 +914,6 @@ function refuse(
 function deny(
   request: NextRequest,
   pathname: string,
-  nonce: string,
   csp: string,
   headers: Record<string, string>,
 ): NextResponse {
@@ -845,7 +927,7 @@ function deny(
       // written down, and the local one to production.
       NextResponse.redirect(new URL(DENIED_PATH, request.url), 303);
 
-  return withHeaders(response, nonce, csp, headers);
+  return withHeaders(response, csp, headers);
 }
 
 /**
@@ -864,7 +946,6 @@ function deny(
 function reauthenticate(
   request: NextRequest,
   pathname: string,
-  nonce: string,
   csp: string,
   headers: Record<string, string>,
 ): NextResponse {
@@ -876,7 +957,7 @@ function reauthenticate(
     path: '/',
     maxAge: REAUTH_SECONDS,
   });
-  return withHeaders(response, nonce, csp, headers);
+  return withHeaders(response, csp, headers);
 }
 
 /**

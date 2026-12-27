@@ -22,11 +22,20 @@
 // between, and stops when the client leaves (`request.signal`, which Vercel
 // aborts because vercel.json sets `supportsCancellation` for this route).
 // Without `tab` the route answers exactly as before RQ-0022.
+//
+// LIMITS. One person holds at most MAX_HOLDS_PER_SUB requests at once (per
+// instance; server/timelines/live.ts says why that suffices); past it the
+// answer is the immediate "nothing yet" one and the client re-polls. The slot
+// is released in `finally`, which also runs when the client aborts. A `tab`
+// that would be a person's MAX_TABS_PER_SUB+1-th live tab is answered without
+// recording presence (db/timelinesPresence.ts), so a read-only user cannot
+// fill tl_presence with random ids. The GET path also runs the hourly purge.
 
 import type { NextRequest } from 'next/server';
 import { readChanges } from '../../../../../../db/timelines.ts';
 import { readPresence, touchPresence } from '../../../../../../db/timelinesPresence.ts';
-import { apiAccess, openStore } from '../../../../../../server/auth/guard.ts';
+import { adminStore, apiAccess, openStore } from '../../../../../../server/auth/guard.ts';
+import { maybePurge } from '../../../../../../server/timelines/retention.ts';
 import {
   NOT_FOUND_BOARD,
   internalError,
@@ -36,6 +45,7 @@ import {
   timelinesGate,
 } from '../../../../../../server/timelines/http.ts';
 import {
+  acquireHold,
   holdUntilChanged,
   liveSyncEnabled,
   liveTiming,
@@ -78,7 +88,9 @@ export async function GET(
     if (tab === null) return json(200, feed);
 
     const clock = liveTiming();
-    await touchPresence(db, boardId, tab, sub, row || null, new Date(clock.now()));
+    const recorded = await touchPresence(db, boardId, tab, sub, row || null, new Date(clock.now()));
+    if (!recorded) return json(200, { ...feed, presence: [], live: false });
+    await maybePurge(await adminStore());
     const enabled = liveSyncEnabled();
     const look = async () => {
       const read = await readPresence(db, boardId, { tabId: tab, sub }, new Date(clock.now()));
@@ -89,23 +101,29 @@ export async function GET(
 
     const nothingYet = feed.changes.length === 0 && !feed.reset;
     const clientIsCurrent = seen === null || !isPresenceKey(seen) || seen === presence.key;
-    if (wait && presence.live && nothingYet && clientIsCurrent) {
-      const startKey = presence.key;
-      let gone = false;
-      await holdUntilChanged(async () => {
-        const next = await readChanges(db, 'board', boardId, since);
-        if (next === null) {
-          gone = true;
-          return true;
-        }
-        if (next.rev !== since || next.reset) {
-          feed = next;
-          return true;
-        }
-        presence = await look();
-        return presence.key !== startKey;
-      }, request.signal);
-      if (gone) return NOT_FOUND_BOARD();
+    const release =
+      wait && presence.live && nothingYet && clientIsCurrent ? acquireHold(sub) : null;
+    if (release !== null) {
+      try {
+        const startKey = presence.key;
+        let gone = false;
+        await holdUntilChanged(async () => {
+          const next = await readChanges(db, 'board', boardId, since);
+          if (next === null) {
+            gone = true;
+            return true;
+          }
+          if (next.rev !== since || next.reset) {
+            feed = next;
+            return true;
+          }
+          presence = await look();
+          return presence.key !== startKey;
+        }, request.signal);
+        if (gone) return NOT_FOUND_BOARD();
+      } finally {
+        release();
+      }
     }
     return json(200, { ...feed, presence: presence.people, live: presence.live });
   } catch (error) {

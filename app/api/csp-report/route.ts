@@ -2,9 +2,12 @@
 //
 // Named by `Reporting-Endpoints: csp-endpoint="/api/csp-report"` and the CSP's
 // `report-to csp-endpoint` (server/auth/gate.ts). The endpoint is same-origin,
-// so the gate authenticates it like every other `/api/` path: a signed-in
-// browser's report arrives with its cookie; an anonymous one is answered 401 by
-// the gate and never reaches here. Nothing in this file needs a session.
+// so the gate would authenticate it like every other `/api/` path -- but browsers
+// send reports WITHOUT cookies, so the gate lets exactly POST with a reports
+// content type through unauthenticated (`isCspReportRequest`). Because anyone on
+// the internet can therefore reach this file: the body is capped while it is
+// read, every logged value is escaped and length-capped (one line per report, no
+// log injection), and nothing is written to any store.
 //
 // POST ONLY. Next answers 405 for the methods that are not exported.
 //
@@ -35,6 +38,16 @@ function str(v: unknown): string | undefined {
   return typeof v === 'string' ? v : undefined;
 }
 
+const FIELD_CHARS = 80;
+
+/** A value safe for one log line: capped, then JSON-escaped (newlines, quotes, control characters), without the quotes. */
+function clean(value: string, max = FIELD_CHARS): string {
+  return JSON.stringify(value.slice(0, max))
+    .slice(1, -1)
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 /** Origin of a URL, or the bare keyword (`inline`, `eval`, `data`) when it is not one. Never a path or query. */
 function originOf(raw: string | undefined): string {
   if (raw === undefined || raw === '') return '-';
@@ -42,14 +55,14 @@ function originOf(raw: string | undefined): string {
     const u = new URL(raw);
     return u.origin === 'null' ? u.protocol : u.origin;
   } catch {
-    return raw.slice(0, 20);
+    return clean(raw, 20);
   }
 }
 
 function pathOf(raw: string | undefined): string {
   if (raw === undefined || raw === '') return '-';
   try {
-    return new URL(raw).pathname;
+    return clean(new URL(raw).pathname, 200);
   } catch {
     return '-';
   }
@@ -66,7 +79,7 @@ export function summarise(body: Record<string, unknown>, documentUrl?: string): 
   const doc = pathOf(str(body['documentURL']) ?? str(body['document-uri']) ?? documentUrl);
   const sample = str(body['sample']) ?? str(body['script-sample']);
   const tail = sample ? ` sample=${JSON.stringify(sample.slice(0, SAMPLE_CHARS))}` : '';
-  return `[csp] ${directive} blocked=${blocked} doc=${doc}${tail}`;
+  return `[csp] ${clean(directive)} blocked=${blocked} doc=${doc}${tail}`;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
