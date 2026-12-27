@@ -342,6 +342,12 @@ test.describe('the board list', () => {
 
     await page.reload();
     await expect(portfolio.getByRole('columnheader', { name: 'Start', exact: true })).toBeVisible();
+    // In the order they were ticked, not the catalogue's (which would be Owner, Start, End).
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Owner', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Owner', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect(portfolio.locator('.tl-pf__col--head')).toHaveText(['Start', 'End', 'Owner']);
   });
 
   // RQ-0019. The unit tests pin the rows and the sort; only a browser proves the flat table
@@ -633,6 +639,55 @@ test.describe('choosing columns (RQ-0007)', () => {
     await expect(grid).toBeVisible();
     await expect(grid.getByRole('columnheader', { name: /Successors/ })).toBeAttached();
     await expect(successors).toContainText(`#${numOf('handover')} FS`);
+  });
+
+  // Adding a column used to slide it into its catalogue slot, shifting every column right
+  // of it. Only a browser proves the grip drag lands where the pointer lets go.
+  test('table: a column switched on joins the right end, a grip drag moves it, and the order survives a reload', async ({
+    page,
+    playwright,
+    baseURL,
+  }) => {
+    const { board } = await seed(playwright, baseURL as string, 'Harbour Order');
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await openBoard(page, board, '?view=table');
+    // Header labels left to right (e2e/ has no DOM types, so no evaluateAll).
+    const headers = () => page.locator('.tl-thead .tl-th__label').allTextContents();
+    const before = await headers();
+    expect(before.slice(0, 5)).toEqual(['ID', 'Name', 'Owner', 'Status', 'Start']);
+
+    await page
+      .getByRole('toolbar', { name: 'Board tools' })
+      .getByRole('button', { name: 'Columns' })
+      .click();
+    const menu = page.getByRole('menu', { name: 'Columns' });
+    await menu.getByRole('menuitemcheckbox', { name: 'ADO', exact: true }).click();
+    await expect.poll(headers).toEqual([...before, 'ADO']);
+
+    // Drag ADO's grip onto the top half of Start's row: it lands between Status and Start,
+    // not at either end (a drag that ran away under a still pointer used to end at the top).
+    const row = (label: string) =>
+      menu.locator('.tl-menu__row', {
+        has: page.getByRole('menuitemcheckbox', { name: label, exact: true }),
+      });
+    const grip = await row('ADO').locator('.tl-menu__grip').boundingBox();
+    const start = await row('Start').boundingBox();
+    if (!grip || !start) throw new Error('the Columns menu rows are not laid out');
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(start.x + start.width / 2, start.y + 6, { steps: 12 });
+    await page.mouse.up();
+    const moved = ['ID', 'Name', 'Owner', 'Status', 'ADO', ...before.slice(4)];
+    await expect.poll(headers).toEqual(moved);
+    await expect(menu.getByRole('menuitemcheckbox', { name: 'ADO', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await expect(page.getByRole('treegrid', { name: `${board.name} rows` })).toBeVisible();
+    await expect.poll(headers).toEqual(moved);
   });
 });
 

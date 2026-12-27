@@ -117,7 +117,7 @@ export function useViewPrefs(
           storage,
           sub,
           boardId,
-          loadUserPrefs(storage, sub).lastColumns?.hidden,
+          loadUserPrefs(storage, sub).lastColumns,
         );
         let filter: TlFilter = resolveInitialFilter(
           urlKey === '' ? null : new URLSearchParams(urlKey),

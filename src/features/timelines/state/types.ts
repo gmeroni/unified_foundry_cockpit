@@ -107,6 +107,12 @@ export interface ViewPrefs {
    * the columns added since then appended to `hiddenColumns` on read.
    */
   columnsVersion: number;
+  /**
+   * The person's column order (table/columnOrder.ts): every toggleable column, shown or
+   * not, left to right. [] is catalogue order (a record from before ordering, or the
+   * defaults). A column switched on is moved to the end of the shown ones.
+   */
+  columnOrder: ColumnKey[];
   columnWidths: Partial<Record<ColumnKey, number>>;
   collapsed: string[];
   filter: TlFilter;
@@ -136,10 +142,16 @@ export interface UserPrefs {
    */
   portfolioHiddenColumns: ColumnKey[];
   /**
+   * The Portfolio band's order, as `ViewPrefs.columnOrder`. [] means the person never
+   * arranged the band (or chose "Show default columns"): with every column off too, that
+   * is the untouched factory set Tabular fills with Owner, Status, Start and End.
+   */
+  portfolioColumnOrder: ColumnKey[];
+  /**
    * The column set the person last chose on any board: the starting set for a
    * board where they have no stored prefs. Null until they first pick one.
    */
-  lastColumns: { hidden: ColumnKey[]; version: number } | null;
+  lastColumns: { hidden: ColumnKey[]; order: ColumnKey[]; version: number } | null;
   /** The time machine panel shows its detail pane beside the list (when the board keeps 960 px). */
   timeMachineExpanded: boolean;
 }

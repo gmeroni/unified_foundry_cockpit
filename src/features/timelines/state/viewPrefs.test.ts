@@ -48,6 +48,7 @@ describe('defaults', () => {
       splitWidth: null,
       hiddenColumns: ['ado', 'devops', 'successors'],
       columnsVersion: 2,
+      columnOrder: [],
       columnWidths: {},
       collapsed: [],
       filter: {},
@@ -63,6 +64,7 @@ describe('defaults', () => {
       portfolioCollapsed: [],
       portfolioMode: 'hierarchy',
       portfolioHiddenColumns: [...PORTFOLIO_COLUMN_KEYS],
+      portfolioColumnOrder: [],
       lastColumns: null,
       timeMachineExpanded: false,
     });
@@ -205,6 +207,7 @@ describe('storage', () => {
       portfolioCollapsed: ['b1'],
       portfolioMode: 'hierarchy',
       portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
+      portfolioColumnOrder: [],
       lastColumns: null,
       timeMachineExpanded: false,
     });
@@ -213,6 +216,7 @@ describe('storage', () => {
       portfolioCollapsed: [],
       portfolioMode: 'tabular',
       portfolioHiddenColumns: [],
+      portfolioColumnOrder: [],
       lastColumns: null,
       timeMachineExpanded: false,
     });
@@ -252,10 +256,37 @@ describe('storage', () => {
     });
   });
 
+  describe('column order', () => {
+    it('keeps known keys once, in the stored order; junk reads as catalogue order', () => {
+      expect(
+        sanitizeViewPrefs({ columnOrder: ['tags', 'nope', 'owner', 'tags', 7] }).columnOrder,
+      ).toEqual(['tags', 'owner']);
+      expect(sanitizeViewPrefs({ columnOrder: 'tags' }).columnOrder).toEqual([]);
+      // A record from before ordering existed.
+      expect(sanitizeViewPrefs({ hiddenColumns: ['ado'] }).columnOrder).toEqual([]);
+    });
+
+    it('the Portfolio order keeps only Portfolio columns, and round-trips', () => {
+      expect(
+        sanitizeUserPrefs({ portfolioColumnOrder: ['end', 'effort', 'owner'] })
+          .portfolioColumnOrder,
+      ).toEqual(['end', 'owner']);
+      const s = storage();
+      saveUserPrefs(s, 'u1', { ...defaultUserPrefs(), portfolioColumnOrder: ['pct', 'owner'] });
+      expect(loadUserPrefs(s, 'u1').portfolioColumnOrder).toEqual(['pct', 'owner']);
+    });
+
+    it('a board with nothing stored starts from the last order too', () => {
+      const p = loadViewPrefs(storage(), 'u1', 'b2', { hidden: ['ado'], order: ['tags', 'owner'] });
+      expect(p.hiddenColumns).toEqual(['ado']);
+      expect(p.columnOrder).toEqual(['tags', 'owner']);
+    });
+  });
+
   it('a board with nothing stored starts from the last column set; a stored board keeps its own', () => {
     const s = storage();
     saveViewPrefs(s, 'u1', 'b1', { ...defaultViewPrefs(), hiddenColumns: ['owner'] });
-    const last = ['tags', 'ado'] as const;
+    const last = { hidden: ['tags', 'ado'] as const };
     expect(loadViewPrefs(s, 'u1', 'b2', last).hiddenColumns).toEqual(['tags', 'ado']);
     expect(loadViewPrefs(s, 'u1', 'b1', last).hiddenColumns).toEqual(['owner']);
     expect(loadViewPrefs(s, 'u1', 'b2', null)).toEqual(defaultViewPrefs());
@@ -264,11 +295,13 @@ describe('storage', () => {
   it('user prefs validate and upgrade the last column set', () => {
     expect(sanitizeUserPrefs({ lastColumns: { hidden: ['ado', 'nope'] } }).lastColumns).toEqual({
       hidden: ['ado', 'successors'],
+      order: [],
       version: COLUMNS_VERSION,
     });
-    expect(sanitizeUserPrefs({ lastColumns: { hidden: ['ado'], version: 2 } }).lastColumns).toEqual(
-      { hidden: ['ado'], version: 2 },
-    );
+    expect(
+      sanitizeUserPrefs({ lastColumns: { hidden: ['ado'], order: ['tags', 'x'], version: 2 } })
+        .lastColumns,
+    ).toEqual({ hidden: ['ado'], order: ['tags'], version: 2 });
     expect(sanitizeUserPrefs({ lastColumns: 'all' }).lastColumns).toBeNull();
     expect(sanitizeUserPrefs({ lastColumns: { hidden: 'ado' } }).lastColumns).toBeNull();
   });

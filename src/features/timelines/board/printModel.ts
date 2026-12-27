@@ -6,7 +6,7 @@
 // IT DESCRIBES THE SCREEN, NOT A CONFIGURATION. Every line reads the same prefs
 // the row model and the panes read (viewPrefs.ts, plan D15), so the header cannot
 // claim a filter the rows do not show:
-//   - columns are `visibleColumns` in catalogue order with their labels (DevOps
+//   - columns are `visibleColumns` in the person's order with their labels (DevOps
 //     only for cockpit readers). Split prints ID and Name beside the Gantt and
 //     Gantt prints Name beside it, as the panes do, and `columnsNote` says so;
 //   - the level reuses `shownLevel`, over collapsed ids that still name a
@@ -38,6 +38,8 @@ export interface PrintInput {
   filter: TlFilter;
   people: ReadonlyMap<string, TlPerson>;
   hiddenColumns: readonly ColumnKey[];
+  /** The person's column order (table/columnOrder.ts); catalogue order when absent or empty. */
+  columnOrder?: readonly ColumnKey[];
   cockpit: boolean;
   collapsed: readonly string[];
   tree: TlTree;
@@ -123,7 +125,13 @@ function columnsOf(input: PrintInput): { columns: ColumnKey[]; note: string | nu
     return { columns: ['num', 'name'], note: 'beside the Gantt; Table view prints every column' };
   if (input.view === 'gantt')
     return { columns: ['name'], note: 'beside the Gantt; Table view prints every column' };
-  return { columns: visibleColumns(input.hiddenColumns, { cockpit: input.cockpit }), note: null };
+  return {
+    columns: visibleColumns(input.hiddenColumns, {
+      cockpit: input.cockpit,
+      order: input.columnOrder,
+    }),
+    note: null,
+  };
 }
 
 export function printSummary(input: PrintInput): PrintSummary {

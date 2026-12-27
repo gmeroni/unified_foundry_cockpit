@@ -315,6 +315,9 @@ It carries navigation only. No save state, no board controls.
   RQ-0018); group and item lines their own. Owner and co-owner filters act on rows only. A shown Status or Owner replaces the badge or avatar in the name cell. What is off
   is the per-user `portfolioHiddenColumns` pref (localStorage, no server call; readers get
   it); the factory set hides all six, so the view is unchanged until opened. No Reset widths row.
+  The band keeps the person's order (`portfolioColumnOrder`, same rules and menu as the board:
+  a column switched on joins the right end; drag or Alt+↑/↓ reorders). An empty order with every
+  column off is the untouched factory set; "Show default columns" writes exactly that.
 - Hierarchy / Tabular (RQ-0019): a segmented switch ("Portfolio layout", tab pattern) after the
   filters sets the per-user `portfolioMode` pref (localStorage, no server call; readers get
   it); Hierarchy is the default and is everything above. Tabular is one flat 32px row per
@@ -326,7 +329,9 @@ It carries navigation only. No save state, no board controls.
   Levels are disabled (nothing folds) and `portfolioCollapsed` is untouched. Project, Owner,
   Start, End and Status headers sort (`aria-sort`): ascending, descending, then the default
   board order; empty values last; session only, never stored. The band follows the Columns
-  choice, except that the untouched factory set (all off) shows Owner, Start, End and Status.
+  choice, except that the untouched factory set (all off, never arranged) shows Owner, Status,
+  Start and End. The menu then shows those four as on, so the first click edits them, and
+  switching the last one off leaves the band empty.
 - Board rows use the group-row geometry (36px) with an ink bracket; groups and items
   keep their colours. Boards start collapsed per user (seeded from UF `planClosed`).
 - Windowing without scroll listeners: each board block is one element with
@@ -878,23 +883,33 @@ id so React moves rather than recreates them on sort (sortable-table.md).
 | (menu)         |                     | 32 fixed            |       | "⋯" 24×24, shown on row hover and focus-within, always in the DOM                                                                                                                 |
 
 Default visible order: ID, Name, Owner, Status, Start, End, % done, Effort MD, Duration,
-Days left, Co-owner, Predecessors, Tags, Sprint. Hidden: ADO, DevOps, Successors. Widths drag from a
+Days left, Co-owner, Predecessors, Tags, Sprint. Hidden: ADO, DevOps, Successors. After ID and
+Name the order is the person's (`ViewPrefs.columnOrder`, `table/columnOrder.ts`): a column
+switched on joins the right end and one switched off leaves the rest in place, so toggling
+never moves another column. Widths drag from a
 24px hit zone at each header's right edge (1px line on hover), double-click resets;
 stored per user per board (D15). Column visibility via the "Columns" menu, a
 multi-select checkbox list that applies live, opened from three places that share one
 menu: the labelled "Columns" button in the toolbar (Table and Split; icon only below
 1100 px), "Columns…" in the board "⋯" menu, and the header's corner icon. The first
 two never scroll away; the corner icon travels with the split pane's columns. None of
-them shows in Gantt-only. Below the list, "Show default columns" restores the default
-set (disabled while it is showing) and "Reset column widths" drops stored widths.
+them shows in Gantt-only. The menu has two groups: "Shown", top to bottom in the order the
+columns read left to right, and "Hidden", in catalogue order; a click moves a column between
+them and focus stays on it. A Shown row reorders by dragging its grip (the rows move live; the
+move lands on release) or with Alt+↑/↓ on the focused row, announced as "{column}, position
+{n} of {total}"; the grip is pointer-only and aria-hidden, the item carries
+`aria-keyshortcuts`. The Columns menu is taller than other menus (680 px cap, 32 px rows) so
+the list usually fits, and a drag held near its edge scrolls it. Below the groups, "Show
+default columns" restores the default set in catalogue order (disabled while the same columns
+show in the same order) and "Reset column widths" drops stored widths.
 Readers may choose columns too: it is a personal view and sends nothing.
 
-The choice is stored with the board's prefs and also as the person's last set
-(`UserPrefs.lastColumns`), which is where a board with no stored prefs starts. A column
+The choice and the order are stored with the board's prefs and also as the person's last set
+(`UserPrefs.lastColumns`, with its `order`), which is where a board with no stored prefs starts. A column
 added in a release starts hidden for anyone with a stored choice: `columnsVersion` and
-`COLUMNS_ADDED` in `viewPrefs.ts`. `columnText` (`Table/columns.ts`) is the plain text of
-any column, the base the PDF export uses for the visible set and order (widths stay
-screen-only).
+`COLUMNS_ADDED` in `viewPrefs.ts`; switched on, it joins the right end like any other.
+`columnText` (`Table/columns.ts`) is the plain text of any column, the base the PDF export uses
+for the visible set and the person's order (widths stay screen-only).
 
 **Sprint (RQ-0005).** Derived, never stored, so a date change by cell, drawer or Gantt
 drag moves it at once. A row's sprint is the one its START falls in (else its end), so a
@@ -1462,7 +1477,7 @@ listed as `item|items`); never concatenate fragments across these strings.
 | Baseline select       | No baseline · {name} · Save baseline… · Delete baseline…                                                                                                                                          |
 | Save baseline popover | Name (label) · Baseline {d Mon yyyy} (default) · Saves today's start, end, effort, status and % for every row. · Save baseline · Cancel                                                           |
 | Tooltips              | Undo (Ctrl+Z) · Redo (Ctrl+Shift+Z) · Search this board (/) · Fit the whole board · Show the critical path: items with no slack · Show dependency arrows                                          |
-| Columns menu items    | Columns (toolbar button) · Columns… (board menu) · {column} (checkbox) · Show default columns · Reset column widths                                                                               |
+| Columns menu items    | Columns (toolbar button) · Columns… (board menu) · Shown · Hidden · {column} (checkbox) · Drag to reorder, or Alt+↑/↓ (grip) · Show default columns · Reset column widths                         |
 | Columns menu footer   | Switch to Table view to see every column.                                                                                                                                                         |
 | Selection bar         | {N} selected · Copy · Cut · Duplicate · Delete · Owner · Co-owner · Status · Tags · Shift dates · Clear selection                                                                                 |
 | Shift dates popover   | Shift {N} row\|rows by · working days · Later · Earlier · Shift dates                                                                                                                             |

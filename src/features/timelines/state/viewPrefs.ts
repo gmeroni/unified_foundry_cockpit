@@ -36,6 +36,11 @@
 // against `PORTFOLIO_COLUMN_KEYS` (owner, coOwner, status, start, end, pct). The
 // factory set hides all six; a record without the field reads as the factory set.
 //
+// COLUMN ORDER IS ONE MORE LIST PER SURFACE (`columnOrder` per board,
+// `portfolioColumnOrder` and `lastColumns.order` per person): known keys, deduplicated, in
+// the person's order; anything else is dropped and a missing list reads as [] (catalogue
+// order). table/columnOrder.ts owns what the list means.
+//
 // THE LAST CHOICE CARRIES ACROSS BOARDS (RQ-0007). Picking columns on one board
 // also stores the set in UserPrefs (`lastColumns`), and a board with no stored
 // prefs starts from it rather than from the factory default. A board the person
@@ -109,6 +114,7 @@ export function defaultViewPrefs(): ViewPrefs {
     splitWidth: null,
     hiddenColumns: [...DEFAULT_HIDDEN_COLUMNS],
     columnsVersion: COLUMNS_VERSION,
+    columnOrder: [],
     columnWidths: {},
     collapsed: [],
     filter: {},
@@ -127,6 +133,7 @@ export function defaultUserPrefs(): UserPrefs {
     portfolioCollapsed: [],
     portfolioMode: 'hierarchy',
     portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN],
+    portfolioColumnOrder: [],
     lastColumns: null,
     timeMachineExpanded: false,
   };
@@ -144,6 +151,17 @@ const strings = (v: unknown): string[] =>
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
 const isColumn = (v: unknown): v is ColumnKey => COLUMN_KEYS.includes(v as ColumnKey);
+
+/** A stored column order: known keys only, first occurrence wins; a non-list reads as []. */
+export function sanitizeColumnOrder(raw: unknown): ColumnKey[] {
+  return Array.isArray(raw) ? [...new Set(raw.filter(isColumn))] : [];
+}
+
+/** The starting columns for a board with nothing stored: the person's last choice elsewhere. */
+export interface ColumnsFallback {
+  hidden: readonly ColumnKey[];
+  order?: readonly ColumnKey[];
+}
 
 /**
  * A stored hidden list, validated and brought up to COLUMNS_VERSION: unknown keys
@@ -197,15 +215,19 @@ function sanitizeScroll(raw: unknown): Partial<Record<string, number>> {
 }
 
 /**
- * `fallbackHidden` is the starting column set when nothing is stored for the
+ * `fallback` is the starting column set and order when nothing is stored for the
  * board (the person's last choice elsewhere); a stored record ignores it.
  */
-export function sanitizeViewPrefs(
-  raw: unknown,
-  fallbackHidden?: readonly ColumnKey[] | null,
-): ViewPrefs {
+export function sanitizeViewPrefs(raw: unknown, fallback?: ColumnsFallback | null): ViewPrefs {
   const d = defaultViewPrefs();
-  if (!isRecord(raw)) return fallbackHidden ? { ...d, hiddenColumns: [...fallbackHidden] } : d;
+  if (!isRecord(raw))
+    return fallback
+      ? {
+          ...d,
+          hiddenColumns: [...fallback.hidden],
+          columnOrder: sanitizeColumnOrder(fallback.order),
+        }
+      : d;
 
   const widths: Partial<Record<ColumnKey, number>> = {};
   if (isRecord(raw.columnWidths)) {
@@ -239,6 +261,7 @@ export function sanitizeViewPrefs(
       ? upgradeHiddenColumns(raw.hiddenColumns, raw.columnsVersion)
       : d.hiddenColumns,
     columnsVersion: COLUMNS_VERSION,
+    columnOrder: sanitizeColumnOrder(raw.columnOrder),
     columnWidths: widths,
     collapsed: strings(raw.collapsed),
     filter: sanitizeFilter(raw.filter),
@@ -264,10 +287,14 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
     portfolioHiddenColumns: Array.isArray(raw.portfolioHiddenColumns)
       ? PORTFOLIO_COLUMN_KEYS.filter((k) => (raw.portfolioHiddenColumns as unknown[]).includes(k))
       : d.portfolioHiddenColumns,
+    portfolioColumnOrder: sanitizeColumnOrder(raw.portfolioColumnOrder).filter((k) =>
+      PORTFOLIO_COLUMN_KEYS.includes(k),
+    ),
     lastColumns:
       isRecord(raw.lastColumns) && Array.isArray(raw.lastColumns.hidden)
         ? {
             hidden: upgradeHiddenColumns(raw.lastColumns.hidden, raw.lastColumns.version),
+            order: sanitizeColumnOrder(raw.lastColumns.order),
             version: COLUMNS_VERSION,
           }
         : null,
@@ -299,13 +326,13 @@ function writeJson(storage: PrefsStorage | null, key: string, value: unknown): v
   }
 }
 
-/** The board's stored prefs; with none stored, the column set starts from `fallbackHidden`. */
+/** The board's stored prefs; with none stored, the columns start from `fallback`. */
 export const loadViewPrefs = (
   storage: PrefsStorage | null,
   sub: string,
   boardId: string,
-  fallbackHidden?: readonly ColumnKey[] | null,
-): ViewPrefs => sanitizeViewPrefs(readJson(storage, viewPrefsKey(sub, boardId)), fallbackHidden);
+  fallback?: ColumnsFallback | null,
+): ViewPrefs => sanitizeViewPrefs(readJson(storage, viewPrefsKey(sub, boardId)), fallback);
 
 export const saveViewPrefs = (
   storage: PrefsStorage | null,

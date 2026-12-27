@@ -26,7 +26,10 @@ import { printSummary } from './printModel';
 
 export interface BoardPrintHeaderProps {
   boardName: string;
-  prefs: Pick<ViewPrefs, 'filter' | 'hiddenColumns' | 'collapsed' | 'sort' | 'colourBy'>;
+  prefs: Pick<
+    ViewPrefs,
+    'filter' | 'hiddenColumns' | 'columnOrder' | 'collapsed' | 'sort' | 'colourBy'
+  >;
   view: ViewMode;
   tree: TlTree;
   people: ReadonlyMap<string, TlPerson>;
@@ -54,6 +57,7 @@ export function BoardPrintHeader(p: BoardPrintHeaderProps) {
         filter: p.prefs.filter,
         people: p.people,
         hiddenColumns: p.prefs.hiddenColumns,
+        columnOrder: p.prefs.columnOrder,
         cockpit: p.cockpit,
         collapsed: p.prefs.collapsed,
         tree: p.tree,
@@ -68,6 +72,7 @@ export function BoardPrintHeader(p: BoardPrintHeaderProps) {
       p.prefs.filter,
       p.people,
       p.prefs.hiddenColumns,
+      p.prefs.columnOrder,
       p.cockpit,
       p.prefs.collapsed,
       p.tree,

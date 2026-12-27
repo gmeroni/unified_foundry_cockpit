@@ -12,17 +12,20 @@ import type { ReactNode } from 'react';
 import type { ColumnKey } from '@/features/timelines/state';
 import type { PopupAnchor } from '../ui/Popup';
 import type { ColumnDef } from './columns';
+import type { ColumnLayout, StoredLayout } from './columnOrder';
 import { ColumnsMenu } from './ColumnsMenu';
 
 export interface UseColumnsMenuOptions {
-  hidden: readonly ColumnKey[];
+  /** What is off and the person's order (columnOrder.ts). */
+  layout: ColumnLayout;
   /** Absent on the Portfolio, which has no widths to reset. */
   columnWidths?: Partial<Record<ColumnKey, number>>;
   cockpit: boolean;
   /** The Portfolio's six columns and its factory set; the board's when absent (RQ-0020). */
   columns?: readonly ColumnDef[];
-  defaultHidden?: readonly ColumnKey[];
-  onChange(hidden: ColumnKey[]): void;
+  defaultLayout?: ColumnLayout;
+  /** A toggle or a move writes the whole order; "Show default columns" writes an empty one. */
+  onChange(next: StoredLayout): void;
   /** Without it the menu has no "Reset column widths" row. */
   onResetWidths?(): void;
 }
@@ -42,11 +45,11 @@ export function useColumnsMenu(o: UseColumnsMenuOptions): ColumnsMenuApi {
   const menu = anchor ? (
     <ColumnsMenu
       anchor={anchor}
-      hidden={o.hidden}
+      layout={o.layout}
       cockpit={o.cockpit}
       onChange={o.onChange}
       columns={o.columns}
-      defaultHidden={o.defaultHidden}
+      defaultLayout={o.defaultLayout}
       canReset={Object.keys(o.columnWidths ?? {}).length > 0}
       onResetWidths={o.onResetWidths}
       onClose={close}

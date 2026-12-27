@@ -60,7 +60,7 @@ import {
   useWorkspace,
 } from '@/features/timelines/state';
 import { COLUMNS_VERSION } from '@/features/timelines/state';
-import type { ColumnKey, ViewMode, ViewPrefs } from '@/features/timelines/state';
+import type { ViewMode, ViewPrefs } from '@/features/timelines/state';
 import { TL_KEY_CONTACT_ROLES } from '@/domain/timelines';
 import type { TlQuotation } from '@/domain/timelines';
 import { plural } from '../ui/toastModel';
@@ -189,13 +189,17 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
   const model = useRowModel(prefs, canEdit);
 
+  const columnLayout = useMemo(
+    () => ({ hidden: prefs.hiddenColumns, order: prefs.columnOrder }),
+    [prefs.hiddenColumns, prefs.columnOrder],
+  );
   const columns = useColumnsMenu({
-    hidden: prefs.hiddenColumns,
+    layout: columnLayout,
     columnWidths: prefs.columnWidths,
     cockpit: access.cockpit,
-    onChange: (hidden: ColumnKey[]) => {
-      update({ hiddenColumns: hidden });
-      updateUserPrefs({ lastColumns: { hidden, version: COLUMNS_VERSION } });
+    onChange: ({ hidden, order }) => {
+      update({ hiddenColumns: hidden, columnOrder: order });
+      updateUserPrefs({ lastColumns: { hidden, order, version: COLUMNS_VERSION } });
     },
     onResetWidths: () => update({ columnWidths: {} }),
   });

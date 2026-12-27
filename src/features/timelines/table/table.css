@@ -1335,6 +1335,72 @@
   background: var(--c-border);
 }
 
+/* The Columns menu (ColumnsMenu.tsx): taller than other menus so the whole list usually fits
+   without scrolling, 32px rows (still well over a 24px target). Scroll anchoring is off: a
+   drag reorders the rows live, and an anchored scroll would slide them under a still pointer,
+   which then reads as a further move. */
+.tl-root .tl-popup.tl-menu--columns {
+  max-height: min(680px, calc(100vh - 16px));
+  overflow-anchor: none;
+}
+
+.tl-root .tl-menu--columns .tl-menu__item {
+  height: 32px;
+}
+
+/* Columns menu groups: "Shown" in the person's order, then "Hidden". */
+.tl-root .tl-menu__group + .tl-menu__group {
+  margin-top: var(--sp-1);
+  padding-top: var(--sp-1);
+  border-top: 1px solid var(--c-border);
+}
+
+.tl-root .tl-menu__grouplabel {
+  padding: var(--sp-1) var(--sp-3) 2px;
+  color: var(--c-text-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+/* A shown row: the menu item, with the drag grip laid over its right end (a sibling, so a
+   drag never reaches the item's click). The item keeps room for it. */
+.tl-root .tl-menu__row {
+  position: relative;
+}
+
+.tl-root .tl-menu__row.is-movable .tl-menu__item {
+  padding-right: 36px;
+}
+
+.tl-root .tl-menu__grip {
+  position: absolute;
+  top: 50%;
+  right: var(--sp-1);
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  color: var(--c-text-muted);
+  cursor: grab;
+  touch-action: none;
+  transform: translateY(-50%);
+}
+
+.tl-root .tl-menu__row:hover .tl-menu__grip,
+.tl-root .tl-menu__row.is-dragging .tl-menu__grip {
+  color: var(--c-text);
+}
+
+.tl-root .tl-menu__row.is-dragging .tl-menu__item {
+  background: var(--c-surface-2);
+  box-shadow: var(--sh-2);
+}
+
+.tl-root .tl-menu__row.is-dragging .tl-menu__grip {
+  cursor: grabbing;
+}
+
 /* The swatch reuses the real bar classes; this pins it to a static 24x10 box. */
 .tl-root .tl-menu__swatch.tl-bar {
   position: relative;
