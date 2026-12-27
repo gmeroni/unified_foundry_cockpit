@@ -77,11 +77,15 @@
 // down because the next reader will grep for `instanceof`, find two, and
 // otherwise have to work out for themselves why they are fine.
 
+import { auth0SubOf } from './identity.ts';
+
 /** Exactly the environment this module reads. Narrow, so a test can supply it. */
 export interface ManagementEnv {
   readonly AUTH0_DOMAIN?: string | undefined;
   readonly AUTH0_MANAGEMENT_CLIENT_ID?: string | undefined;
   readonly AUTH0_MANAGEMENT_CLIENT_SECRET?: string | undefined;
+  /** Which row keys are this tenant's: see ./identity.ts. */
+  readonly VERCEL_ENV?: string | undefined;
 }
 
 export interface ManagementConfig {
@@ -135,6 +139,7 @@ export function processManagementEnv(): ManagementEnv {
     AUTH0_DOMAIN: process.env.AUTH0_DOMAIN,
     AUTH0_MANAGEMENT_CLIENT_ID: process.env.AUTH0_MANAGEMENT_CLIENT_ID,
     AUTH0_MANAGEMENT_CLIENT_SECRET: process.env.AUTH0_MANAGEMENT_CLIENT_SECRET,
+    VERCEL_ENV: process.env.VERCEL_ENV,
   };
 }
 
@@ -170,6 +175,12 @@ export type ManagementResult =
       readonly ok: false;
       /** The tenant could not be reached, or answered something unusable. */
       readonly reason: 'unreachable';
+      readonly detail: string;
+    }
+  | {
+      readonly ok: false;
+      /** The row is another tenant's identity (./identity.ts); this tenant must not be asked. */
+      readonly reason: 'other-tenant';
       readonly detail: string;
     };
 
@@ -299,7 +310,14 @@ export interface DeleteOptions {
 }
 
 /**
- * Delete one Auth0 user by `sub`, or say precisely why not.
+ * Delete one Auth0 user by its `app_user` key, or say precisely why not.
+ *
+ * THE KEY IS NOT ALWAYS THE `sub`. Outside production a row is keyed
+ * `<AUTH0_DOMAIN>|<sub>` (./identity.ts), so the prefix is stripped before the
+ * call -- and a row whose key is NOT this tenant's (a bare production `sub`
+ * seen from a preview, or another tenant's prefix) is refused before any
+ * request: this tenant's Management API would at best 404 and at worst delete
+ * an unrelated user who happens to hold the same id.
  *
  * THE `sub` IS PATH-ENCODED. Auth0 subs contain `|` (`auth0|abc`,
  * `google-oauth2|123`), which is not a legal path character; `oidc|…` and
@@ -310,7 +328,7 @@ export interface DeleteOptions {
  * self-evidently safe.
  */
 export async function deleteAuth0User(
-  sub: string,
+  key: string,
   options: DeleteOptions = {},
 ): Promise<ManagementResult> {
   const configResult = readManagementConfig(options.env ?? processManagementEnv());
@@ -322,6 +340,14 @@ export async function deleteAuth0User(
     };
   }
   const config = configResult.config;
+  const sub = auth0SubOf(key, config.domain, options.env ?? processManagementEnv());
+  if (sub === null) {
+    return {
+      ok: false,
+      reason: 'other-tenant',
+      detail: `the app_user row is not an identity of ${config.domain}`,
+    };
+  }
   const fetcher = options.fetcher ?? ((input, init) => fetch(input, init));
   const nowMs = options.nowMs ?? Date.now();
 
@@ -393,6 +419,11 @@ export function describeManagementFailure(
       );
     case 'unreachable':
       return `${result.detail}. Nothing was deleted, in either system.`;
+    case 'other-tenant':
+      return (
+        `${result.detail}. Nothing was deleted, in either system. Delete it from a deployment ` +
+        `that signs in with that tenant, or revoke it here.`
+      );
   }
 }
 

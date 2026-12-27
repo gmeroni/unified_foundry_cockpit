@@ -20,20 +20,39 @@
 //     "nobody can log in" rather than "everybody can", but it is still a
 //     deployment nobody can use and the cause is three layers down.
 
-import { describe, expect, it } from 'vitest';
+import { randomBytes } from 'node:crypto';
+import { generateSessionCookie } from '@auth0/nextjs-auth0/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest, NextResponse } from 'next/server';
 import {
   AUTH_ROUTES,
+  AUTHORIZATION_PARAMETERS,
   auth0ClientFor,
+  estimatedEntropyBits,
+  extendSession,
+  finishCallback,
   keepPasskeyEvidence,
   MIN_SECRET_LENGTH,
   projectSessionUser,
   readAuth0Config,
   SESSION_COOKIE,
+  SESSION_IDLE_SECONDS,
   SESSION_SECONDS,
+  SIGN_IN_PATH,
   type Auth0Env,
 } from './auth0.ts';
 import { AUTHN_METHODS_CLAIM, isPasskeyAuthentication, passkeyEvidence } from './passkey.ts';
-import { FIXTURE_AUTH0_ENV } from './fixture.ts';
+import { FIXTURE_AUTH0_ENV, fixtureSessionCookie } from './fixture.ts';
+import { E2E_AUTH0_SECRET, FIXTURE_AUTH0_SECRET } from './published-secrets.ts';
+
+let logged: ReturnType<typeof vi.spyOn> | undefined;
+afterEach(() => {
+  logged?.mockRestore();
+  logged = undefined;
+});
+function silenceLog(): void {
+  logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+}
 
 describe('readAuth0Config accepts', () => {
   it('the fixture environment', () => {
@@ -90,8 +109,79 @@ describe('readAuth0Config refuses', () => {
   });
 
   it('exactly the floor is accepted, so the boundary is where it says it is', () => {
-    const exact = 'x'.repeat(MIN_SECRET_LENGTH);
+    const exact = randomBytes(MIN_SECRET_LENGTH / 2).toString('hex');
+    expect(exact).toHaveLength(MIN_SECRET_LENGTH);
     expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: exact }).ok).toBe(true);
+  });
+
+  it('a degenerate AUTH0_SECRET, however long', () => {
+    for (const secret of ['x'.repeat(64), 'ab'.repeat(32), 'abcd'.repeat(16), '0123'.repeat(20)]) {
+      const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: secret });
+      expect(result.ok, secret).toBe(false);
+      if (result.ok) throw new Error('unreachable');
+      expect(result.problem).toContain('repetitive');
+    }
+  });
+
+  it('accepts real random secrets in the shapes people generate', () => {
+    // `openssl rand -hex 32` is what Auth0 documents; base64 is the other
+    // common shape. Many draws, so the floor is not passing by luck.
+    for (let i = 0; i < 200; i += 1) {
+      for (const secret of [
+        randomBytes(32).toString('hex'),
+        randomBytes(32).toString('base64'),
+        randomBytes(16).toString('hex'),
+      ]) {
+        expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: secret }).ok, secret).toBe(
+          true,
+        );
+      }
+    }
+    expect(estimatedEntropyBits(randomBytes(32).toString('hex'))).toBeGreaterThan(200);
+  });
+
+  // THE PUBLISHED SECRETS. Both are in this public repository, so a
+  // deployment using either accepts cookies anybody can mint. They are
+  // accepted only where nobody else can be sent a cookie: loopback and the
+  // reserved `.test` TLD, which is where the unit and e2e runs live.
+  for (const [name, secret] of [
+    ['the unit fixture secret', FIXTURE_AUTH0_SECRET],
+    ['the e2e secret', E2E_AUTH0_SECRET],
+  ] as const) {
+    it(`${name} on a reachable origin`, () => {
+      for (const origin of ['https://cockpit.example.com', 'https://preview-x.vercel.app']) {
+        const result = readAuth0Config({
+          ...FIXTURE_AUTH0_ENV,
+          AUTH0_SECRET: secret,
+          APP_BASE_URL: origin,
+        });
+        expect(result.ok, origin).toBe(false);
+        if (result.ok) throw new Error('unreachable');
+        expect(result.problem).toContain('published');
+      }
+    });
+
+    it(`${name} is still accepted on loopback and .test, where the tests run`, () => {
+      for (const origin of [
+        'http://127.0.0.1:5273',
+        'http://localhost:3000',
+        'https://cockpit.test',
+      ]) {
+        expect(
+          readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: secret, APP_BASE_URL: origin }).ok,
+          origin,
+        ).toBe(true);
+      }
+    });
+  }
+
+  it('a published secret on a host that merely contains .test', () => {
+    const result = readAuth0Config({
+      ...FIXTURE_AUTH0_ENV,
+      AUTH0_SECRET: FIXTURE_AUTH0_SECRET,
+      APP_BASE_URL: 'https://cockpit.test.example.com',
+    });
+    expect(result.ok).toBe(false);
   });
 
   // The domain is concatenated into `https://${domain}/...` by the SDK, so a
@@ -176,9 +266,8 @@ describe('the client this app builds', () => {
     // the constructed client actually exposes; the two it does not are
     // handled in the test below, honestly rather than by pretending.
     //
-    //   * `rolling: false` plus an absolute duration is the fixed eight-hour
-    //     session. Rolling would also mean handing every request to
-    //     `auth0.middleware()` so it can touch the cookie.
+    //   * `rolling: true` with a 12-hour idle limit and a 7-day ceiling. The
+    //     gate extends it through `extendSession`, not the SDK middleware.
     //   * the `__Host-` prefix is REFUSED by a browser if the cookie carries a
     //     `Domain`, which is what stops a sibling `*.vercel.app` deployment --
     //     somebody else's -- setting a cookie that shadows this one.
@@ -195,6 +284,7 @@ describe('the client this app builds', () => {
       sessionStore?: {
         rolling?: boolean;
         absoluteDuration?: number;
+        inactivityDuration?: number;
         sessionCookieName?: string;
         cookieConfig?: { secure?: boolean; sameSite?: string; path?: string };
       };
@@ -205,7 +295,11 @@ describe('the client this app builds', () => {
     expect(store, 'the SDK no longer exposes a session store; re-find these options').toBeDefined();
     expect(store?.cookieConfig, 'the SDK moved cookieConfig; re-find it').toBeDefined();
 
-    expect(store?.rolling).toBe(false);
+    // ROLLING: 12 hours idle, 7 days at most. Both numbers are restated so
+    // moving either is a diff somebody has to justify.
+    expect(store?.rolling).toBe(true);
+    expect(store?.inactivityDuration).toBe(SESSION_IDLE_SECONDS);
+    expect(SESSION_IDLE_SECONDS).toBe(12 * 60 * 60);
 
     // THE VALUE, NOT JUST THE WIRING. `toBe(SESSION_SECONDS)` alone is a
     // tautology -- doubling the constant moves both sides and the assertion
@@ -329,6 +423,127 @@ describe('the client this app builds', () => {
     const other = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_CLIENT_ID: 'a-different-client' });
     if (!other.ok) throw new Error('unreachable');
     expect(auth0ClientFor(other.config)).not.toBe(auth0ClientFor(config));
+  });
+});
+
+describe('what a login asks for', () => {
+  it('asks for no refresh token, which nothing here uses', () => {
+    // `offline_access` put a refresh token in every session cookie, and a
+    // refresh token outlives sign-out.
+    expect(AUTHORIZATION_PARAMETERS.scope.split(' ')).not.toContain('offline_access');
+    expect(AUTHORIZATION_PARAMETERS.scope.split(' ').sort()).toEqual([
+      'email',
+      'openid',
+      'profile',
+    ]);
+    expect(AUTHORIZATION_PARAMETERS.prompt).toBe('login');
+  });
+});
+
+describe('the callback', () => {
+  const config = (() => {
+    const result = readAuth0Config(FIXTURE_AUTH0_ENV);
+    if (!result.ok) throw new Error(result.problem);
+    return result.config;
+  })();
+
+  it('answers a callback with no parameters with the sign-in page, not a 500', async () => {
+    // Through the real client: the SDK refuses the missing `state` before any
+    // network call, and the hook turns that refusal into a redirect.
+    silenceLog();
+    const client = auth0ClientFor(config);
+    const response = await client.middleware(new NextRequest('https://cockpit.test/auth/callback'));
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe(`https://cockpit.test${SIGN_IN_PATH}`);
+  });
+
+  it('logs the reason and tells the browser nothing', async () => {
+    silenceLog();
+    const response = finishCallback(new Error('The state parameter is missing.'), {}, config);
+    expect(response.status).toBe(303);
+    expect(await response.text()).not.toContain('state');
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('state parameter'));
+  });
+
+  it('goes where the login meant to on success', () => {
+    const response = finishCallback(null, { returnTo: '/contract?x=1' }, config);
+    expect(response.headers.get('location')).toBe('https://cockpit.test/contract?x=1');
+    expect(finishCallback(null, {}, config).headers.get('location')).toBe('https://cockpit.test/');
+  });
+
+  it('never leaves the origin, whatever returnTo says', () => {
+    for (const returnTo of [
+      'https://evil.test/',
+      '//evil.test/x',
+      'https://cockpit.test.evil.test/',
+    ]) {
+      expect(finishCallback(null, { returnTo }, config).headers.get('location'), returnTo).toBe(
+        'https://cockpit.test/',
+      );
+    }
+  });
+});
+
+describe('extendSession', () => {
+  it('rewrites the session cookie with a deadline no later than the idle limit', async () => {
+    const config = (() => {
+      const result = readAuth0Config(FIXTURE_AUTH0_ENV);
+      if (!result.ok) throw new Error(result.problem);
+      return result.config;
+    })();
+    const client = auth0ClientFor(config);
+    const cookie = await fixtureSessionCookie(['swk']);
+    const request = new NextRequest('https://cockpit.test/contract', {
+      headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
+    });
+    const session = await client.getSession(request);
+    if (session === null) throw new Error('the fixture cookie did not decrypt');
+
+    const response = NextResponse.next();
+    await extendSession(client, request, response, session);
+
+    // The SDK also expires any stale chunk cookies (`__0`, `__1`...) with an
+    // empty value; only the cookies that carry the session are about expiry.
+    const written = response.cookies
+      .getAll()
+      .filter((c) => c.name.startsWith(SESSION_COOKIE) && c.value !== '');
+    expect(written.length, 'no session cookie was written').toBeGreaterThan(0);
+    for (const c of written) {
+      expect(c.maxAge).toBeGreaterThan(SESSION_IDLE_SECONDS - 60);
+      expect(c.maxAge).toBeLessThanOrEqual(SESSION_IDLE_SECONDS);
+    }
+  });
+
+  it('never extends past the absolute limit after sign-in', async () => {
+    const config = (() => {
+      const result = readAuth0Config(FIXTURE_AUTH0_ENV);
+      if (!result.ok) throw new Error(result.problem);
+      return result.config;
+    })();
+    const client = auth0ClientFor(config);
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    // Signed in a week ago less one hour: one hour of life left, however busy.
+    const cookie = await generateSessionCookie(
+      {
+        user: { sub: 'auth0|old', [AUTHN_METHODS_CLAIM]: ['passkey'] },
+        tokenSet: { accessToken: 'a', idToken: 'i', expiresAt: 0 },
+        internal: { sid: 'old-session', createdAt: nowSeconds - SESSION_SECONDS + 3600 },
+      },
+      { secret: FIXTURE_AUTH0_SECRET },
+    );
+    const request = new NextRequest('https://cockpit.test/contract', {
+      headers: { cookie: `${SESSION_COOKIE}=${cookie}` },
+    });
+    const session = await client.getSession(request);
+    if (session === null) throw new Error('the fixture cookie did not decrypt');
+
+    const response = NextResponse.next();
+    await extendSession(client, request, response, session);
+    const written = response.cookies
+      .getAll()
+      .filter((c) => c.name.startsWith(SESSION_COOKIE) && c.value !== '');
+    expect(written.length).toBeGreaterThan(0);
+    for (const c of written) expect(c.maxAge).toBeLessThanOrEqual(3600);
   });
 });
 

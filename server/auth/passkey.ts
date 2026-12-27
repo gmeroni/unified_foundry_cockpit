@@ -56,7 +56,7 @@
 // the column is an admit log, and it was never read as one.
 //
 //   * ADMITTED, and not for the first time. `npm run role list` on
-//     2026-10-06 shows `auth0|6aa2e0822155ce8368bca10e` with
+//     2026-10-06 shows an `auth0|…` account with
 //     `last_seen 2026-10-02T15:38:58Z` -- an account that is not the one used
 //     for any of this work, stamped three weeks after `d7297ed` shipped this
 //     gate on 2026-09-10. The admit path has been working in a real
@@ -66,15 +66,15 @@
 //     tenant-drift alarm at the top of this file firing for real, on a tenant
 //     that did have a password connection enabled.
 //
-// WHICH TENANT EACH ROW BELONGS TO CANNOT BE READ OFF THE DATA. `app_user`
-// has no tenant column, and the deployment points Preview and Production at
-// the SAME database while giving them DIFFERENT Auth0 tenants -- so a `sub`
-// identifies a person within a tenant and nothing identifies the tenant. Do
-// not infer from a row that a particular environment is configured; the only
-// safe reading is that at least one tenant has passkeys enabled and the
-// admit path works there.
+// WHICH TENANT THOSE ROWS BELONG TO CANNOT BE READ OFF THE DATA. They predate
+// ./identity.ts: until 2026-12-27 rows were keyed by the bare `sub` on every
+// deployment, though Preview and Production share the database and use
+// different Auth0 tenants. Since then a non-production row's key carries its
+// tenant, but those two rows are bare. Do not infer from them that a
+// particular environment is configured; the only safe reading is that at
+// least one tenant has passkeys enabled and the admit path works there.
 //
-// A second account, `auth0|6abfda8becdaf3cbd01cbfe9`, was admitted on
+// A second `auth0|…` account was admitted on
 // 2026-10-02 and again on 2026-10-06 after passkeys were enabled on the
 // staging connection. So the list below is no longer a guess about whether it
 // admits a real passkey: it does.

@@ -60,6 +60,7 @@ import type { APIRequestContext } from '@playwright/test';
 // out.
 import { MIN_SECRET_LENGTH, SESSION_COOKIE, type Auth0Env } from '../server/auth/auth0.ts';
 import { fixtureSessionCookie } from '../server/auth/fixture.ts';
+import { E2E_AUTH0_SECRET } from '../server/auth/published-secrets.ts';
 import type { Role } from '../db/roles.ts';
 import type { PageId, PageLevel } from '../src/domain/pages.ts';
 
@@ -90,8 +91,11 @@ export const E2E_ORIGIN = `http://127.0.0.1:${E2E_PORT}`;
  * below rather than counted by eye. Fixed rather than random for the reason the
  * signing secret it replaces was: re-running one spec against a server that is
  * still up must not invalidate the jars the setup project wrote.
+ *
+ * Defined in server/auth/published-secrets.ts: it is public, so
+ * `readAuth0Config` accepts it only for a loopback origin like `E2E_ORIGIN`.
  */
-export const E2E_AUTH0_SECRET = 'e2e-only-auth0-cookie-secret-for-127.0.0.1-server-ok';
+export { E2E_AUTH0_SECRET };
 
 // A CHECK AND NOT A COMMENT. `readAuth0Config` refuses a secret under 32
 // characters and the refusal is a 401 on every path, which from a spec looks

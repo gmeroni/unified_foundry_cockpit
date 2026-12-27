@@ -120,6 +120,29 @@ describe('deleteAuth0User', () => {
     );
   });
 
+  it('strips this tenant s prefix from a namespaced row key before calling it', async () => {
+    const env = { ...ENV, VERCEL_ENV: 'preview' };
+    const result = await deleteAuth0User(`tenant.example.test|${SUB}`, {
+      env,
+      fetcher: transport(GOOD_TOKEN()),
+    });
+    expect(result).toEqual({ ok: true, outcome: 'deleted' });
+    expect(calls.find((c) => c.method === 'DELETE')?.url).toBe(
+      'https://tenant.example.test/api/v2/users/auth0%7C000000000000000000000001',
+    );
+  });
+
+  it('MAKES NO REQUEST for a row that is another tenant s identity', async () => {
+    // From a preview, a bare key is a PRODUCTION identity; asking the preview
+    // tenant to delete it could remove an unrelated user with the same id.
+    const env = { ...ENV, VERCEL_ENV: 'preview' };
+    for (const key of [SUB, `other.example.test|${SUB}`]) {
+      const result = await deleteAuth0User(key, { env, fetcher: transport(GOOD_TOKEN()) });
+      expect(result, key).toMatchObject({ ok: false, reason: 'other-tenant' });
+    }
+    expect(calls).toEqual([]);
+  });
+
   it('refuses to let a crafted sub escape the users collection', async () => {
     await deleteAuth0User('../clients/all', { env: ENV, fetcher: transport(GOOD_TOKEN()) });
     const del = calls.find((c) => c.method === 'DELETE');
@@ -260,7 +283,12 @@ describe('describeManagementFailure', () => {
   });
 
   it('says nothing was deleted, for every reason', () => {
-    for (const reason of ['not-configured', 'unauthorised', 'unreachable'] as const) {
+    for (const reason of [
+      'not-configured',
+      'unauthorised',
+      'unreachable',
+      'other-tenant',
+    ] as const) {
       const text = describeManagementFailure({ ok: false, reason, detail: 'x' });
       expect(text.toLowerCase(), reason).toContain('nothing');
     }
