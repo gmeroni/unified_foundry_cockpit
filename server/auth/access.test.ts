@@ -97,10 +97,8 @@ describe('a self-registered stranger', () => {
     // is this assertion.
     const access = await accessFor('auth0|stranger');
     expect(access.status).toBe('signed-in');
-    expect(permits(access, 'viewer')).toBe(false);
-    expect(permits(access, 'editor')).toBe(false);
     expect(permits(access, 'admin')).toBe(false);
-    expect(requireAccess(access, 'viewer')?.status).toBe(403);
+    expect(requireAccess(access, 'admin')?.status).toBe(403);
   });
 
   it('is created as pending by the act of asking, not refused outright', async () => {
@@ -117,7 +115,7 @@ describe('a self-registered stranger', () => {
     // A pending user needs a destination with their identifier on it. A viewer
     // who overreaches gets refused where they stand; the two are different
     // sentences and `pageOutcome` is where the difference lives.
-    expect(pageOutcome(await accessFor('auth0|stranger'), 'viewer')).toEqual({
+    expect(pageOutcome(await accessFor('auth0|stranger'), 'admin')).toEqual({
       kind: 'redirect',
       to: NO_ACCESS_PATH,
     });
@@ -126,38 +124,77 @@ describe('a self-registered stranger', () => {
   it('stays refused after signing in again', async () => {
     await accessFor('auth0|stranger');
     const again = await accessFor('auth0|stranger');
-    expect(permits(again, 'viewer')).toBe(false);
+    expect(permits(again, 'admin')).toBe(false);
   });
 });
 
-describe('the four states', () => {
-  it('lets a viewer read and refuses them a write', async () => {
-    await seed('auth0|v', 'viewer');
-    const access = await accessFor('auth0|v');
-    expect(permits(access, 'viewer')).toBe(true);
-    expect(permits(access, 'editor')).toBe(false);
-    expect(requireAccess(access, 'viewer')).toBeNull();
-    expect(requireAccess(access, 'editor')?.status).toBe(403);
+describe('the role column', () => {
+  it('grants nothing for the legacy viewer and editor values', async () => {
+    // Page grants replaced them. A guard that ranked them would admit a
+    // legacy row holding no grant, so the only requirement is `admin`.
+    for (const role of ['viewer', 'editor'] as const) {
+      await seed(`auth0|${role}`, role);
+      const access = await accessFor(`auth0|${role}`);
+      expect(permits(access, 'admin'), role).toBe(false);
+      expect(requireAccess(access, 'admin')?.status, role).toBe(403);
+    }
   });
 
-  it('lets an editor write and refuses them the panel', async () => {
-    await seed('auth0|e', 'editor');
-    const access = await accessFor('auth0|e');
-    expect(requireAccess(access, 'editor')).toBeNull();
-    expect(requireAccess(access, 'admin')?.status).toBe(403);
-  });
-
-  it('lets an admin do everything', async () => {
+  it('lets an admin through', async () => {
     await seed('auth0|a', 'admin');
     const access = await accessFor('auth0|a');
-    for (const required of ['viewer', 'editor', 'admin'] as const) {
-      expect(requireAccess(access, required), required).toBeNull();
-    }
+    expect(permits(access, 'admin')).toBe(true);
+    expect(requireAccess(access, 'admin')).toBeNull();
+    expect(pageOutcome(access, 'admin')).toEqual({ kind: 'allow', user: accessUser(access) });
   });
 
   it('refuses an APPROVED user in place, not on an approval page', async () => {
     await seed('auth0|v', 'viewer');
     expect(pageOutcome(await accessFor('auth0|v'), 'admin')).toEqual({ kind: 'forbidden' });
+  });
+});
+
+describe('the tenant a session came from', () => {
+  // Preview and Production share one database but use different Auth0
+  // tenants, and a tenant's administrators choose their users' `sub`. So the
+  // same `sub` minted by the preview tenant must not be the production row.
+  const PREVIEW = { ...FIXTURE_AUTH0_ENV, VERCEL_ENV: 'preview' };
+  const PRODUCTION = { ...FIXTURE_AUTH0_ENV, VERCEL_ENV: 'production' };
+  const domain = FIXTURE_AUTH0_ENV.AUTH0_DOMAIN ?? '';
+
+  async function accessIn(env: typeof PREVIEW, sub: string): Promise<Access> {
+    const cookie = await fixtureCookieHeader(['swk'], sub);
+    return accessFromCookieHeader(cookie, openStore, 'test', env);
+  }
+
+  it('does not hand a preview session the production admin row with the same sub', async () => {
+    await seed('auth0|boss', 'admin');
+    const access = await accessIn(PREVIEW, 'auth0|boss');
+    expect(access.status).toBe('signed-in');
+    expect(accessUser(access)?.sub).toBe(`${domain}|auth0|boss`);
+    expect(accessUser(access)?.role).toBe('pending');
+    expect(permits(access, 'admin')).toBe(false);
+    // Two rows now: the production admin, untouched, and the preview identity.
+    const rows = await db.query<{ sub: string; role: string }>(
+      'SELECT sub, role FROM app_user WHERE sub LIKE $1 ORDER BY sub',
+      ['%auth0|boss'],
+    );
+    expect(rows).toEqual([
+      { sub: 'auth0|boss', role: 'admin' },
+      { sub: `${domain}|auth0|boss`, role: 'pending' },
+    ]);
+  });
+
+  it('keeps production keyed by the bare sub, so existing rows still match', async () => {
+    await seed('auth0|boss', 'admin');
+    const access = await accessIn(PRODUCTION, 'auth0|boss');
+    expect(accessUser(access)?.sub).toBe('auth0|boss');
+    expect(permits(access, 'admin')).toBe(true);
+  });
+
+  it('admits a preview admin granted on the namespaced key', async () => {
+    await seed(`${domain}|auth0|tester`, 'admin');
+    expect(permits(await accessIn(PREVIEW, 'auth0|tester'), 'admin')).toBe(true);
   });
 });
 
@@ -167,19 +204,19 @@ describe('revocation', () => {
     // at session issue, which leaves a revoked colleague working for the eight
     // hours a session lasts. Nothing here re-authenticates: the same cookie
     // value is presented twice, and only the database changed in between.
-    await seed('auth0|e', 'editor');
+    await seed('auth0|e', 'admin');
     const cookie = await fixtureCookieHeader(['swk'], 'auth0|e');
 
     const before = await accessWith(cookie);
-    expect(permits(before, 'editor')).toBe(true);
+    expect(permits(before, 'admin')).toBe(true);
 
     await ensureAppUser(db, 'auth0|keeper', null, { bootstrapSub: 'auth0|keeper' });
     await setAppUserRevoked(db, 'auth0|e', true, 'auth0|keeper');
 
     const after = await accessWith(cookie);
     expect(after.status).toBe('revoked');
-    expect(permits(after, 'viewer')).toBe(false);
-    expect(requireAccess(after, 'viewer')?.status).toBe(403);
+    expect(permits(after, 'admin')).toBe(false);
+    expect(requireAccess(after, 'admin')?.status).toBe(403);
   });
 
   it('is not a role, so no role satisfies it', async () => {
@@ -190,7 +227,7 @@ describe('revocation', () => {
     await setAppUserRevoked(db, 'auth0|gone', true, 'auth0|two');
     const access = await accessFor('auth0|gone');
     expect(access.status).toBe('revoked');
-    expect(permits(access, 'viewer')).toBe(false);
+    expect(permits(access, 'admin')).toBe(false);
     // ...and the ranking on its own would have said yes.
     expect(atLeast(accessUser(access)?.role, 'admin')).toBe(true);
   });
@@ -208,7 +245,7 @@ describe('revocation', () => {
     await seed('auth0|two', 'admin');
     await seed('auth0|gone', 'viewer');
     await setAppUserRevoked(db, 'auth0|gone', true, 'auth0|two');
-    expect(pageOutcome(await accessFor('auth0|gone'), 'viewer')).toEqual({
+    expect(pageOutcome(await accessFor('auth0|gone'), 'admin')).toEqual({
       kind: 'redirect',
       to: NO_ACCESS_PATH,
     });
@@ -223,7 +260,7 @@ describe('the bootstrap admin, end to end through a session', () => {
       const access = await accessFor('auth0|boss');
       expect(permits(access, 'admin')).toBe(true);
       // And nobody else is.
-      expect(permits(await accessFor('auth0|other'), 'viewer')).toBe(false);
+      expect(permits(await accessFor('auth0|other'), 'admin')).toBe(false);
     } finally {
       if (original === undefined) delete process.env.COCKPIT_BOOTSTRAP_SUB;
       else process.env.COCKPIT_BOOTSTRAP_SUB = original;
@@ -234,8 +271,8 @@ describe('the bootstrap admin, end to end through a session', () => {
     const original = process.env.COCKPIT_BOOTSTRAP_SUB;
     try {
       delete process.env.COCKPIT_BOOTSTRAP_SUB;
-      expect(permits(await accessFor('auth0|first'), 'viewer')).toBe(false);
-      expect(permits(await accessFor('auth0|second'), 'viewer')).toBe(false);
+      expect(permits(await accessFor('auth0|first'), 'admin')).toBe(false);
+      expect(permits(await accessFor('auth0|second'), 'admin')).toBe(false);
     } finally {
       if (original !== undefined) process.env.COCKPIT_BOOTSTRAP_SUB = original;
     }
@@ -247,7 +284,7 @@ describe('the refusals that are not about a role', () => {
     const access = await accessWith(null);
     expect(access).toEqual({ status: 'anonymous' });
     expect(accessStatusCode(access)).toBe(401);
-    expect(requireAccess(access, 'viewer')?.status).toBe(401);
+    expect(requireAccess(access, 'admin')?.status).toBe(401);
   });
 
   it('answers anonymous for a cookie encrypted with another secret', async () => {
@@ -266,7 +303,7 @@ describe('the refusals that are not about a role', () => {
     const access = await accessFor('auth0|pwd', ['pwd']);
     expect(access).toEqual({ status: 'wrong-method' });
     expect(accessStatusCode(access)).toBe(403);
-    expect(pageOutcome(access, 'viewer')).toEqual({ kind: 'redirect', to: DENIED_PATH });
+    expect(pageOutcome(access, 'admin')).toEqual({ kind: 'redirect', to: DENIED_PATH });
   });
 
   it('DOES NOT CREATE A ROW for a session it refuses on the method', async () => {
@@ -291,10 +328,10 @@ describe('the refusals that are not about a role', () => {
     );
     expect(access).toEqual({ status: 'unavailable' });
     expect(accessStatusCode(access)).toBe(503);
-    const refusal = requireAccess(access, 'viewer');
+    const refusal = requireAccess(access, 'admin');
     expect(refusal?.status).toBe(503);
     expect(refusal?.headers.get('retry-after')).toBe('2');
-    expect(pageOutcome(access, 'viewer')).toEqual({ kind: 'unavailable' });
+    expect(pageOutcome(access, 'admin')).toEqual({ kind: 'unavailable' });
   });
 
   it('answers unavailable when the deployment has no Auth0 configuration', async () => {
@@ -311,7 +348,7 @@ describe('the refusals that are not about a role', () => {
     // The whole point of a second check is that it is correct on its own, on
     // the day the allowlist is wrong -- and it must agree with the gate on where
     // an anonymous browser goes.
-    expect(pageOutcome({ status: 'anonymous' }, 'viewer')).toEqual({
+    expect(pageOutcome({ status: 'anonymous' }, 'admin')).toEqual({
       kind: 'redirect',
       to: SIGN_IN_PATH,
     });
@@ -353,7 +390,7 @@ describe('what every refusal tells the client', () => {
   });
 
   it('is never cached', async () => {
-    const refusal = requireAccess({ status: 'anonymous' }, 'viewer');
+    const refusal = requireAccess({ status: 'anonymous' }, 'admin');
     expect(refusal?.headers.get('cache-control')).toBe('no-store');
   });
 });

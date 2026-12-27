@@ -35,10 +35,11 @@
 // design, gets past ./gate.ts by registering a passkey, and then has to get
 // past BOTH of these:
 //
-//   * `role` is `pending`, and `atLeast('pending', 'viewer')` is false. Every
-//     surface requires `viewer` or better, and db/roles.ts's `Requirement` type
-//     makes "require pending" -- a guard that admits everybody and reads like a
-//     guard -- a compile error.
+//   * `role` is `pending` and they hold no page grant. Every page and endpoint
+//     reads the grant table (./page-access.ts), and the one ROLE check left
+//     here is `admin`: `Requirement` below admits nothing else, so a guard
+//     that ranks the legacy `viewer`/`editor` values -- which grant nothing
+//     since page grants replaced them -- cannot be written.
 //   * `revoked_at IS NULL`, checked here rather than in the ranking, so it
 //     cannot be satisfied by any role at all.
 //
@@ -65,8 +66,10 @@
 // -------------------------------------------------------------------------
 //
 // `currentAccess` is the decision. `requireAccess` wraps it in the JSON refusal
-// an API client needs; `pageOutcome` wraps it in the redirect-or-render a
-// browser needs. Both wrappers are PURE functions of an `Access`, so the whole
+// an admin endpoint needs; `pageOutcome` wraps it in the redirect-or-render a
+// browser needs. Both are ADMIN-ONLY: a page or endpoint that a non-admin may
+// use is guarded by ./page-access.ts (`requireApiPage`, `pageAccessOutcome`),
+// which reads the grant table rather than the role column. Both wrappers are PURE functions of an `Access`, so the whole
 // refusal matrix is enumerable in a unit test without a request, a database or
 // a tenant -- and neither can drift from the other, because neither re-derives
 // the decision.
@@ -74,26 +77,32 @@
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { NextRequest } from 'next/server';
-import {
-  atLeast,
-  bootstrapSubFromEnv,
-  ensureAppUser,
-  isRevoked,
-  type AppUser,
-  type Requirement,
-} from '../../db/roles.ts';
+import { bootstrapSubFromEnv, ensureAppUser, isRevoked, type AppUser } from '../../db/roles.ts';
 import { failureReference } from '../../db/reference.ts';
 import type { Queryable } from '../../db/pg.ts';
 import {
   auth0ClientFor,
   DENIED_PATH,
   NO_ACCESS_PATH,
+  processAuth0Env,
   readAuth0Config,
   SIGN_IN_PATH,
   UNAUTHENTICATED_ERROR,
   type Auth0Env,
 } from './auth0.ts';
+import { identityKey } from './identity.ts';
 import { describePasskeyRefusal, isPasskeyAuthentication, passkeyEvidence } from './passkey.ts';
+
+/**
+ * The one role a caller may require here. See the header: everything below
+ * `admin` is decided by page grants, in ./page-access.ts.
+ *
+ * `viewer` and `editor` used to be accepted, and they are still values in the
+ * `app_user.role` column -- but since page grants replaced them they mean
+ * nothing, and a guard ranking them would admit a legacy row that holds no
+ * grant while refusing a `pending` user who holds one.
+ */
+export type Requirement = 'admin';
 
 /**
  * Why a request may not proceed, or the user it may proceed as.
@@ -111,7 +120,7 @@ export type Access =
   | { readonly status: 'wrong-method' }
   /** A passkey session whose row an admin revoked. 403; a browser goes to `/no-access`. */
   | { readonly status: 'revoked'; readonly user: AppUser }
-  /** A passkey session, a row, and a role. Still subject to `atLeast`. */
+  /** A passkey session and its row. What it may do is the grants' (or `admin`'s) business. */
   | { readonly status: 'signed-in'; readonly user: AppUser }
   /** The deployment is misconfigured, or the store could not answer. 503; refused either way. */
   | { readonly status: 'unavailable' };
@@ -137,6 +146,13 @@ export type StoreProvider = () => Promise<{ db: Queryable }>;
  * the whole of the open-registration design: Auth0 decides who may
  * authenticate, an admin decides who may read, and the gap between the two is a
  * page that says "awaiting approval".
+ *
+ * THE ROW IS KEYED BY TENANT OUTSIDE PRODUCTION. Preview and Production use
+ * different Auth0 tenants against one database, and a `sub` is unique only
+ * within its tenant; ./identity.ts turns the session's `sub` into the row key,
+ * which is the bare `sub` in production and `<AUTH0_DOMAIN>|<sub>` elsewhere.
+ * Everything downstream -- grants, audit stamps, the panel -- sees the key as
+ * `user.sub`.
  */
 export async function currentAccess(
   request: NextRequest,
@@ -144,7 +160,8 @@ export async function currentAccess(
   where: string,
   env?: Auth0Env,
 ): Promise<Access> {
-  const auth = readAuth0Config(env);
+  const source = env ?? processAuth0Env();
+  const auth = readAuth0Config(source);
   if (!auth.ok) {
     console.error(`[auth] ${where} refusing (ref ${failureReference()}): ${auth.problem}`);
     return { status: 'unavailable' };
@@ -174,12 +191,13 @@ export async function currentAccess(
   try {
     const { db } = await openStore();
     const email = typeof session.user.email === 'string' ? session.user.email : null;
-    const user = await ensureAppUser(db, session.user.sub, email, {
+    const key = identityKey(session.user.sub, auth.config.domain, source);
+    const user = await ensureAppUser(db, key, email, {
       bootstrapSub: bootstrapSubFromEnv(),
     });
     // REVOKED IS ITS OWN OUTCOME, not a role comparison. A role check can be
-    // widened by a future edit -- `atLeast(role, 'viewer')` becomes
-    // `atLeast(role, 'pending')` in somebody's refactor -- and revocation must
+    // widened by a future edit -- a grant check loosened in somebody's
+    // refactor -- and revocation must
     // not be reachable that way.
     if (isRevoked(user)) return { status: 'revoked', user };
     return { status: 'signed-in', user };
@@ -226,7 +244,7 @@ export function accessFromCookieHeader(
 
 /** Does this access satisfy the required role? False for every refusal, and for `revoked`. */
 export function permits(access: Access, required: Requirement): boolean {
-  return access.status === 'signed-in' && atLeast(access.user.role, required);
+  return access.status === 'signed-in' && access.user.role === required;
 }
 
 /** The user this access belongs to, or `null`. For logging and for the panel's "you". */
@@ -237,6 +255,9 @@ export function accessUser(access: Access): AppUser | null {
 /**
  * `null` when the request may proceed at `required`; a `Response` when it may
  * not.
+ *
+ * ADMIN ENDPOINTS ONLY (`Requirement` is `admin`). An endpoint a non-admin
+ * may call uses ./page-access.ts's `requireApiPage`, which reads grants.
  *
  * NULL-MEANS-PROCEED rather than a boolean, so a call site reads
  * `requireAccess(...) ?? handle(...)` -- one expression in which forgetting the
@@ -302,7 +323,7 @@ export type PageOutcome =
   | { readonly kind: 'allow'; readonly user: AppUser }
   /** Send the browser somewhere terminal: `/sign-in`, `/denied`, or `/no-access`. */
   | { readonly kind: 'redirect'; readonly to: string }
-  /** Render a refusal in place. A viewer who asked for the admin panel. */
+  /** Render a refusal in place. An approved non-admin who asked for the admin panel. */
   | { readonly kind: 'forbidden' }
   /** Render the store-unavailable shape. Not a refusal; the deployment is broken. */
   | { readonly kind: 'unavailable' };
@@ -312,7 +333,7 @@ export type PageOutcome =
  *
  * WHY `pending` REDIRECTS AND A VIEWER-AT-`/admin` DOES NOT. They are different
  * sentences. A pending user needs "somebody has to approve you, here is your
- * identifier" -- a destination, once, for their whole session. A viewer who
+ * identifier" -- a destination, once, for their whole session. A user who
  * followed a link to the admin panel needs "not you", in place; redirecting
  * them to an approval page would be a lie, because they have already been
  * approved.
@@ -336,7 +357,7 @@ export function pageOutcome(access: Access, required: Requirement): PageOutcome 
     case 'revoked':
       return { kind: 'redirect', to: NO_ACCESS_PATH };
     case 'signed-in':
-      if (atLeast(access.user.role, required)) return { kind: 'allow', user: access.user };
+      if (access.user.role === required) return { kind: 'allow', user: access.user };
       // Not yet approved for anything -> the approval page. Approved, but not
       // for this -> refused where they stand.
       return access.user.role === 'pending'

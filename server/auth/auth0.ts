@@ -42,35 +42,50 @@
 // one environment variable per environment, listed in .env.example.
 //
 // -------------------------------------------------------------------------
-// THE SESSION IS FIXED-LENGTH, NOT ROLLING, AND THAT IS LOAD-BEARING
+// THE SESSION ROLLS: 12 HOURS IDLE, 7 DAYS AT MOST
 // -------------------------------------------------------------------------
 //
-// The SDK defaults to a rolling session (1 day inactivity, 3 day absolute),
-// extended by `auth0.middleware()` on every pass-through request. This app sets
-// `rolling: false` with a ONE-WEEK absolute duration (`SESSION_SECONDS` carries
-// why it is a week and why it was eight hours before 2026-10-05) -- and the
-// reason for `rolling: false` has nothing to do with the number.
+// `rolling: true`, `inactivityDuration` 12 h (`SESSION_IDLE_SECONDS`),
+// `absoluteDuration` 7 d (`SESSION_SECONDS`). A session dies 12 hours after
+// its last request, and 7 days after sign-in however busy it was. Until
+// 2026-12-27 it was a fixed 7-day cookie, so a copied cookie stayed good for a
+// week after its owner signed out; the idle limit cuts that to 12 hours for
+// anybody who walks away, without signing out the person still working.
 //
-// A rolling session has to be TOUCHED, and touching it means handing every
-// request to `auth0.middleware()`. That handler is not only the four routes
-// below: read `handler` in dist/server/auth-client.js and the last two branches
-// before the fallthrough are `startsWith("/me/")` and `startsWith("/my-org/")`
-// -- the hosted My Account and My Organization portals, which are NOT under
-// `/auth/`. Running the SDK handler on every path would therefore mount two
-// prefixes this app never asked for, ahead of the gate, and `server/auth/gate.ts`
-// exists precisely to refuse anything not on a list.
+// The cookie is still the whole session (stateless, a JWE), so sign-out cannot
+// kill a copy of it; only expiry and `app_user.revoked_at` do. Ending every
+// session of a person server-side needs a "valid after" stamp on `app_user`,
+// which is a migration and is not built.
 //
-// With `rolling: false` there is nothing to touch, so the SDK handler is invoked
-// ONLY for the exact paths in `AUTH_ROUTES`, and `/me/anything` is gated like
-// any other path. A shorter session and a smaller attack surface, from one
-// option. `server/auth/gate.test.ts` pins the `/me/` case.
+// HOW IT IS EXTENDED, AND WHY NOT BY THE SDK'S MIDDLEWARE. The SDK extends a
+// rolling session in `auth0.middleware()`, which would mean handing it every
+// request -- and that handler is not only the routes below: read `handler` in
+// dist/server/auth-client.js and the last two branches before the fallthrough
+// are `startsWith("/me/")` and `startsWith("/my-org/")`, the hosted My Account
+// and My Organization portals. Running it on every path would mount two
+// prefixes this app never asked for, ahead of the gate. So the SDK handler is
+// still invoked ONLY for the exact paths in `AUTH_ROUTES` (`/me/anything` is
+// gated like any other path; `server/auth/gate.test.ts` pins it), and the gate
+// extends an admitted session itself with `extendSession` below, which rewrites
+// the cookie through the SDK's own store and nothing else.
 
 import { AUTHN_METHODS_CLAIM } from './passkey.ts';
+import { PUBLISHED_AUTH0_SECRETS } from './published-secrets.ts';
+import { failureReference } from '../../db/reference.ts';
 import { Auth0Client } from '@auth0/nextjs-auth0/server';
 import type { SessionData, User } from '@auth0/nextjs-auth0/types';
+// `next/server.js`, WITH THE EXTENSION, because plain-Node scripts load this
+// file (scripts/check-gate.mjs and the e2e setup reach it through e2e/auth.ts).
+// `next` has no `exports` map, so Node's ESM resolver finds `server.js` only
+// when asked for it by name; the bundlers and vitest accept either form. The
+// SDK imports it the same way.
+import { NextResponse } from 'next/server.js';
+import type { NextRequest } from 'next/server';
 
 /**
- * One week, and it was eight hours until 2026-10-05.
+ * The ABSOLUTE limit: one week from sign-in, however active the session. It
+ * was eight hours until 2026-10-05, and the session did not roll until
+ * 2026-12-27 (see `SESSION_IDLE_SECONDS` for what changed).
  *
  * THE ARGUMENT FOR EIGHT HOURS WAS NOT WRONG, IT WAS ANSWERED. It read: a
  * working day, so nobody is signed out mid-edit, and no longer -- the same
@@ -81,12 +96,12 @@ import type { SessionData, User } from '@auth0/nextjs-auth0/types';
  * cannot be replayed, and `isPasskeyAuthentication` re-reads the evidence on
  * EVERY request rather than trusting the cookie because it is young.
  *
- * SO THE COST OF THE SHORT WINDOW WAS BEING PAID TWICE. `rolling: false` means
- * eight hours was eight hours of WALL CLOCK, not of idleness: a reader who
- * opened the cockpit at nine was signed out at five mid-sentence, and the
- * re-entry was worse than the interruption (see the note on silent
- * re-authentication below `authorizationParameters`). A week is still a hard
- * ceiling -- not rolling, so it does not extend on use -- and revocation is
+ * SO THE COST OF THE SHORT WINDOW WAS BEING PAID TWICE. The session did not
+ * roll then, so eight hours was eight hours of WALL CLOCK, not of idleness: a
+ * reader who opened the cockpit at nine was signed out at five mid-sentence,
+ * and the re-entry was worse than the interruption (see the note on silent
+ * re-authentication below `authorizationParameters`). A week is a hard
+ * ceiling -- the idle limit extends on use, this does not -- and revocation is
  * immediate regardless, because `app_user` is read per request and a revoked
  * row bites on the next one.
  *
@@ -95,6 +110,17 @@ import type { SessionData, User } from '@auth0/nextjs-auth0/types';
  * so the next reader can re-open it rather than guess what the number meant.
  */
 export const SESSION_SECONDS = 7 * 24 * 60 * 60;
+
+/**
+ * The INACTIVITY limit: twelve hours after the last request, the session is
+ * gone.
+ *
+ * Twelve, not eight, so a working day plus an evening look-in does not end in
+ * a sign-in prompt -- the complaint that moved `SESSION_SECONDS` to a week --
+ * and short enough that a cookie copied from a machine its owner has left is
+ * dead by the next morning rather than good for the rest of the week.
+ */
+export const SESSION_IDLE_SECONDS = 12 * 60 * 60;
 
 /**
  * The session cookie name, with the strongest prefix a browser enforces.
@@ -133,6 +159,8 @@ export interface Auth0Env {
   readonly AUTH0_CLIENT_SECRET?: string | undefined;
   readonly AUTH0_SECRET?: string | undefined;
   readonly APP_BASE_URL?: string | undefined;
+  /** Not an Auth0 setting: ./identity.ts reads it to key `app_user` by tenant. */
+  readonly VERCEL_ENV?: string | undefined;
 }
 
 export interface Auth0Config {
@@ -158,6 +186,8 @@ export type Auth0ConfigProblem =
   | 'AUTH0_CLIENT_SECRET is not set'
   | 'AUTH0_SECRET is not set'
   | 'AUTH0_SECRET is shorter than the 32-character minimum'
+  | 'AUTH0_SECRET is a value published in this repository'
+  | 'AUTH0_SECRET is too repetitive to be random'
   | 'APP_BASE_URL is not set'
   | 'APP_BASE_URL is not an absolute http(s) origin';
 
@@ -178,6 +208,77 @@ export type Auth0ConfigResult =
 export const MIN_SECRET_LENGTH = 32;
 
 /**
+ * The floor on `AUTH0_SECRET`'s ESTIMATED entropy, in bits.
+ *
+ * A guard against DEGENERATE values -- `xxxx…`, `abcabc…`, a word repeated to
+ * length -- and not a strength meter. The estimate is the string's Shannon
+ * entropy per character times its length, which is what a random string of
+ * that alphabet would carry. `openssl rand -hex 32` (what Auth0 documents)
+ * scores about 240; a 32-character hex string about 110; 32 copies of one
+ * character scores 0. A passphrase can score high and still be guessable,
+ * which is why the published values are refused by name as well.
+ */
+export const MIN_SECRET_ENTROPY_BITS = 96;
+
+/**
+ * Shannon entropy per character times length: an upper bound, for a floor.
+ *
+ * ZERO FOR A REPEATED PATTERN. Per-character frequencies cannot see order, so
+ * `abcd` sixteen times scores like 64 characters drawn from four -- 128 bits --
+ * while holding four characters' worth. A string that is a shorter string
+ * repeated is scored as that shorter string, once.
+ */
+export function estimatedEntropyBits(value: string): number {
+  const period = shortestPeriod(value);
+  if (period < [...value].length) return estimatedEntropyBits([...value].slice(0, period).join(''));
+  const counts = new Map<string, number>();
+  for (const ch of value) counts.set(ch, (counts.get(ch) ?? 0) + 1);
+  const length = [...value].length;
+  let perChar = 0;
+  for (const count of counts.values()) {
+    const p = count / length;
+    perChar -= p * Math.log2(p);
+  }
+  return perChar * length;
+}
+
+/**
+ * The length of the shortest prefix that, repeated (the last copy possibly
+ * cut short), spells `value`. The full length when nothing repeats.
+ */
+function shortestPeriod(value: string): number {
+  const chars = [...value];
+  for (let p = 1; p <= chars.length / 2; p += 1) {
+    let repeats = true;
+    for (let i = p; i < chars.length && repeats; i += 1) repeats = chars[i] === chars[i - p];
+    if (repeats) return p;
+  }
+  return chars.length;
+}
+
+/**
+ * An origin only this machine can reach: loopback, or a name under the
+ * reserved `.test` TLD (RFC 2606), which resolves nowhere. The only places a
+ * published secret is acceptable, because nobody else can be sent a cookie
+ * for them.
+ */
+function isLocalOnlyOrigin(appBaseUrl: string): boolean {
+  let host: string;
+  try {
+    host = new URL(appBaseUrl).hostname;
+  } catch {
+    return false;
+  }
+  return (
+    host === '127.0.0.1' ||
+    host === 'localhost' ||
+    host === '[::1]' ||
+    host === 'test' ||
+    host.endsWith('.test')
+  );
+}
+
+/**
  * `process.env`, narrowed to the five names, through STATIC property access.
  *
  * Static on purpose: Next inlines `process.env.FOO` at build time for some
@@ -193,6 +294,7 @@ export function processAuth0Env(): Auth0Env {
     AUTH0_CLIENT_SECRET: process.env.AUTH0_CLIENT_SECRET,
     AUTH0_SECRET: process.env.AUTH0_SECRET,
     APP_BASE_URL: process.env.APP_BASE_URL,
+    VERCEL_ENV: process.env.VERCEL_ENV,
   };
 }
 
@@ -235,12 +337,24 @@ export function readAuth0Config(env: Auth0Env = processAuth0Env()): Auth0ConfigR
   if (secret.length < MIN_SECRET_LENGTH) {
     return { ok: false, problem: 'AUTH0_SECRET is shorter than the 32-character minimum' };
   }
+  if (estimatedEntropyBits(secret) < MIN_SECRET_ENTROPY_BITS) {
+    return { ok: false, problem: 'AUTH0_SECRET is too repetitive to be random' };
+  }
 
   const appBaseUrl = env.APP_BASE_URL;
   if (appBaseUrl === undefined || appBaseUrl === '')
     return { ok: false, problem: 'APP_BASE_URL is not set' };
   if (!isHttpOrigin(appBaseUrl)) {
     return { ok: false, problem: 'APP_BASE_URL is not an absolute http(s) origin' };
+  }
+
+  // THE PUBLISHED SECRETS, refused for any origin somebody else can reach.
+  // The unit fixture and the e2e server each commit one, so a deployment that
+  // borrowed either -- "to get a preview working" -- would accept a session
+  // cookie anybody can mint, for any `sub`. Checked after APP_BASE_URL because
+  // the exemption is about where the deployment answers.
+  if (PUBLISHED_AUTH0_SECRETS.includes(secret) && !isLocalOnlyOrigin(appBaseUrl)) {
+    return { ok: false, problem: 'AUTH0_SECRET is a value published in this repository' };
   }
 
   return { ok: true, config: { domain, clientId, clientSecret, secret, appBaseUrl } };
@@ -436,6 +550,9 @@ export function auth0ClientFor(config: Auth0Config): Auth0Client {
     appBaseUrl: config.appBaseUrl,
     routes: AUTH_ROUTES,
     beforeSessionSaved: (session) => Promise.resolve(keepPasskeyEvidence(session)),
+    // A failed callback is a refusal page, not the SDK's 500. See
+    // `finishCallback`.
+    onCallback: (error, context) => Promise.resolve(finishCallback(error, context, config)),
     // `prompt: login` IS THE FIX FOR A REAL BUG, OBSERVED 2026-10-05: an
     // expired session landed the reader on /denied rather than on a login
     // screen. The chain is not obvious. This app's session dies; the gate
@@ -459,20 +576,17 @@ export function auth0ClientFor(config: Auth0Config): Auth0Client {
     // the SDK. Server-side config is the only route, which is the correct one
     // anyway: it applies to every login rather than the ones that remembered.
     //
-    // `scope` IS RESTATED, NOT INHERITED. Setting `authorizationParameters`
-    // replaces the SDK's defaults for the keys it names, and the deployed app
-    // is observably sending `openid profile email offline_access` today (read
-    // off the production authorize redirect). Naming it keeps the wire
-    // identical apart from `prompt`.
-    authorizationParameters: { scope: 'openid profile email offline_access', prompt: 'login' },
+    // `scope` IS STATED, NOT INHERITED: see `AUTHORIZATION_PARAMETERS`.
+    authorizationParameters: AUTHORIZATION_PARAMETERS,
     // The SDK's own `/auth/access-token` endpoint, off. This app calls no API
     // with an access token, so an endpoint that hands one to the browser is a
     // way to leak a credential and nothing else. It defaults to ON.
     enableAccessTokenEndpoint: false,
     session: {
-      // See the header: not rolling, so the SDK handler is only ever invoked for
-      // AUTH_ROUTES and `/me/` never becomes reachable.
-      rolling: false,
+      // See the header: rolling, extended by the gate through `extendSession`
+      // rather than by the SDK's middleware, so `/me/` never becomes reachable.
+      rolling: true,
+      inactivityDuration: SESSION_IDLE_SECONDS,
       absoluteDuration: SESSION_SECONDS,
       cookie: {
         name: SESSION_COOKIE,
@@ -500,6 +614,96 @@ export function auth0ClientFor(config: Auth0Config): Auth0Client {
 
   holder.__ufrmAuth0 = { config, client };
   return client;
+}
+
+/**
+ * What every login asks Auth0 for.
+ *
+ * `scope` HAS NO `offline_access`. The SDK's default asks for it, so until
+ * 2026-12-27 every session cookie carried a refresh token -- which nothing in
+ * this app uses (it calls no API, and `/auth/access-token` is off), and which
+ * outlives sign-out: whoever copied the cookie could mint fresh tokens for
+ * this client until Auth0 expired the refresh token. Without it the cookie
+ * holds an ID token and a short-lived access token, nothing renewable.
+ *
+ * `prompt: login` is the fix for the silent re-authentication dead end; the
+ * comment at `authorizationParameters` in `auth0ClientFor` has the story.
+ */
+export const AUTHORIZATION_PARAMETERS = {
+  scope: 'openid profile email',
+  prompt: 'login',
+} as const;
+
+/** What the SDK hands `onCallback` about where the login meant to go. */
+export interface CallbackContext {
+  readonly returnTo?: string | undefined;
+}
+
+/**
+ * The response to `/auth/callback`: the page the login was for, or -- when the
+ * callback cannot be completed -- the sign-in page.
+ *
+ * WITHOUT THIS HOOK A FAILED CALLBACK IS A 500. The SDK answers a callback with
+ * no `state`, a stale or replayed one, or an error from Auth0 with a plain-text
+ * 500 naming the cause ("The state parameter is missing."). Nothing is wrong
+ * with the server in any of those cases: a bookmark, a back button or an
+ * expired transaction cookie gets there. So the reason goes to the server log
+ * against a reference, and the browser goes back to `SIGN_IN_PATH`, where
+ * signing in again starts a fresh transaction. That page is static, so a
+ * callback that keeps failing cannot loop on its own.
+ *
+ * ON SUCCESS IT DOES WHAT THE SDK'S DEFAULT DOES: redirect to `returnTo`
+ * resolved against `APP_BASE_URL`, or `/`. The SDK validated `returnTo` when
+ * the login started; it is checked again here because a redirect built in this
+ * file should not depend on that. The SDK writes the session cookie onto
+ * whatever response this returns.
+ */
+export function finishCallback(
+  error: Error | null,
+  context: CallbackContext,
+  config: Pick<Auth0Config, 'appBaseUrl'>,
+): NextResponse {
+  const origin = new URL(config.appBaseUrl).origin;
+  if (error !== null) {
+    console.error(
+      `[auth] callback refused (ref ${failureReference()}): ${error.name}: ${error.message}`,
+    );
+    return NextResponse.redirect(new URL(SIGN_IN_PATH, origin), 303);
+  }
+  let target: URL;
+  try {
+    target = new URL(context.returnTo ?? '/', origin);
+  } catch {
+    target = new URL('/', origin);
+  }
+  if (target.origin !== origin) target = new URL('/', origin);
+  return NextResponse.redirect(target);
+}
+
+/**
+ * Push an admitted rolling session's idle deadline forward, on `response`.
+ *
+ * THE GATE CALLS THIS for every request it lets through with a session --
+ * the SDK's middleware is not run on those paths (see the header), and a
+ * rolling session nothing extends dies `SESSION_IDLE_SECONDS` after sign-in
+ * however busy its owner is. `updateSession` re-encrypts the same session with
+ * a new expiry, capped at `SESSION_SECONDS` after sign-in by the SDK's store.
+ *
+ * A FAILURE IS LOGGED AND SWALLOWED: the request was already admitted, and a
+ * session that was not extended simply expires on its old deadline, which is
+ * the safe direction.
+ */
+export async function extendSession(
+  client: Auth0Client,
+  request: NextRequest,
+  response: NextResponse,
+  session: SessionData,
+): Promise<void> {
+  try {
+    await client.updateSession(request, response, session);
+  } catch (e) {
+    console.error(`[auth] session not extended (ref ${failureReference()})`, e);
+  }
 }
 
 function sameConfig(a: Auth0Config, b: Auth0Config): boolean {

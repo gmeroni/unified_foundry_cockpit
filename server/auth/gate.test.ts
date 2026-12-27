@@ -37,7 +37,14 @@ import {
   safeReturnTo,
   securityHeaders,
 } from './gate.ts';
-import { AUTH_ROUTES, DENIED_PATH, LOGIN_PATH, SESSION_COOKIE, SIGN_IN_PATH } from './auth0.ts';
+import {
+  AUTH_ROUTES,
+  DENIED_PATH,
+  LOGIN_PATH,
+  SESSION_COOKIE,
+  SESSION_IDLE_SECONDS,
+  SIGN_IN_PATH,
+} from './auth0.ts';
 import { FIXTURE_AUTH0_ENV, fixtureActionSessionCookie, fixtureSessionCookie } from './fixture.ts';
 import { AUTHN_METHODS_CLAIM } from './passkey.ts';
 
@@ -160,10 +167,11 @@ describe('isPublicPath', () => {
   });
 
   it('gates the SDK portal prefixes the session settings keep unmounted', () => {
-    // `rolling: false` in ./auth0.ts is what keeps `auth0.middleware()` off
-    // every path, so `/me/` and `/my-org/` -- the hosted My Account and My
-    // Organization portals, which are NOT under `/auth/` -- never become
-    // reachable. This is the assertion that comment leans on.
+    // The gate hands `auth0.middleware()` ONLY the exact `AUTH_ROUTES`, and
+    // extends the rolling session itself (`extendSession` in ./auth0.ts), so
+    // `/me/` and `/my-org/` -- the hosted My Account and My Organization
+    // portals, which are NOT under `/auth/` -- never become reachable. This is
+    // the assertion that comment leans on.
     for (const path of ['/me', '/me/settings', '/my-org', '/my-org/members']) {
       expect(isPublicPath(path), path).toBe(false);
     }
@@ -460,6 +468,39 @@ describe('gate, with a session', () => {
     const csp = response.headers.get('content-security-policy') ?? '';
     expect(csp).toContain("frame-ancestors 'none'");
     expect(response.headers.get('x-robots-tag')).toContain('noindex');
+  });
+
+  it('extends the rolling session on every admitted request', async () => {
+    // The idle limit only rolls if something rewrites the cookie: the SDK's
+    // middleware never sees these paths, so the gate does it.
+    const response = await gate(request('/capacity', { cookie: await passkeyCookie() }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(isPassThrough(response)).toBe(true);
+    const written = response.cookies
+      .getAll()
+      .filter((c) => c.name.startsWith(SESSION_COOKIE) && c.value !== '');
+    expect(written.length, 'the session cookie was not re-issued').toBeGreaterThan(0);
+    for (const c of written) {
+      expect(c.maxAge).toBeGreaterThan(SESSION_IDLE_SECONDS - 60);
+      expect(c.maxAge).toBeLessThanOrEqual(SESSION_IDLE_SECONDS);
+    }
+  });
+
+  it('does not re-issue a session it refuses', async () => {
+    silenceLog();
+    const response = await gate(
+      request('/api/state', { cookie: await fixtureSessionCookie(['pwd']) }),
+      {
+        env: FIXTURE_AUTH0_ENV,
+        isDev: false,
+      },
+    );
+    const written = response.cookies
+      .getAll()
+      .filter((c) => c.name.startsWith(SESSION_COOKIE) && c.value !== '');
+    expect(written).toEqual([]);
   });
 
   it('REFUSES A PASSWORD LOGIN, and sends a browser to /denied rather than looping', async () => {

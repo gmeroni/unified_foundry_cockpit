@@ -21,9 +21,15 @@
 import { generateSessionCookie } from '@auth0/nextjs-auth0/testing';
 import { SESSION_COOKIE, type Auth0Env } from './auth0.ts';
 import { AUTHN_METHODS_CLAIM } from './passkey.ts';
+import { FIXTURE_AUTH0_SECRET } from './published-secrets.ts';
 
-/** 48 characters, over `MIN_SECRET_LENGTH`. Fixed, so a cookie is reproducible across a test file. */
-export const FIXTURE_AUTH0_SECRET = 'unit-test-auth0-cookie-secret-48-characters-ok!!';
+/**
+ * 48 characters, over `MIN_SECRET_LENGTH`. Fixed, so a cookie is reproducible
+ * across a test file. Defined in ./published-secrets.ts, because it is public:
+ * `readAuth0Config` accepts it only for a loopback or `.test` origin, which is
+ * why `APP_BASE_URL` below is `cockpit.test`.
+ */
+export { FIXTURE_AUTH0_SECRET };
 
 /** The environment a correctly configured deployment has. Spread and override to break one part of it. */
 export const FIXTURE_AUTH0_ENV: Auth0Env = {

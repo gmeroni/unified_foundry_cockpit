@@ -6,7 +6,8 @@
  * A SECOND AXIS, NOT A FIFTH ROLE. app_user.role still decides the cockpit
  * (db/roles.ts). A module grant is read beside it, so "write on Timelines, read
  * on the cockpit" and "Timelines only" need no new role and change no existing
- * check. server/auth/module-access.ts turns the level into decisions.
+ * check. NOTHING LIVE DECIDES ON IT NOW: page grants (db/pageAccess.ts) replaced
+ * it, and server/auth/module-access.ts, which read it, was deleted 2026-12-27.
  *
  * AN ABSENT ROW MEANS `none`, and so does anything unrecognised: the
  * fail-closed direction, exactly as `rankOf` in db/roles.ts reads an unknown
