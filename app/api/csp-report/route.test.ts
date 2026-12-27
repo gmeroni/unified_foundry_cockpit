@@ -58,6 +58,27 @@ describe('POST /api/csp-report', () => {
     expect((await POST(post(big, 'application/reports+json'))).status).toBe(413);
   });
 
+  it('logs one line for a directive that carries a newline', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const payload = [
+      {
+        body: {
+          effectiveDirective: 'script-src\n[csp] forged',
+          blockedURL: 'x\ny',
+          sample: 'a\nb',
+        },
+      },
+    ];
+    await POST(post(JSON.stringify(payload), 'application/reports+json'));
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).not.toMatch(/[\n\r]/);
+  });
+
+  it('exports no handler for GET', async () => {
+    const mod = (await import('./route.ts')) as Record<string, unknown>;
+    expect(mod['GET']).toBeUndefined();
+  });
+
   it('drops malformed JSON without erroring', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect((await POST(post('{nope', 'application/csp-report'))).status).toBe(204);

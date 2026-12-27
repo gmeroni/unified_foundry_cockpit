@@ -9,7 +9,14 @@ import type { NextConfig } from 'next';
 // nothing for it to decide: app/globals.css is the only stylesheet any module
 // imports, so the graph holds one CSS module and one chunk comes out of it. The
 // order is stated in that file rather than configured here.
+//
+// NEVER add `images.remotePatterns` without a security review. On Vercel the
+// image optimiser answers BEFORE the proxy gate runs, so a remote pattern would
+// make it an unauthenticated fetcher of those hosts (server/auth/gate.ts).
 const nextConfig: NextConfig = {
+  // No `X-Powered-By: Next.js` banner.
+  poweredByHeader: false,
+
   // Next 16 blocks cross-origin requests to its own dev resources, and it counts
   // `127.0.0.1` as a different origin from `localhost`. This repo reaches the dev
   // server by both names — start-cockpit.cmd opens localhost, playwright.config.ts
