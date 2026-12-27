@@ -74,7 +74,13 @@ import { PUBLISHED_AUTH0_SECRETS } from './published-secrets.ts';
 import { failureReference } from '../../db/reference.ts';
 import { Auth0Client } from '@auth0/nextjs-auth0/server';
 import type { SessionData, User } from '@auth0/nextjs-auth0/types';
-import { NextResponse, type NextRequest } from 'next/server';
+// `next/server.js`, WITH THE EXTENSION, because plain-Node scripts load this
+// file (scripts/check-gate.mjs and the e2e setup reach it through e2e/auth.ts).
+// `next` has no `exports` map, so Node's ESM resolver finds `server.js` only
+// when asked for it by name; the bundlers and vitest accept either form. The
+// SDK imports it the same way.
+import { NextResponse } from 'next/server.js';
+import type { NextRequest } from 'next/server';
 
 /**
  * The ABSOLUTE limit: one week from sign-in, however active the session. It

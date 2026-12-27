@@ -110,6 +110,7 @@ import {
   auth0ClientFor,
   AUTH_ROUTES,
   DENIED_PATH,
+  extendSession,
   LOGIN_PATH,
   readAuth0Config,
   SIGN_IN_PATH,
@@ -806,7 +807,14 @@ export async function gate(
     return deny(request, pathname, csp, headers);
   }
 
-  return pass(request, nonce, csp, headers);
+  // THE SESSION ROLLS HERE. ./auth0.ts sets a rolling session (12 h idle, 7 d
+  // at most) but the SDK's middleware -- which would normally extend it -- is
+  // only ever handed `AUTH_ROUTES`, so this admitted request is the one place
+  // that can push the idle deadline forward. Without it every session dies 12
+  // hours after sign-in however busy its owner is.
+  const response = pass(request, nonce, csp, headers);
+  await extendSession(client, request, response, session);
+  return response;
 }
 
 /**
