@@ -285,81 +285,46 @@ describe('autosave', () => {
     }
   });
 
-  it('mirrors a burst that is still waiting when the page goes away', async () => {
-    // THE BILL FOR 1500ms. The debounce is the window in which an edit is in
-    // this tab's memory and nowhere else — the localStorage mirror runs on the
-    // same timer — so tripling it tripled how much a closed tab loses, and the
-    // indicator cannot report that one because it closes with the tab. `pagehide`
-    // is the last moment the page reliably gets.
+  it('keeps no browser copy of the dataset: not on page-hide, not on teardown', async () => {
+    // The localStorage mirror was write-only and outlived the session, so it is
+    // gone. Neither door that used to flush it may write it now.
     localStorage.removeItem(LS_KEY);
     stopAutosave = initAutosave();
     edit();
-
-    // Mid-window: nothing has fired, so on the old code nothing exists anywhere.
     await vi.advanceTimersByTimeAsync(500);
-    expect(localStorage.getItem(LS_KEY)).toBeNull();
-
     window.dispatchEvent(new Event('pagehide'));
-
-    const mirrored = localStorage.getItem(LS_KEY);
-    expect(mirrored).not.toBeNull();
-    expect(JSON.parse(mirrored!).projects).toHaveLength(useStore.getState().data.projects.length);
-    // NOT a PUT: a fetch started here does not outlive the unload, and
-    // `keepalive` caps the body at 64 KiB against a ~124 KB snapshot.
-    expect(puts).toBe(0);
-  });
-
-  it('mirrors a burst that is still waiting when the TREE unmounts', async () => {
-    // THE SAME LOSS, THROUGH A DOOR `pagehide` DOES NOT COVER, and this is the
-    // one the suite had no test for. `initAutosave`'s teardown is a React effect
-    // cleanup (src/state/StateProvider.tsx), so it runs whenever StateProvider
-    // unmounts -- and phase-5's app/error.tsx made that reachable without the
-    // page going anywhere: that boundary sits ABOVE app/(cockpit)/layout.tsx, so
-    // catching a throw unmounts the whole subtree including StateProvider.
-    //
-    // The teardown clears the debounce timer. Before `flushMirror` was called
-    // first, that discarded the queued callback -- the one thing that writes
-    // BOTH the mirror and the PUT -- so an edit made in the last 1500ms was in
-    // the module-scope store and persisted nowhere. It then survived in the tab
-    // until the next change and died on the next document load, which is exactly
-    // what the error panel's own "Reload the app" performs. Nothing re-queues it
-    // either: a fresh subscription only ever fires on FUTURE changes.
-    //
-    // Asserted through the returned closure rather than by rendering
-    // StateProvider, because the closure is the contract; how React arrives at
-    // it is React's business.
-    localStorage.removeItem(LS_KEY);
-    const stop = initAutosave();
-    edit();
-
-    await vi.advanceTimersByTimeAsync(500);
     expect(localStorage.getItem(LS_KEY)).toBeNull();
 
-    stop();
-    stopAutosave = null; // already torn down; afterEach must not call it twice
+    await vi.advanceTimersByTimeAsync(1500);
+    await settle();
+    expect(localStorage.getItem(LS_KEY)).toBeNull();
 
-    const mirrored = localStorage.getItem(LS_KEY);
-    expect(mirrored).not.toBeNull();
-    expect(JSON.parse(mirrored!).projects).toHaveLength(useStore.getState().data.projects.length);
-
-    // And the cleared timer must stay cleared: a callback that fired after
-    // teardown would PUT from a tree that no longer exists.
-    await vi.advanceTimersByTimeAsync(2000);
-    expect(puts).toBe(0);
+    edit();
+    stopAutosave?.();
+    stopAutosave = null;
+    expect(localStorage.getItem(LS_KEY)).toBeNull();
   });
 
-  it('does not mirror on page-hide when there is nothing pending', async () => {
-    // The counter-test. `flushMirror` stringifies ~124 KB, and a tab switch is
-    // not a reason to do that — the guard is `debounceTimer`, and this is what
-    // says the guard is load-bearing rather than decorative.
+  it.each([401, 403])('clears any browser copy when the store answers %i', async (status) => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: 'no' }), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
     stopAutosave = initAutosave();
+    localStorage.setItem(LS_KEY, '{"leftover":true}');
     edit();
     await vi.advanceTimersByTimeAsync(1500);
     await settle();
+    expect(localStorage.getItem(LS_KEY)).toBeNull();
+  });
 
-    localStorage.removeItem(LS_KEY);
-    window.dispatchEvent(new Event('pagehide'));
-
+  it('purges a mirror left by an earlier version when autosave starts', () => {
+    localStorage.setItem(LS_KEY, '{"stale":true}');
+    stopAutosave = initAutosave();
     expect(localStorage.getItem(LS_KEY)).toBeNull();
   });
 

@@ -23,6 +23,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+  assertTlsUrl,
   connect,
   DATA_DIR_LOCK_FILE,
   DataDirLockedError,
@@ -523,4 +524,28 @@ describe('a PGlite directory is exclusive', () => {
     }
     expect(existsSync(strayLock)).toBe(false);
   }, 60_000);
+});
+
+describe('assertTlsUrl', () => {
+  it.each(['disable', 'allow', 'prefer'])('refuses sslmode=%s for a remote host', (mode) => {
+    expect(() => assertTlsUrl(`postgres://u:p@db.example.com/app?sslmode=${mode}`)).toThrow(
+      /sslmode/,
+    );
+  });
+
+  it.each([
+    'postgres://u:p@db.example.com/app?sslmode=require',
+    'postgres://u:p@db.example.com/app',
+    'postgres://u:p@localhost/app?sslmode=disable',
+    'postgres://u:p@127.0.0.1:5432/app?sslmode=disable',
+    'postgres://u:p@[::1]/app?sslmode=prefer',
+  ])('allows %s', (url) => {
+    expect(() => assertTlsUrl(url)).not.toThrow();
+  });
+
+  it('is applied by connect() before any driver is opened', async () => {
+    await expect(
+      connect({ databaseUrl: 'postgres://u:p@db.example.com/a?sslmode=disable' }),
+    ).rejects.toThrow(/sslmode=disable/);
+  });
 });
