@@ -194,17 +194,26 @@ describe('isPublicPath', () => {
     }
   });
 
-  it('gates a percent-encoded traversal, which `new URL` does NOT normalise', () => {
-    // `new URL()` collapses a literal `..` segment, so `/denied/../api/state`
-    // never reaches this function as written. `%2E%2E` is not decoded, so it
-    // does, and an exact match is what refuses it. A prefix would not.
-    for (const path of [
-      '/denied/%2E%2E/api/state',
-      '/sign-in/%2E%2E/api/state',
-      '/auth/login/%2E%2E/%2E%2E/api/state',
-    ]) {
-      expect(isPublicPath(path), path).toBe(false);
+  it('gates a percent-encoded traversal as the path it really is', async () => {
+    // `new URL()` decodes `%2E%2E` to `..` and collapses it, so the gate sees
+    // `/api/state` and answers 401. Driven through `gate`, because feeding
+    // `isPublicPath` the raw string would never be what the gate receives.
+    for (const path of ['/denied/%2E%2E/api/state', '/sign-in/%2E%2E/api/state']) {
+      expect(new URL(path, ORIGIN).pathname, path).toBe('/api/state');
+      const response = await gate(request(path), { env: FIXTURE_AUTH0_ENV, isDev: false });
+      expect(response.status, path).toBe(401);
     }
+  });
+
+  it('passes an encoded-slash traversal under the static prefix only as an asset', async () => {
+    // `%2F` stays encoded, so the prefix holds and the gate treats it as a static
+    // asset (framework answers 404). It must carry no session data or CSP.
+    const response = await gate(request('/_next/static/..%2F..%2Fapi%2Fstate'), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(isPassThrough(response)).toBe(true);
+    expect(response.headers.get('content-security-policy')).toBeNull();
   });
 
   it('gates the static prefix itself, and anything that merely looks like it', () => {
@@ -951,5 +960,102 @@ describe('safeReturnTo', () => {
 
   it('falls back to / for empty, null and undefined', () => {
     for (const raw of ['', null, undefined]) expect(safeReturnTo(raw)).toBe('/');
+  });
+});
+
+describe('gate, /auth/logout', () => {
+  const env = { env: FIXTURE_AUTH0_ENV, isDev: false } as const;
+  const refusedLogout = (r: NextResponse): void => {
+    expect(r.status).toBe(303);
+    expect(new URL(r.headers.get('location') ?? '').origin).toBe(ORIGIN);
+    expect(new URL(r.headers.get('location') ?? '').pathname).toBe('/');
+    expect(r.headers.get('clear-site-data')).toBeNull();
+    expect(r.headers.get('set-cookie')).toBeNull();
+  };
+
+  it('refuses a cross-site or same-site navigation without signing out', async () => {
+    for (const site of ['cross-site', 'same-site']) {
+      refusedLogout(
+        await gate(request('/auth/logout', { headers: { 'sec-fetch-site': site } }), env),
+      );
+    }
+  });
+
+  it('falls back to Origin and Referer when there is no Fetch Metadata', async () => {
+    refusedLogout(
+      await gate(request('/auth/logout', { headers: { origin: 'https://evil.example' } }), env),
+    );
+    refusedLogout(
+      await gate(request('/auth/logout', { headers: { referer: 'https://evil.example/x' } }), env),
+    );
+  });
+
+  it('signs out a same-origin navigation, with Clear-Site-Data', async () => {
+    const cases: Record<string, string>[] = [
+      { 'sec-fetch-site': 'same-origin' },
+      { 'sec-fetch-site': 'none' },
+      { referer: `${ORIGIN}/capacity` },
+    ];
+    for (const headers of cases) {
+      const r = await gate(request('/auth/logout', { headers }), env);
+      expect(r.headers.get('clear-site-data')).toBe('"storage"');
+    }
+  });
+
+  it('refuses a returnTo that is not a same-origin relative path', async () => {
+    for (const to of [
+      'https://evil.example/',
+      '//evil.example',
+      '/\\evil.example',
+      'x',
+      '/auth/login',
+    ]) {
+      refusedLogout(
+        await gate(
+          request(`/auth/logout?returnTo=${encodeURIComponent(to)}`, {
+            headers: { 'sec-fetch-site': 'same-origin' },
+          }),
+          env,
+        ),
+      );
+    }
+  });
+});
+
+describe('gate, /api/csp-report', () => {
+  const env = { env: FIXTURE_AUTH0_ENV, isDev: false } as const;
+
+  it('admits an unauthenticated POST with a reports content type, and nothing else', async () => {
+    for (const type of ['application/csp-report', 'application/reports+json; charset=utf-8']) {
+      const r = await gate(
+        request('/api/csp-report', { method: 'POST', headers: { 'content-type': type } }),
+        env,
+      );
+      expect(isPassThrough(r), type).toBe(true);
+    }
+    const refused: [string, string, Record<string, string>][] = [
+      ['GET', '/api/csp-report', {}],
+      ['PUT', '/api/csp-report', { 'content-type': 'application/csp-report' }],
+      ['POST', '/api/csp-report', { 'content-type': 'application/json' }],
+      ['POST', '/api/csp-report', {}],
+      ['POST', '/api/csp-report/x', { 'content-type': 'application/csp-report' }],
+      ['POST', '/api/state', { 'content-type': 'application/csp-report' }],
+    ];
+    for (const [method, path, headers] of refused) {
+      const r = await gate(request(path, { method, headers }), env);
+      expect(r.status, `${method} ${path}`).toBe(401);
+    }
+  });
+});
+
+describe('gate, response headers', () => {
+  it('never echoes the nonce as a response header', async () => {
+    const r = await gate(request('/auth/logout', { headers: { 'sec-fetch-site': 'cross-site' } }), {
+      env: FIXTURE_AUTH0_ENV,
+      isDev: false,
+    });
+    expect(r.headers.get('x-nonce')).toBeNull();
+    const refused = await gate(request('/contract'), { env: FIXTURE_AUTH0_ENV, isDev: false });
+    expect(refused.headers.get('x-nonce')).toBeNull();
   });
 });
