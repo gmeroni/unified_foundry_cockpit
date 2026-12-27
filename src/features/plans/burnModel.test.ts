@@ -108,13 +108,23 @@ function modelWith(items: DevopsItem[], quoteIds: string[] = ['h1']): PlansModel
 
 const harbour = (m: PlansModel) => m.groups.find((g) => g.label === 'Harbour')!;
 
+/** Markup to text; repeated so no tag can be spliced together by a removal. */
+function stripTags(html: string): string {
+  let out = html;
+  for (let prev = ''; prev !== out; ) {
+    prev = out;
+    out = out.replace(/<[^>]*>/g, '');
+  }
+  return out;
+}
+
 describe('burnHead', () => {
   it('counts the projects over their quote', () => {
     const m = overModel();
     expect(m.portfolio.groups).toBe(2);
     expect(burnHead(m).title).toBe('1 of 2 projects is over its quote');
     const html = renderToStaticMarkup(createElement('div', null, burnHead(m).note));
-    const text = html.replace(/<[^>]+>/g, '');
+    const text = stripTags(html);
     expect(text).toContain('16 Dec 2026');
     expect(text).toContain('Select a project to chart it.');
   });
@@ -151,7 +161,7 @@ describe('burnHead', () => {
   it('states the SP conversion with a link to the setting, once an extract is in', () => {
     const m = overModel({ deliveryConfig: { mdPerSp: 1.5 } });
     const html = renderToStaticMarkup(createElement('div', null, burnHead(m).note));
-    const text = html.replace(/<[^>]+>/g, '');
+    const text = stripTags(html);
     expect(text).toContain('DevOps effort is story points, counted at 1 SP = 1.5 MD.');
     expect(html).toMatch(/<a href="\/plans\/settings#devops-conversion"[^>]*>change<\/a>/);
 

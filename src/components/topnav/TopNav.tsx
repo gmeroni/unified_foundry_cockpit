@@ -173,7 +173,7 @@ export function TopNav({ perms, status }: TopNavProps) {
         ) : null}
         {/* A plain anchor: `/auth/logout` is an SDK route that answers a 302 to
             Auth0, not a page in this router, so `next/link` would ask it for an
-            RSC payload it does not have. The local mirror holds a copy of the
+            RSC payload it does not have. Any legacy local mirror held a copy of the
             cockpit's data; it is cleared first so the next person on this
             browser does not inherit it. */}
         <a

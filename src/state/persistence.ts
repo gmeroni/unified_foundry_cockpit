@@ -4,15 +4,17 @@
 // db/api.ts). It is the shared source of truth — every browser reads and writes
 // the same store, and it survives clearing browser storage. See data/README.md.
 //
-// localStorage is a MIRROR, not a backend. Every autosave writes it so a failed
-// server write leaves the work somewhere retrievable; nothing reads it back.
-// It used to be read at boot, as the fallback when /api/state did not answer,
-// and that was the worst bug in this file: a tab that failed to reach the store
-// carried on against a per-browser copy, looked saved, and was invisible to
-// everyone else. On a deployment holding real client data, an editor that
-// silently forks is more dangerous than one that refuses to open. So the boot
-// snapshot now arrives from the server as props (app/boot-gate.tsx), and a store
-// that cannot be read renders an error INSTEAD of the app.
+// NO localStorage MIRROR. The dataset (rate card, rosters, demand) is no longer
+// copied to the browser: it used to be written to `ufrm:autosave` on every
+// autosave and on pagehide, but nothing ever read it back (it was the boot
+// fallback once, and that fallback was the worst bug in this file: a tab that
+// failed to reach the store carried on against a per-browser copy and silently
+// forked). A write-only copy of client data left behind on a shared laptop after
+// the session ends is all risk and no recovery, so it is gone. `LS_KEY` survives
+// only so `purgeDatasetMirror` can purge copies written by earlier versions: it
+// runs at autosave start, on sign-out, and on any 401/403 from the store.
+// The boot snapshot arrives from the server as props (app/boot-gate.tsx), and a
+// store that cannot be read renders an error INSTEAD of the app.
 //
 // CONCURRENCY. Every snapshot carries the store's `revision`. A PUT sends the
 // revision it was built on as `If-Match`; the server compares it inside the write
@@ -341,7 +343,10 @@ async function fetchServerState(): Promise<ServerFetch> {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (res.status === 204) return { status: 'empty', revision: headerRevision(res) };
-    if (!res.ok) return { status: 'unavailable' };
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) purgeDatasetMirror();
+      return { status: 'unavailable' };
+    }
     if (!(res.headers.get('content-type') ?? '').includes('application/json')) {
       return { status: 'unavailable' }; // static host served index.html, not our API
     }
@@ -358,6 +363,7 @@ async function fetchServerState(): Promise<ServerFetch> {
 async function fetchServerRevision(): Promise<number> {
   try {
     const res = await fetch(STATE_URL, { method: 'HEAD' });
+    if (res.status === 401 || res.status === 403) purgeDatasetMirror();
     return res.ok || res.status === 204 ? headerRevision(res) : -1;
   } catch {
     return -1;
@@ -475,6 +481,7 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
         return 'conflict';
       }
     }
+    if (res.status === 401 || res.status === 403) purgeDatasetMirror();
     if (!res.ok) {
       // 401 is the one non-2xx with an action behind it, and it is separated out
       // rather than folded into the status line for the reason SIGNED_OUT_MESSAGE
@@ -665,8 +672,8 @@ function startSync(): void {
  * the silence would have been strictly worse on its own; <SaveStatus /> shows
  * "Saving…" from the first keystroke of the burst, so the window is visible
  * rather than merely longer. The one case the indicator cannot cover is the tab
- * closing mid-window, because the indicator goes with it — `flushMirror` below
- * is that half of the trade.
+ * closing mid-window, because the indicator goes with it; that window is the
+ * price of the debounce, and no browser-side copy is kept to soften it.
  */
 const AUTOSAVE_DEBOUNCE_MS = 1500;
 
@@ -742,39 +749,6 @@ function failWithoutSending(message: string): void {
 }
 
 /**
- * Write the localStorage mirror for a burst that is still waiting, on the last
- * two moments a page reliably gets.
- *
- * THE COST OF RAISING THE DEBOUNCE, paid rather than merely noted. The mirror is
- * written on the same timer as the PUT, so tripling the debounce tripled the
- * window in which a closed tab loses everything typed into it — and that is the
- * one case <SaveStatus /> cannot help with, because the tab it is drawn in is
- * the tab that is going away.
- *
- * NOT A PUT, and it cannot be one. A fetch started here does not outlive the
- * unload, and `keepalive` — which would — caps the body at 64 KiB against a
- * snapshot of about 124 KB. localStorage is synchronous and has no such limit,
- * which is precisely why this is the mirror's job.
- *
- * WHAT IT DOES NOT BUY, stated so this cannot be read as durability: nothing
- * reads the mirror back (see the header), so a burst rescued here is not
- * recoverable BY THE APP. It is recoverable by hand, which is the difference
- * between a support conversation and a shrug.
- */
-function flushMirror(): void {
-  // `debounceTimer` means LOCAL work pending, which it did not while a remote
-  // adoption could arm it — a tab switch in that window stringified 124 KB to
-  // mirror a snapshot the server already had. See the subscriber's early return.
-  if (!debounceTimer) return; // nothing pending; the last burst is already out
-  try {
-    localStorage.setItem(LS_KEY, JSON.stringify(useStore.getState().data));
-  } catch {
-    // Unserializable snapshot, quota, or no storage. There is no one left to
-    // tell — this runs as the page is being taken away.
-  }
-}
-
-/**
  * Put the store's current snapshot on the wire now, skipping the debounce.
  *
  * The retry behind <SaveStatus />'s "Retry" and "Sign in" affordances. Autosave
@@ -803,6 +777,7 @@ export function saveNow(): void {
  */
 export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
   if (unsubscribe) return unsubscribe;
+  purgeDatasetMirror(); // purge a dataset copy written by an earlier version
   startSync();
 
   const stop = useStore.subscribe((state) => {
@@ -845,7 +820,7 @@ export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
     if (debounceTimer) clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
-      // Serialize ONCE and share the string with the store and the mirror.
+      // Serialize ONCE for the wire.
       let text: string;
       try {
         text = JSON.stringify(state.data);
@@ -855,11 +830,6 @@ export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
         failWithoutSending('this change could not be prepared for sending');
         return;
       }
-      try {
-        localStorage.setItem(LS_KEY, text);
-      } catch {
-        // Ignore write failures (quota exceeded, storage unavailable).
-      }
       // Unconditional now. The `!fromRemote` guard that used to be here is the
       // early return at the top of this subscriber: a remote notification never
       // reaches the timer at all, so every burst that does get here is local
@@ -868,29 +838,15 @@ export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
     }, delayMs);
   });
 
-  // BOTH EVENTS, because neither is enough on its own: `pagehide` is the one a
-  // closing tab and a bfcache entry both get, and `visibilitychange` is the one
-  // mobile Safari can be relied on for. They are registered here rather than in
-  // `startSync` because what they protect is the DEBOUNCE — see flushMirror.
-  const onPageHide = () => flushMirror();
-  const onVisibilityHidden = () => {
-    if (document.visibilityState === 'hidden') flushMirror();
-  };
-  window.addEventListener('pagehide', onPageHide);
-  document.addEventListener('visibilitychange', onVisibilityHidden);
-
   // Full teardown: drop the pending write, the store subscription, the unload
   // flush and the cross-tab listeners, then clear the latch so autosave can be
   // re-armed. The flush runs one last time FIRST — the pending burst is about to
   // have its timer cleared, and this is the same loss `pagehide` covers.
   unsubscribe = () => {
-    flushMirror();
     if (debounceTimer) {
       clearTimeout(debounceTimer);
       debounceTimer = null;
     }
-    window.removeEventListener('pagehide', onPageHide);
-    document.removeEventListener('visibilitychange', onVisibilityHidden);
     stop();
     teardownSync?.();
     unsubscribe = null;
@@ -899,12 +855,21 @@ export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
 }
 
 /**
- * Remove every localStorage key this app writes: the dataset mirror and the
- * theme preference. Called on sign-out so the next person on this browser does
- * not inherit client data. Storage may be unavailable (privacy mode, SSR).
+ * Remove the legacy dataset mirror and the theme preference. Called on sign-out,
+ * on any 401/403 from the store, and when autosave starts, so no copy of client
+ * data outlives a session. Storage may be unavailable (privacy mode, SSR).
  */
 export function clearLocalMirror(): void {
-  for (const key of [LS_KEY, 'ufrm:theme']) {
+  removeKeys([LS_KEY, 'ufrm:theme']);
+}
+
+/** Only the legacy dataset copy: automatic paths must not reset the theme. */
+export function purgeDatasetMirror(): void {
+  removeKeys([LS_KEY]);
+}
+
+function removeKeys(keys: readonly string[]): void {
+  for (const key of keys) {
     try {
       localStorage.removeItem(key);
     } catch {

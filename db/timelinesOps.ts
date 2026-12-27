@@ -251,10 +251,20 @@ function mergePatch(current: Record<string, unknown>, patch: Fields) {
 const allConflicted = (m: ReturnType<typeof mergePatch>): OpOutcome | null =>
   !m.any && m.settled === 0 ? { kind: 'conflict', conflicts: m.conflicts } : null;
 
+/** The tables `updateById` may touch; the name is interpolated, so it is a literal union. */
+type UpdatableTable =
+  | 'tl_area'
+  | 'tl_board'
+  | 'tl_budget_group'
+  | 'tl_dependency'
+  | 'tl_person'
+  | 'tl_row'
+  | 'tl_workspace';
+
 /** `UPDATE table SET a = $2, b = $3 ... WHERE id = $1`. */
 async function updateById(
   tx: PgConnection,
-  table: string,
+  table: UpdatableTable,
   id: string,
   sets: ReadonlyArray<readonly [string, unknown]>,
 ): Promise<void> {
