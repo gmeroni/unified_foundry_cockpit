@@ -54,7 +54,13 @@
 // `portfolioCollapsed` is left alone, so Hierarchy comes back as it was. Project, Owner,
 // Start, End and Status headers sort (click: ascending, again: descending, again: default
 // order); the sort is component state, not stored. The band follows the person's Columns
-// choice, except that the untouched factory set (all off) shows Owner, Start, End, Status.
+// choice, except that the untouched factory set (all off and never arranged:
+// `portfolioColumnOrder` empty) shows Owner, Status, Start, End. The menu then shows those
+// four as on, so the first click edits what is on screen instead of replacing it, and
+// switching the last column off leaves the band empty rather than bringing the four back.
+//
+// THE BAND KEEPS THE PERSON'S ORDER (table/columnOrder.ts): a column switched on joins the
+// right end of the band, and the Columns menu reorders (drag, or Alt+Up / Alt+Down).
 //
 // BOARD ROWS ARE INK, NOT HUE (`--c-text-muted`): a board is a summary, and the
 // eight group hues belong to the groups and items beneath. Status is a word and
@@ -82,6 +88,8 @@ import { Popup } from '../ui/Popup';
 import { StatusBadge } from '../ui/StatusBadge';
 import { bandWidth, portfolioColumns } from '../table/columns';
 import type { ColumnDef } from '../table/columns';
+import { shownKeys } from '../table/columnOrder';
+import type { ColumnLayout } from '../table/columnOrder';
 import { useColumnsMenu } from '../table/useColumnsMenu';
 import {
   barBox,
@@ -142,6 +150,11 @@ const MODE_OPTIONS = [
 ];
 
 const heightOf = (l: PLine): number => (l.kind === 'board' ? BOARD_H : ROW_H);
+
+/** The factory band: every column off, never arranged. */
+const FACTORY_LAYOUT: ColumnLayout = { hidden: DEFAULT_PORTFOLIO_HIDDEN, order: [] };
+/** What Tabular shows for the factory band: Owner, Status, Start, End. */
+const TABULAR_DEFAULT: ColumnLayout = { hidden: ['coOwner', 'pct'], order: [] };
 
 function CheckFilter<V extends string>({
   label,
@@ -416,22 +429,26 @@ export function PortfolioView() {
   const [showDeps, setShowDeps] = useState(false);
   const [columnsAnchor, setColumnsAnchor] = useState<HTMLButtonElement | null>(null);
   const allCols = useMemo(() => portfolioColumns(), []);
-  const cols = useMemo(
-    () => allCols.filter((c) => !prefs.portfolioHiddenColumns.includes(c.key)),
-    [allCols, prefs.portfolioHiddenColumns],
-  );
   const tabular = prefs.portfolioMode === 'tabular';
-  // Tabular shows Owner, Start, End and Status while the Columns choice is the untouched factory set.
+  // Untouched: every column off and never arranged. Tabular fills it with Owner, Status,
+  // Start and End, and the menu shows that set as the one to edit.
   const untouched =
-    prefs.portfolioHiddenColumns.length === DEFAULT_PORTFOLIO_HIDDEN.length &&
+    prefs.portfolioColumnOrder.length === 0 &&
     DEFAULT_PORTFOLIO_HIDDEN.every((k) => prefs.portfolioHiddenColumns.includes(k));
-  const shownCols = useMemo(
+  const layout = useMemo<ColumnLayout>(
     () =>
       tabular && untouched
-        ? allCols.filter((c) => ['owner', 'start', 'end', 'status'].includes(c.key))
-        : cols,
-    [tabular, untouched, allCols, cols],
+        ? TABULAR_DEFAULT
+        : { hidden: prefs.portfolioHiddenColumns, order: prefs.portfolioColumnOrder },
+    [tabular, untouched, prefs.portfolioHiddenColumns, prefs.portfolioColumnOrder],
   );
+  const shownCols = useMemo(() => {
+    const byKey = new Map(allCols.map((c) => [c.key, c]));
+    return shownKeys(
+      allCols.map((c) => c.key),
+      layout,
+    ).flatMap((k) => byKey.get(k) ?? []);
+  }, [allCols, layout]);
   const band = bandWidth(shownCols);
   const nameW = tabular ? PATH_TOTAL : GUTTER;
   const people = useWorkspace((s) => s.people);
@@ -441,11 +458,18 @@ export function PortfolioView() {
       s?.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null,
     );
   const columnsMenu = useColumnsMenu({
-    hidden: prefs.portfolioHiddenColumns,
+    layout,
     cockpit: false,
     columns: allCols,
-    defaultHidden: DEFAULT_PORTFOLIO_HIDDEN,
-    onChange: (hidden) => update({ portfolioHiddenColumns: hidden }),
+    defaultLayout: tabular ? TABULAR_DEFAULT : FACTORY_LAYOUT,
+    // An empty order is "Show default columns": store the factory band, which is
+    // untouched again (so Tabular shows its four). Anything else is the person's arrangement.
+    onChange: ({ hidden, order }) =>
+      update(
+        order.length === 0
+          ? { portfolioHiddenColumns: [...DEFAULT_PORTFOLIO_HIDDEN], portfolioColumnOrder: [] }
+          : { portfolioHiddenColumns: hidden, portfolioColumnOrder: order },
+      ),
   });
 
   const today = todayIso(timeZone);
@@ -715,7 +739,7 @@ export function PortfolioView() {
                                 key={l.key}
                                 line={l}
                                 axis={axis}
-                                cols={cols}
+                                cols={shownCols}
                                 dateFormat={prefs.dateFormat}
                                 index={c.from + i}
                                 onToggle={toggleRow}

@@ -212,8 +212,8 @@ export function TablePane({
   const splitWidths = useMemo(() => ({ ...SPLIT_COMPACT, ...widths }), [widths]);
   const shownWidths = layout === 'split' ? splitWidths : widths;
   const wanted = useMemo(
-    () => visibleColumns(prefs.hiddenColumns, { cockpit }),
-    [prefs.hiddenColumns, cockpit],
+    () => visibleColumns(prefs.hiddenColumns, { cockpit, order: prefs.columnOrder }),
+    [prefs.hiddenColumns, prefs.columnOrder, cockpit],
   );
   const split = useMemo(
     () => (layout === 'split' ? splitLayout(wanted, splitWidths, width) : null),

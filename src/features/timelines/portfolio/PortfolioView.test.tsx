@@ -1,7 +1,7 @@
 // PortfolioView over a stubbed fetch: one summary bar per board, filters,
 // collapse persisted per user, read-only (no editors, no draggable).
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
 import { person } from '@/features/timelines/engine/testkit';
@@ -391,6 +391,50 @@ describe('Portfolio columns (RQ-0020)', () => {
     expect(gutter(second.container)).toBe('320px');
   });
 
+  it('a column ticked later joins the right end of the band, and the menu lists the same order', async () => {
+    const { container } = await mount('pc-i', feed);
+    await screen.findByText('Quay wall');
+    openMenu();
+    pick('End');
+    pick('Owner');
+    pick('Start');
+    // End stays first: nothing that was showing moves when another column comes on.
+    expect(headers(container)).toEqual(['End', 'Owner', 'Start']);
+    const shown = within(screen.getByRole('group', { name: 'Shown' }))
+      .getAllByRole('menuitemcheckbox')
+      .map((el) => el.textContent);
+    expect(shown).toEqual(['End', 'Owner', 'Start']);
+    // Owner off and on again: it comes back at the end.
+    pick('Owner');
+    expect(headers(container)).toEqual(['End', 'Start']);
+    pick('Owner');
+    expect(headers(container)).toEqual(['End', 'Start', 'Owner']);
+  });
+
+  it('Alt+Up moves a band column, the offsets follow, and the order survives a remount', async () => {
+    const first = await mount('pc-j', feed);
+    await screen.findByText('Quay wall');
+    openMenu();
+    pick('Owner');
+    pick('Co-owner');
+    const coOwner = screen.getByRole('menuitemcheckbox', { name: 'Co-owner' });
+    coOwner.focus();
+    fireEvent.keyDown(coOwner, { key: 'ArrowUp', altKey: true });
+    expect(headers(first.container)).toEqual(['Co-owner', 'Owner']);
+    const offsets = [...first.container.querySelectorAll('.tl-pf__head .tl-pf__col')].map(
+      (el) => (el as HTMLElement).style.insetInlineStart,
+    );
+    expect(offsets).toEqual(['320px', `${320 + 144}px`]);
+    first.unmount();
+    window.localStorage.setItem(
+      'tl:pc-k:prefs',
+      window.localStorage.getItem('tl:pc-j:prefs') ?? '{}',
+    );
+    const second = await mount('pc-k', feed);
+    await screen.findByText('Quay wall');
+    expect(headers(second.container)).toEqual(['Co-owner', 'Owner']);
+  });
+
   it('a reader still has the Columns button', async () => {
     await mount('pc-h', feed, false);
     await screen.findByText('Quay wall');
@@ -453,6 +497,36 @@ describe('Portfolio Tabular mode (RQ-0019)', () => {
     expect(rows).toContainEqual(['Pier Works', 'Decking', 'Rail', '']);
     expect(screen.getByRole('status')).toHaveTextContent('2 rows in 2 projects');
     expect(screen.getByRole('button', { name: 'Show level 1' })).toBeDisabled();
+  });
+
+  it('the factory band shows its four in the menu; editing it keeps what is on screen', async () => {
+    const { container } = await mount('tb-z', feed);
+    await screen.findByText('Quay wall');
+    tabular();
+    const band = () =>
+      [...container.querySelectorAll('.tl-pf__head .tl-pf__col--head')]
+        .slice(4)
+        .map((h) => h.textContent?.replace(/[\u2191\u2193]/g, '').trim());
+    expect(band()).toEqual(['Owner', 'Status', 'Start', 'End']);
+    fireEvent.click(screen.getByRole('button', { name: 'Columns' }));
+    for (const label of ['Owner', 'Status', 'Start', 'End'])
+      expect(screen.getByRole('menuitemcheckbox', { name: label })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    expect(screen.getByRole('menuitem', { name: 'Show default columns' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // The first click edits the four instead of replacing them with one column.
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'End' }));
+    expect(band()).toEqual(['Owner', 'Status', 'Start']);
+    // Switching the rest off leaves no band: the four do not come back.
+    for (const label of ['Owner', 'Status', 'Start'])
+      fireEvent.click(screen.getByRole('menuitemcheckbox', { name: label }));
+    expect(band()).toEqual([]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Show default columns' }));
+    expect(band()).toEqual(['Owner', 'Status', 'Start', 'End']);
   });
 
   it('keeps a board filter across the switch and the mode across a remount', async () => {

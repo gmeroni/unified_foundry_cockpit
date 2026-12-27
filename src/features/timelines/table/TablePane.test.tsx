@@ -78,10 +78,11 @@ function Host({
   const model = useRowModel(prefs, canEdit);
   // BoardPage owns the Columns menu; this host mounts it the same way.
   const columns = useColumnsMenu({
-    hidden: prefs.hiddenColumns,
+    layout: { hidden: prefs.hiddenColumns, order: prefs.columnOrder },
     columnWidths: prefs.columnWidths,
     cockpit: true,
-    onChange: (hiddenColumns) => setPrefs((s) => ({ ...s, hiddenColumns })),
+    onChange: ({ hidden, order }) =>
+      setPrefs((s) => ({ ...s, hiddenColumns: hidden, columnOrder: order })),
     onResetWidths: () => setPrefs((s) => ({ ...s, columnWidths: {} })),
   });
   return (
@@ -704,6 +705,36 @@ describe('selection, collapse, sort, add', () => {
     expect(screen.queryByRole('button', { name: 'Owner' })).toBeNull();
   });
 
+  it('a column switched on joins the right end; Alt+Up moves it; the header follows', async () => {
+    const { user, prefs } = await mount({ prefs: defaultViewPrefs() });
+    const headers = (): string[] =>
+      [...document.querySelectorAll('.tl-thead > .tl-th')]
+        .map((el) => /tl-th--(\w+)/.exec(el.className)?.[1] ?? '')
+        .filter((k) => k !== 'gutter' && k !== 'menu');
+    const before = headers();
+    await user.click(screen.getByRole('button', { name: 'Columns' }));
+    const menu = await screen.findByRole('menu', { name: 'Columns' });
+    const ado = within(menu).getByRole('menuitemcheckbox', { name: 'ADO' });
+    await user.click(ado);
+    // Nothing that was showing moved; ADO is last (it sits before Sprint in the catalogue).
+    expect(headers()).toEqual([...before, 'ado']);
+    expect(within(menu).getByRole('group', { name: 'Shown' })).toContainElement(
+      within(menu).getByRole('menuitemcheckbox', { name: 'ADO' }),
+    );
+    // Off again: nothing else moves either.
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
+    expect(headers()).toEqual([...before.filter((k) => k !== 'owner'), 'ado']);
+    // Alt+Up twice from ADO: it passes Sprint and Tags; focus stays on it.
+    within(menu).getByRole('menuitemcheckbox', { name: 'ADO' }).focus();
+    await user.keyboard('{Alt>}{ArrowUp}{ArrowUp}{/Alt}');
+    expect(headers().slice(-3)).toEqual(['ado', 'tags', 'sprint']);
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'ADO' })).toHaveFocus();
+    expect(prefs().columnOrder.indexOf('ado')).toBeLessThan(prefs().columnOrder.indexOf('tags'));
+    // Owner comes back at the end, not in its old place.
+    await user.click(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' }));
+    expect(headers().at(-1)).toBe('owner');
+  });
+
   it('restores the default columns from the Columns menu', async () => {
     const { user, prefs } = await mount({ prefs: defaultViewPrefs() });
     await user.click(screen.getByRole('button', { name: 'Columns' }));
@@ -717,6 +748,7 @@ describe('selection, collapse, sort, add', () => {
     expect(restore).not.toHaveAttribute('aria-disabled');
     await user.click(restore);
     expect([...prefs().hiddenColumns].sort()).toEqual(['ado', 'devops', 'successors']);
+    expect(prefs().columnOrder).toEqual([]);
     expect(within(menu).getByRole('menuitemcheckbox', { name: 'Owner' })).toHaveAttribute(
       'aria-checked',
       'true',

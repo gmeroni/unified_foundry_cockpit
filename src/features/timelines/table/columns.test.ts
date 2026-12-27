@@ -45,6 +45,18 @@ describe('visibleColumns', () => {
     expect(cols).not.toContain('owner');
   });
 
+  it("follows the person's order after ID and Name; an empty order is the catalogue", () => {
+    expect(
+      visibleColumns(['ado', 'devops', 'successors', 'coOwner'], {
+        cockpit: false,
+        order: ['tags', 'owner', 'devops'],
+      }).slice(0, 5),
+    ).toEqual(['num', 'name', 'tags', 'owner', 'status']);
+    expect(visibleColumns([], { cockpit: true, order: [] })).toEqual(
+      visibleColumns([], { cockpit: true }),
+    );
+  });
+
   it('drops DevOps for a viewer outside the cockpit, whatever the prefs say', () => {
     expect(visibleColumns([], { cockpit: false })).not.toContain('devops');
     expect(visibleColumns([], { cockpit: true })).toContain('devops');

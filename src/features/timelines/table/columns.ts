@@ -12,6 +12,9 @@
  * cockpit readers only, so it is dropped when the viewer is not one, whatever
  * their prefs say.
  *
+ * THE ORDER IS THE PERSON'S. ID and Name stay first; the rest follow
+ * `ViewPrefs.columnOrder` (columnOrder.ts), catalogue order until they arrange them.
+ *
  * THE PORTFOLIO BAND (RQ-0020) reuses the catalogue's owner, coOwner, status, start,
  * end and pct definitions (`portfolioColumns`, `bandWidth`); its cell text is
  * `portfolioColumnText` in portfolio/portfolioModel.ts, built on `personText` and
@@ -19,8 +22,9 @@
  *
  * THE CATALOGUE IS THE SHARED COLUMN DEFINITION, for views and exports alike. A
  * consumer that renders the person's columns without the React cells (the PDF
- * export of a selection) needs only `visibleColumns(prefs.hiddenColumns, …)` for
- * the set and order, `COLUMN_BY_KEY` for the labels and `columnText` for each
+ * export of a selection) needs only `visibleColumns(prefs.hiddenColumns, …)` (with
+ * `order: prefs.columnOrder`) for the set and order, `COLUMN_BY_KEY` for the labels and
+ * `columnText` for each
  * value. Widths stay screen-only. `columnText` is plain text for every key, and
  * the cells' accessible names use it, so what is read out and what is exported
  * cannot drift apart.
@@ -32,6 +36,7 @@ import { formatDate, sprintLabel } from '@/features/timelines/engine';
 import type { DateFormat, TlDerived } from '@/features/timelines/engine';
 import { PORTFOLIO_COLUMN_KEYS } from '@/features/timelines/state';
 import type { ColumnKey } from '@/features/timelines/state';
+import { shownKeys } from './columnOrder';
 
 export interface ColumnDef {
   key: ColumnKey;
@@ -63,7 +68,7 @@ const def = (
   frozen: o.frozen ?? false,
 });
 
-/** In default visible order (section 5.2); the Columns menu lists them in this order. */
+/** Catalogue order (section 5.2): the default column order, and the order of the Columns menu's Hidden list. */
 export const COLUMNS: readonly ColumnDef[] = [
   def('num', 'ID', 56, 48, 'left', { frozen: true }),
   def('name', 'Name', 280, 160, 'left', { frozen: true }),
@@ -110,17 +115,14 @@ export const SPLIT_SCROLL_RESERVE = 120;
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
-/** The columns to show, in catalogue order. */
+/** The columns to show: ID and Name, then the rest in the person's `order` (catalogue order when empty). */
 export function visibleColumns(
   hidden: readonly ColumnKey[],
-  opts: { cockpit: boolean },
+  opts: { cockpit: boolean; order?: readonly ColumnKey[] },
 ): ColumnKey[] {
-  const off = new Set(hidden);
-  return COLUMNS.filter((c) => {
-    if (c.frozen) return true;
-    if (c.key === 'devops' && !opts.cockpit) return false;
-    return !off.has(c.key);
-  }).map((c) => c.key);
+  const frozen = COLUMNS.filter((c) => c.frozen).map((c) => c.key);
+  const keys = toggleableColumns(opts).map((c) => c.key);
+  return [...frozen, ...shownKeys(keys, { hidden, order: opts.order ?? [] })];
 }
 
 /** Columns the Columns menu may toggle (everything but the frozen two, DevOps only for cockpit readers). */

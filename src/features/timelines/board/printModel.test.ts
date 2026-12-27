@@ -113,6 +113,16 @@ describe('printSummary: columns', () => {
     expect(s.columnsNote).toBeNull();
   });
 
+  it("Table prints the columns in the person's order", () => {
+    const s = printSummary(
+      input({
+        hiddenColumns: ['ado', 'devops', 'successors', 'duration', 'daysLeft', 'coOwner'],
+        columnOrder: ['end', 'owner'],
+      }),
+    );
+    expect(s.columns.slice(0, 6)).toEqual(['ID', 'Name', 'End', 'Owner', 'Status', 'Start']);
+  });
+
   it('drops DevOps for a viewer who is not a cockpit reader, whatever the prefs say', () => {
     expect(printSummary(input({ cockpit: false })).columns).not.toContain('DevOps');
     expect(printSummary(input({ cockpit: true })).columns).toContain('DevOps');
