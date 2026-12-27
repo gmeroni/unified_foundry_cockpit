@@ -34,6 +34,11 @@
 // production database credentials, so a permission check here would be
 // theatre: they can run the UPDATE by hand. What it does instead is refuse the
 // operations that are easy to get wrong -- see `set` below.
+//
+// EVERY WRITE (set, revoke, restore, backfill-pages) first prints the target
+// host and database and needs a `y` at the prompt, or `--yes` when scripted:
+// `vercel env pull` leaves the production URL in .env.local. `list` is a read
+// and never prompts. See scripts/confirm-write.mjs.
 
 import { readFileSync } from 'node:fs';
 import { argv, env, exit, stderr, stdout } from 'node:process';
@@ -46,6 +51,7 @@ import { argv, env, exit, stderr, stdout } from 'node:process';
 // A relative specifier is resolved against this module's own URL and works
 // from any working directory.
 import { StateStore } from '../db/store.ts';
+import { confirmWrite } from './confirm-write.mjs';
 import {
   ALL_EDIT,
   backfillPageGrants,
@@ -81,6 +87,8 @@ Pages: ${PAGES.join(', ')}.
 An admin opens and edits every page whatever is stored, so --page refuses an
 admin's row; set --admin false first. set takes --admin or --page/--level, not
 both, for the reason the panel's PATCH does: one change, one guard.
+
+Every write prints its target and asks for y (or pass --yes).
 
 backfill-pages re-runs migration 0012's backfill: old viewer/editor roles and
 Timelines grants become page grants for anyone who has none for that page. It
@@ -133,7 +141,7 @@ function die(message) {
  * (an empty CONFIGURED database is an error naming a Neon restore, not
  * something to quietly fill with the demo dataset).
  */
-async function open() {
+async function open({ write = false } = {}) {
   const databaseUrl = env.DATABASE_URL || undefined;
   if (databaseUrl === undefined) {
     stderr.write(
@@ -143,6 +151,9 @@ async function open() {
     );
     exit(1);
   }
+  // Writes need the target on screen and a yes (see confirm-write.mjs): a pulled
+  // .env.local holds the production URL. Reads stay unprompted.
+  if (write && !(await confirmWrite({ url: databaseUrl, yes: argv.includes('--yes') }))) exit(1);
   return StateStore.open({ databaseUrl });
 }
 
@@ -169,7 +180,9 @@ async function main() {
     return;
   }
 
-  const store = await open();
+  const store = await open({
+    write: ['set', 'revoke', 'restore', 'backfill-pages'].includes(command),
+  });
   try {
     if (command === 'list') {
       const users = await listAppUsers(store.db);

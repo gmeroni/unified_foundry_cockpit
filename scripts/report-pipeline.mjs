@@ -252,7 +252,7 @@ try {
   // A `|` in a project name would shift every column right of it, so the
   // Envelope figure would print under the share heading and vice versa -- a
   // money table that is quietly wrong rather than visibly broken.
-  const cell = (v) => String(v).replace(/\|/g, '\\|');
+  const cell = (v) => String(v).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
 
   line('## Summary');
   line();
