@@ -25,6 +25,11 @@
 // estimate by sending a snapshot that has one. A UI that hides an edit control
 // is a courtesy; this is the boundary.
 //
+// AND EVERY WRITE THAT LANDS IS LOGGED WITH WHO SENT IT. The caller's `sub` goes
+// to db/api.ts as `actor`, which logs one structured line per successful write
+// (revision, basis, sub, the change in categories). A write that would empty
+// the whole dataset is refused there, whoever sends it.
+//
 // `POST` IS A WRITE. It is exported because db/api.ts answers it as a PUT, and
 // it is listed with the writes, because the day it changes it must not be a
 // hole. `DELETE` and `PATCH` land in db/api.ts's 405; they cost a write here.
@@ -74,7 +79,13 @@ async function serve(request: NextRequest): Promise<Response> {
 
   const allowed = needs === 'read' ? readsSnapshot(grants) : editsAnySnapshotPage(grants);
   if (!allowed) return refusal(access);
-  return handleStateRequest(stateStore, request, { mayAutoSeed, writeScope: grants });
+  // `actor` is who the audit line on a successful write names (db/api.ts
+  // `logWrite`): the session's `sub`, re-derived above, never the body's say.
+  return handleStateRequest(stateStore, request, {
+    mayAutoSeed,
+    writeScope: grants,
+    actor: access.user.sub,
+  });
 }
 
 export const GET = serve;
