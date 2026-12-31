@@ -82,18 +82,19 @@ figure, so it is the product owner's call.
 2. **SHIPPED (PR #112). An unstaffed quarter still had a red worst cell.** The
    hero blanked supply and net gap but printed "−4.3 FTE" under "Worst cell"
    beside "no roster, so no gap to state".
-3. **SHIPPED. Hire arithmetic.** The lede said "three roles are short in
+3. **SHIPPED (PR #121). Hire arithmetic.** The lede said "three roles are short in
    consecutive months — one hire each", over roles short by 1.97 and 1.83 FTE.
    The rail beside it said "the fix is two hires, not five". The copy now counts
    standing gaps and roles to staff, and claims no head count the data cannot
    support (`cockpitModel.ts`, `ShortfallRail.tsx`).
-4. **SHIPPED. "Better by the end" over a −4.15 FTE month.** The footer's trend
+4. **SHIPPED (PR #121). "Better by the end" over a −4.15 FTE month.** The footer's trend
    cell now states a direction and a size ("Up 0.5 by the end")
    (`GapHeatmap.tsx` `trendWord`).
-5. **POLISH. The orphan banner's prose is a wall.** On the incident shape the
+5. **SHIPPED (PR #126). The orphan banner's prose is a wall.** On the incident shape the
    detail paragraph lists every week of three people before the cell grid lists
-   them again (`capacityModel.ts` `orphanReport`). Summarise each person as
-   "holds N cells (N FTE-weeks)" and let the grid carry the weeks.
+   them again (`capacityModel.ts` `orphanReport`). Past three cells a person
+   now reads "holds N FTE-weeks across N week cells, first to last", and the
+   grid carries the weeks.
 6. **POLISH. The roster view keeps the gap view's hero.** "July is short three
    skills" sits over the weekly grid, so the roster's own claim lives in the
    rail and the grid starts about 520px down (`TeamHero.tsx`).
@@ -103,9 +104,9 @@ figure, so it is the product owner's call.
    Architect.** This invites mis-filed people. Use a "Choose a skill"
    placeholder and keep Add disabled until one is chosen. Input semantics belong
    to a11y-audit: coordinate first.
-9. **POLISH.** `trendWord`'s "Closing every month" and "Widening every month"
-   assume a shortfall. A surplus that grows reads as "Closing". Use the same
-   direction-and-size wording.
+9. **SHIPPED (PR #121).** `trendWord`'s "Closing every month" and "Widening
+   every month" assumed a shortfall, so a growing surplus read as "Closing".
+   They now use the same direction-and-size wording ("Up 0.4, every month").
 
 ### Quotations (`/demand`)
 
@@ -134,7 +135,7 @@ figure, so it is the product owner's call.
 
 ### Contracting (`/contract`)
 
-15. **SHIPPED. A double hairline between the year ledger and the banner.** Two
+15. **SHIPPED (PR #121). A double hairline between the year ledger and the banner.** Two
     soft bands in a row each drew a rule, with a margin between them. The seam
     was fixed for funding over year only (`fundingLedger.css`). It is now one
     rule in `components/ui/page.css` (`.band--soft + .band--soft`), so every
@@ -153,7 +154,7 @@ figure, so it is the product owner's call.
 19. **POLISH. The same four counts appear three times:** hero, states table,
     rail table. The rail says "Descoped or archived" where the table says
     "Descoped". Keep one table.
-20. **SHIPPED. The funding codes had no key.** CO / GR / VA / DA sit in every
+20. **SHIPPED (PR #121). The funding codes had no key.** CO / GR / VA / DA sit in every
     row's name, in the funding colour, and only a hover title explained them.
     The legend now keys the sources the rows wear.
 
