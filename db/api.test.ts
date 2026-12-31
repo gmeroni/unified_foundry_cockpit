@@ -547,6 +547,49 @@ describe('the audit line a successful write leaves', () => {
     await writeAs(data, revision);
     expect(entries()[0]?.sub).toBeNull();
   });
+
+  /** The durable rows (migration 0021), oldest first. */
+  const rows = () =>
+    store.db.query<{
+      revision: number;
+      basis: number | null;
+      actor_sub: string | null;
+      units: unknown;
+      exact: boolean;
+    }>('SELECT revision, basis, actor_sub, units, exact FROM state_write_log ORDER BY id');
+
+  it('keeps the same facts in a state_write_log row, written with the write', async () => {
+    const before = (await rows()).length;
+    const { data, revision } = await store.read();
+    data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
+    expect((await writeAs(data, revision, 'test|actor-1')).status).toBe(200);
+    const all = await rows();
+    expect(all).toHaveLength(before + 1);
+    expect(all.at(-1)).toEqual({
+      revision: revision + 1,
+      basis: revision,
+      actor_sub: 'test|actor-1',
+      units: ['the rate card'],
+      exact: true,
+    });
+  });
+
+  it('leaves no row for a refused write', async () => {
+    const { data, revision } = await store.read();
+    await put(data, revision);
+    const before = (await rows()).length;
+    expect((await writeAs(data, revision, 'test|actor-1')).status).toBe(409);
+    expect(await rows()).toHaveLength(before);
+  });
+
+  it('holds category labels only, never a submitted value', async () => {
+    const { data, revision } = await store.read();
+    const marker = 424242.4242;
+    data.rateConfig = { ...data.rateConfig, baselineRate: marker };
+    await writeAs(data, revision, 'test|actor-1');
+    const text = JSON.stringify(await rows());
+    expect(text).not.toContain(String(marker));
+  });
 });
 
 describe('PUT /api/state when the write lock is held', () => {

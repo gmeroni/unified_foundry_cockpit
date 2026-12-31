@@ -454,6 +454,22 @@ CREATE TABLE user_page_access (
   CONSTRAINT user_page_access_level_known CHECK (level IN ('none', 'view', 'edit'))
 );
 
+-- One row per committed snapshot write, written in the write's own
+-- transaction (db/store.ts `write`). Category labels only, never values.
+-- Outside the snapshot and CLEAR_ORDER. db/migrations/0021_state_write_log.sql
+-- carries the argument.
+CREATE TABLE state_write_log (
+  id         integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  written_at text    NOT NULL,
+  revision   integer NOT NULL,
+  basis      integer,
+  actor_sub  text,
+  units      jsonb,
+  exact      boolean NOT NULL
+);
+
+CREATE INDEX state_write_log_written_at_idx ON state_write_log (written_at);
+
 -- ---------------------------------------------------------------------------
 -- Timelines (0011): planning boards, rows, dependencies, baselines, people,
 -- quotation links and the change feed. ALL OUTSIDE THE SNAPSHOT and outside

@@ -247,6 +247,11 @@ function holdsRows(state: AppState): boolean {
   return STORED_COLLECTIONS.some((key) => state[key].length > 0);
 }
 
+/** The distinct change categories of a write, or null when it was not measured. */
+function unitLabels(units: readonly ChangeUnit[] | null): string[] | null {
+  return units === null ? null : [...new Set(units.map((u) => u.what))];
+}
+
 /**
  * ONE STRUCTURED LINE PER SUCCESSFUL WRITE: the audit trail, without a schema
  * change.
@@ -264,8 +269,8 @@ function holdsRows(state: AppState): boolean {
  * then the line says so rather than attribute the wrong change.
  *
  * A LOG LINE IS NOT A RECORD. It lives as long as the platform keeps logs and can
- * be lost; the durable version is a `state_write_log` row written inside the same
- * transaction, which needs a migration and is left to one.
+ * be lost; the durable version is the `state_write_log` row db/store.ts writes
+ * inside the same transaction (migration 0021), with the same fields.
  */
 function logWrite(
   revision: number,
@@ -278,7 +283,7 @@ function logWrite(
     revision,
     basis,
     sub: actor ?? null,
-    units: units === null ? null : [...new Set(units.map((u) => u.what))],
+    units: unitLabels(units),
     exact: basis !== null && revision === basis + 1,
   };
   console.info(`[state] write ${JSON.stringify(entry)}`);
@@ -455,8 +460,13 @@ async function handle(
       if (refused.length > 0) return scopeRefusal(refusalSentence(refused), stored.revision);
     }
     try {
-      const revision = await store.write(parsed.data, expected);
-      logWrite(revision, stored?.revision ?? null, actor, units);
+      const basis = stored?.revision ?? null;
+      const revision = await store.write(parsed.data, expected, {
+        basis,
+        actor: actor ?? null,
+        units: unitLabels(units),
+      });
+      logWrite(revision, basis, actor, units);
       return jsonResponse(200, { ok: true, revision }, revision);
     } catch (e) {
       // isStaleRevisionError, not `instanceof`: Next gives Server Components and
