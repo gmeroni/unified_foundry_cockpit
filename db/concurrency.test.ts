@@ -1110,11 +1110,21 @@ describe.skipIf(!DATABASE_URL)(LAST_ADMIN_SUITE, () => {
     await db.query('DELETE FROM app_user');
   });
 
+  /**
+   * Two usable admins. The bootstrap makes only the FIRST admin of a key space
+   * (db/roles.ts `ensureAppUser`), so the second is promoted by the first.
+   */
+  async function twoAdmins(): Promise<void> {
+    await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
+    await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: null });
+    const promoted = await setAppUserRole(db, 'auth0|two', 'admin', 'auth0|one');
+    expect(promoted.ok, 'setup: second admin').toBe(true);
+  }
+
   it(`lets exactly one of two mutual demotions through, ${ROUNDS} rounds running`, async () => {
     for (let round = 1; round <= ROUNDS; round += 1) {
       await db.query('DELETE FROM app_user');
-      await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
-      await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+      await twoAdmins();
       expect(await countAdmins(db), `round ${round} setup`).toBe(2);
 
       // Issued together, deliberately unawaited until both are in flight, so
@@ -1139,8 +1149,7 @@ describe.skipIf(!DATABASE_URL)(LAST_ADMIN_SUITE, () => {
     // The same race by the other door. `setAppUserRevoked` shares the guard,
     // and a fix applied to one path and not the other is the obvious
     // regression.
-    await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
-    await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+    await twoAdmins();
 
     const [a, b] = await Promise.all([
       setAppUserRevoked(db, 'auth0|one', true, 'auth0|two'),
@@ -1156,8 +1165,7 @@ describe.skipIf(!DATABASE_URL)(LAST_ADMIN_SUITE, () => {
     // Mixed paths, because the guard lives in three functions and they must
     // agree. A delete needs no Auth0 call here: `deleteAppUser` is the row
     // half, and server/auth/admin-api.ts is what refuses to call it alone.
-    await ensureAppUser(db, 'auth0|one', null, { bootstrapSub: 'auth0|one' });
-    await ensureAppUser(db, 'auth0|two', null, { bootstrapSub: 'auth0|two' });
+    await twoAdmins();
 
     const [a, b] = await Promise.all([
       setAppUserRole(db, 'auth0|one', 'viewer', 'auth0|two'),
