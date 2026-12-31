@@ -597,3 +597,31 @@ describe('Portfolio Tabular mode (RQ-0019)', () => {
     ]);
   });
 });
+
+describe('Portfolio zoom, scale, Today and Fit (design 3.2)', () => {
+  it('starts at Fit, a zoom step leaves Fit and is remembered, Fit goes back', async () => {
+    await mount();
+    await screen.findByRole('table', { name: 'Portfolio timeline' });
+    const fit = screen.getByRole('button', { name: 'Fit' });
+    expect(fit).toHaveAttribute('aria-pressed', 'true');
+    const scale = screen.getByRole('combobox', { name: 'Scale' }) as HTMLSelectElement;
+    const fitted = scale.value;
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    await waitFor(() => expect(fit).toHaveAttribute('aria-pressed', 'false'));
+    expect(scale.value).toBe(fitted);
+    const stored = JSON.parse(window.localStorage.getItem('tl:u1:prefs') ?? '{}');
+    expect(stored.portfolioScale.scale).toBe(fitted);
+    fireEvent.click(fit);
+    await waitFor(() => expect(fit).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('the scale select redraws the header with that scale', async () => {
+    await mount();
+    await screen.findByRole('table', { name: 'Portfolio timeline' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Scale' }), {
+      target: { value: 'year' },
+    });
+    const head = await screen.findByRole('columnheader', { name: /2026/ });
+    expect(head).toBeInTheDocument();
+  });
+});

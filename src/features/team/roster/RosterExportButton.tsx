@@ -77,7 +77,7 @@ export function RosterExportButton({ quarter }: RosterExportButtonProps) {
 
   return (
     <Button
-      variant="subtle"
+      variant="secondary"
       onClick={exportCsv}
       aria-disabled={exporting || undefined}
       title={`Download the ${quarter} roster as a CSV: name, email, role`}
