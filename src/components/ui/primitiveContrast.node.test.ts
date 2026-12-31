@@ -447,8 +447,8 @@ describe('Banner: four types, three of them Stripe’s', () => {
 describe('Meter: a fill you can see against its own track', () => {
   it.each(THEMES)('every register clears 3:1 against the track in %s', (theme) => {
     // A bar is the FILL side of the text/fill split: a non-text graphic owing
-    // 3:1, not 4.5. This app has no --fill-* set, so the registers take the
-    // text inks and the test is what proves that simplification survives.
+    // 3:1, not 4.5. The registers take the --fill-* tier and the test is
+    // what proves each clears the track.
     const track = must(RECIPES, '.meter', 'background');
     const failures: string[] = [];
     check(failures, 'neutral', must(RECIPES, '.meter__seg', 'background'), track, theme, 3);

@@ -792,28 +792,26 @@
   align-self: center;
 }
 
-/* The three registers that are Stripe's, then ours. The rule takes the same
-   ink as the title because this app has no separate 3:1 fill set — a 3px rule
-   is a non-text graphic owing 3:1 and the text inks clear it by a factor of
-   two in both themes, so splitting the token here would buy a number nobody
-   needs and a second value to keep in step. Where the distinction DOES matter
-   is a bar or a chart series, and neither of those is this. */
+/* The three registers that are Stripe's, then ours. The rule takes the
+   --fill-* token and the title the text ink: a 3px rule is a non-text graphic
+   owing 3:1, a title is text owing 4.5, and they are different tokens because
+   they are different jobs (DESIGN.md, "Text and fill are different thresholds"). */
 .ui-banner--caution {
-  border-left-color: var(--c-warn);
+  border-left-color: var(--fill-warn);
 }
 .ui-banner--caution .ui-banner__title {
   color: var(--c-warn);
 }
 
 .ui-banner--critical {
-  border-left-color: var(--c-deficit);
+  border-left-color: var(--fill-deficit);
 }
 .ui-banner--critical .ui-banner__title {
   color: var(--c-deficit);
 }
 
 .ui-banner--success {
-  border-left-color: var(--c-surplus);
+  border-left-color: var(--fill-surplus);
 }
 .ui-banner--success .ui-banner__title {
   color: var(--c-surplus);
@@ -1046,7 +1044,7 @@
 }
 
 .ui-toast--success {
-  border-left-color: var(--c-surplus);
+  border-left-color: var(--fill-surplus);
   background: color-mix(in srgb, var(--c-surplus) 9%, var(--c-surface));
 }
 .ui-toast--success .ui-toast__icon {
@@ -1054,7 +1052,7 @@
 }
 
 .ui-toast--error {
-  border-left-color: var(--c-deficit);
+  border-left-color: var(--fill-deficit);
   background: color-mix(in srgb, var(--c-deficit) 9%, var(--c-surface));
 }
 .ui-toast--error .ui-toast__icon {

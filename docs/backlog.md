@@ -374,7 +374,7 @@ oracle:live` is byte-identical before and after a project is marked.
 
 Carried deliberately. Each is a real thing somebody should do, not a worry.
 
-- **No `--fill-*` tier in the app. HIGHEST-VALUE FOLLOW-UP.** `DESIGN.md` separates 4.5:1 text
+- ~~**No `--fill-*` tier in the app. HIGHEST-VALUE FOLLOW-UP.**~~ DONE (PR TBD): tier added and worn; heat ramp stays on the inks on purpose (see DESIGN.md). Original note: `DESIGN.md` separates 4.5:1 text
   inks from 3:1 non-text fills; the app draws bars, chart series and KPI rules in the ink
   tokens. Adding three tokens without rewiring them seeds three dead tokens, and rewiring
   crosses the heatmap, the roadmap bars and the KPI rules. The heatmap ramp cap is exactly the
