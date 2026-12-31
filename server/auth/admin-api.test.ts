@@ -339,6 +339,29 @@ describe('the last-admin guard, through the API', () => {
     expect(response.status).toBe(200);
     expect((await readAppUser(db, BOSS))?.role).toBe('pending');
   });
+
+  it('logs who changed what on whom, for each kind of change, and nothing for a refusal', async () => {
+    await ensureAppUser(db, 'auth0|new', 'new@example.test');
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","page":"team","level":"view"}');
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","revoked":true}');
+      await handleAdminPatch(store, BOSS, '{"sub":"auth0|new","admin":true}');
+      await handleAdminPatch(store, BOSS, `{"sub":"${BOSS}","admin":false}`);
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      const entry = (target: string, change: string) =>
+        `[admin] change {"event":"admin-change","actor":"${BOSS}","target":"${target}","change":"${change}"}`;
+      // The last one is refused (BOSS is the only usable admin: auth0|new is revoked).
+      expect(lines).toEqual([
+        entry('auth0|new', 'page:team=view'),
+        entry('auth0|new', 'revoked=true'),
+        entry('auth0|new', 'admin=true'),
+      ]);
+      expect(lines.join('\n')).not.toContain('@');
+    } finally {
+      log.mockRestore();
+    }
+  });
 });
 
 describe('DELETE', () => {
@@ -379,13 +402,42 @@ describe('DELETE', () => {
 
   it('removes the row once Auth0 has accepted the delete', async () => {
     await ensureAppUser(db, 'auth0|gone', null);
-    const response = await handleAdminDelete(store, '{"sub":"auth0|gone"}', {
-      env: M2M,
-      fetcher: WORKING_TENANT,
-    });
-    expect(response.status).toBe(200);
-    expect(await body(response)).toEqual({ ok: true });
-    expect(await readAppUser(db, 'auth0|gone')).toBeNull();
+    const log = vi.spyOn(console, 'info').mockImplementation(() => {});
+    try {
+      const response = await handleAdminDelete(
+        store,
+        '{"sub":"auth0|gone"}',
+        { env: M2M, fetcher: WORKING_TENANT },
+        BOSS,
+      );
+      expect(response.status).toBe(200);
+      expect(await body(response)).toEqual({ ok: true });
+      expect(await readAppUser(db, 'auth0|gone')).toBeNull();
+      expect(log).toHaveBeenCalledWith(
+        `[admin] change {"event":"admin-change","actor":"${BOSS}","target":"auth0|gone","change":"delete"}`,
+      );
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("refuses to delete production's last admin while a preview tenant has one", async () => {
+    const preview = 'dev-x.eu.auth0.com|auth0|pre';
+    await ensureAppUser(db, preview, null);
+    expect((await setAppUserRole(db, preview, 'admin', BOSS)).ok).toBe(true);
+    const seen: string[] = [];
+    const watching: Fetcher = (url, init) => {
+      seen.push(String(url));
+      return WORKING_TENANT(url, init);
+    };
+    const response = await handleAdminDelete(
+      store,
+      `{"sub":"${BOSS}"}`,
+      { env: M2M, fetcher: watching },
+      preview,
+    );
+    expect(response.status).toBe(409);
+    expect(seen).toEqual([]);
   });
 
   it('calls Auth0 BEFORE removing the row, never after', async () => {

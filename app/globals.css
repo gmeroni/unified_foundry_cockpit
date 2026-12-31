@@ -73,6 +73,9 @@
    cockpit.css already have with each other. */
 @import '../src/components/ui/page.css';
 
+/* File actions and the print sheet: after the page furniture, so a view can still override. */
+@import '../src/styles/print.css';
+
 /* ---- The refusal surfaces: error, not-found, admin ----
    app/ routes rather than entries in src/features/, so the sheet is co-located
    with them. Near-inert wherever it sits — a refusal surface and a view never
