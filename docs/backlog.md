@@ -10,7 +10,7 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 - **Per-project supply assignment** — split a resource's weekly % across projects so the cross-reference can say "Project X is short a Platform Engineer". _Accept:_ allocations carry an optional `projectId`; cross-reference can group by project. _Files:_ `Allocation` type (schema bump), Team Management grid, capacity engine.
 - **Baseline/Flex split in the cross-reference** — show gap separately for Baseline vs Flex demand/supply. _Files:_ `capacity.ts` (new variant), Cross-Reference toggle.
 - **Multi-engagement support** — manage more than one engagement file. _Files:_ persistence layer, a workspace switcher.
-- **Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.
+- ~~**Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.~~ **Financials done 2026-12-31:** per-tab history of the store's snapshots, one step per action, `withHistory(label, fn)` for multi-action steps, cleared on remote adoption; buttons and Ctrl/Cmd+Z in the cockpit bar. Design: `docs/design/2026-12-undo-redo-financials.md`. Project Planning has its own (op-based).
 - **Charts** — capacity trend and burn-vs-commitment over quarters. _Files:_ a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
 
 ## CLOSED — the demo seed no longer carries real data (2026-09-11)
@@ -430,8 +430,7 @@ building it.
   parser and the Delivery page's Timeline and Links views are already gone (W2b).
   `src/features/timelines/engine/commercial.ts` adopts `toManDays` and the burn archive. All
   burn coupling is in that one adapter, so this is the only file whose maths moves.
-- **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A
-  steering pack wants the bars.
+- ~~**F2 — XLSX export with a weekly Gantt grid.**~~ **Done 2026-12-31:** #114.
 - **F3 — In-app Excel and CSV import wizard.** The production import is a one-off CLI
   (`docs/timelines/import-runbook.md`). A second team arriving with a spreadsheet
   needs a screen.
@@ -455,11 +454,10 @@ building it.
 
 ### Found while building
 
-- **The op queue is not persisted across reloads.** Edits made offline are held in
-  memory with retry and backoff, and are lost if the tab closes before they send.
-  _Fix:_ write the queue to
-  IndexedDB keyed by board and `opId`, replay on load. The ops are already
-  idempotent, so replay is safe.
+- ~~**The op queue is not persisted across reloads.**~~ **Done 2026-12-31:** #123. Unsent
+  batches go to IndexedDB (`ufrm:timelines-queue`, keyed by board and `opId`, scoped to the
+  signed-in person) and are replayed once on load; Web Locks stop two tabs sending the same
+  batch. `src/features/timelines/state/persistQueue.ts`.
 - **`(board_id, ado_id)` is unique only in the applier.** The database does not
   enforce it.
   _Fix:_ migration `0012` adding a partial unique index

@@ -49,12 +49,18 @@ export function PersistenceStatus() {
             // screen-reader user heard "Refreshed" for a lost edit while the
             // indicator beside it read "Edit lost". Same words as the 409 now,
             // because it is the same loss.
+            // `historyCleared`: the undo steps were states the server no longer
+            // holds, so they are gone (src/state/history.ts), and saying so
+            // here is what keeps a disabled Undo button from being a mystery.
             toast.show(
               event.reason === 'conflict' || event.discarded ? (
                 <>
                   <strong>Another window saved first</strong> — this one has been refreshed with the
                   newer data. Re-apply your last edit.
+                  {event.historyCleared ? ' Undo history cleared.' : null}
                 </>
+              ) : event.historyCleared ? (
+                'Plan updated by someone else: undo history cleared.'
               ) : (
                 'Refreshed — another window changed the data.'
               ),

@@ -827,7 +827,9 @@ derive → state → components`.
     (`contractOfficial`, `estimateSplit`, `project`, `areaSections`).
     Display-only; never feeds the engine, never imports React.
   - **`src/state/`** — one Zustand store assembled from per-domain slices, plus
-    selector hooks, validation, the JSON import migration chain and persistence.
+    selector hooks, validation, the JSON import migration chain, persistence and
+    the Financials undo history (`history.ts`; design in
+    `docs/design/2026-12-undo-redo-financials.md`).
   - **`src/components/`** — the app shell, the top nav and its settings tabs,
     the keyboard-navigable `DataGrid`, editable cells and UI primitives.
   - **`src/features/<segment>/`** — one folder per surface, named after its URL
