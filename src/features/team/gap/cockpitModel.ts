@@ -64,9 +64,6 @@ export function gapBand(gap: number): GapBand {
   return 0;
 }
 
-/** Inside the band — no decision needed. */
-export const inTolerance = (gap: number): boolean => Math.abs(gap) <= TOLERANCE;
-
 const MONTH_NAMES = [
   'January',
   'February',
