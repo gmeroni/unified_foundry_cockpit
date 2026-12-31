@@ -79,7 +79,8 @@ const STATUS_WORD: Record<ProjectStatus, string> = {
   added: 'Added',
   removed: 'Removed',
   changed: 'Changed',
-  unchanged: 'Unchanged',
+  // Not edited, and its figures moved anyway: see `moved` below.
+  unchanged: 'Repriced, not edited',
 };
 
 type Metric = 'gap' | 'supply' | 'demand';
@@ -163,8 +164,15 @@ export function ScenarioCompare({ id }: { id: string }) {
     );
   }
 
-  const changedProjects = cmp.projects.filter((p) => p.status !== 'unchanged');
+  // A PROJECT NOBODY EDITED CAN STILL MOVE. Estimates are priced in project-list
+  // order against the quarter's baseline budget (src/engine/cost.ts), so effort
+  // added to one project can push a later one into another tier. Listing only
+  // the edited projects would leave the rows short of the total above them.
+  const moved = (p: (typeof cmp.projects)[number]) =>
+    p.status !== 'unchanged' || Math.abs(p.cost.delta) >= EPS || Math.abs(p.md.delta) >= EPS;
+  const changedProjects = cmp.projects.filter(moved);
   const unchanged = cmp.projects.length - changedProjects.length;
+  const repriced = changedProjects.filter((p) => p.status === 'unchanged').length;
   const cellOf = new Map(cmp.cells.map((c) => [`${c.skillProfileId}@${c.monthKey}`, c]));
   const anyCellChange = cmp.cells.some(
     (c) => Math.abs(c.supply.delta) >= EPS || Math.abs(c.demand.delta) >= EPS,
@@ -383,7 +391,10 @@ export function ScenarioCompare({ id }: { id: string }) {
             note={
               changedProjects.length === 0
                 ? 'No project costs or effort differ from the live plan.'
-                : `${changedProjects.length} differ from the live plan, largest change first${unchanged > 0 ? `; ${unchanged} are unchanged` : ''}.`
+                : `${changedProjects.length} differ from the live plan, largest change first${unchanged > 0 ? `; ${unchanged} are unchanged` : ''}.` +
+                  (repriced > 0
+                    ? ` ${repriced} of them were not edited: estimates are priced in project order against each quarter's baseline budget, so effort added to one project can move a later one to another rate.`
+                    : '')
             }
           />
           {changedProjects.length > 0 ? (

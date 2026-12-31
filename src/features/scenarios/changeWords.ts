@@ -12,7 +12,7 @@
 // what says what the change is worth.
 
 import type { AppState } from '@/domain/types';
-import { monthLabel } from '@/engine/time';
+import { monthLabel, weekLabel } from '@/engine/time';
 import { formatFte } from '@/lib/format';
 import type { ItemChange, ItemKind } from './engine/diff';
 
@@ -110,6 +110,11 @@ function when(key: string): string {
   return /^\d{4}-\d{2}$/.test(key) ? monthLabel(key) : key;
 }
 
+/** "2026-07-W2" -> "Jul 26 W2". */
+function weekWords(key: string): string {
+  return /^\d{4}-\d{2}-W\d$/.test(key) ? `${monthLabel(key.slice(0, 7))} ${weekLabel(key)}` : key;
+}
+
 function itemWords(c: ItemChange, n: Names): string {
   const at = c.key.indexOf('@');
   const head = at < 0 ? c.key : c.key.slice(0, at);
@@ -122,7 +127,7 @@ function itemWords(c: ItemChange, n: Names): string {
     case 'estimate':
       return `${n.row.get(head)?.label ?? head} · ${when(tail)}`;
     case 'allocation':
-      return `${n.resource.get(head) ?? head} · week ${tail}`;
+      return `${n.resource.get(head) ?? head} · ${weekWords(tail)}`;
     case 'roster':
       return `${n.resource.get(head) ?? head} · ${tail}`;
     case 'resource':

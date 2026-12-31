@@ -49,6 +49,8 @@ describe('changeWords', () => {
     scenario.allocations[0] = { ...a, fte: a.fte + 0.5 };
     const [change] = threeWayDiff(base, scenario, base).changes;
     const person = base.resources.find((r) => r.id === a.resourceId)!;
-    expect(changeWords(change!, nameIndex(scenario, base, base)).what).toContain(person.name);
+    const what = changeWords(change!, nameIndex(scenario, base, base)).what;
+    expect(what).toContain(person.name);
+    expect(what).toMatch(/· [A-Z][a-z]{2} \d{2} W\d$/);
   });
 });

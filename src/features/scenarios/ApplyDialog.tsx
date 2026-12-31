@@ -25,7 +25,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Button, Modal, useToast } from '@/components/ui';
 import { PAGE_LABEL, type PageGrants } from '@/domain/pages';
 import { formatMoney, formatSignedMoney } from '@/lib/format';
-import { onPersistenceEvent, saveNow, storeRevision } from '@/state/persistence';
+import { onPersistenceEvent, storeRevision } from '@/state/persistence';
 import { useStore } from '@/state/store';
 import type { AppState } from '@/domain/types';
 import { changeWords, nameIndex } from './changeWords';
@@ -153,6 +153,13 @@ export function ApplyDialog({ open, scenario, grants, onClose, onApplied }: Appl
   const picked = plan.diff.conflicts.filter((c) => useScenario.has(c.id)).length;
   const writes = clean + picked;
   const projectEffect = new Map(plan.effect.projects.map((p) => [p.projectId, p.cost.delta]));
+  // Projects the apply does not edit but reprices (src/engine/cost.ts prices
+  // estimates in project order against each quarter's baseline budget). Named,
+  // so every euro in the effect above has a line it belongs to.
+  const editedProjects = new Set(groups.map((g) => g.projectId).filter((id) => id !== null));
+  const repriced = plan.effect.projects.filter(
+    (p) => !editedProjects.has(p.projectId) && Math.abs(p.cost.delta) >= 0.005,
+  );
   const blocked =
     plan.noop ||
     plan.refusedPages.length > 0 ||
@@ -184,9 +191,10 @@ export function ApplyDialog({ open, scenario, grants, onClose, onApplied }: Appl
       return;
     }
     setFrozen(live);
-    const saved = awaitLiveSave(before);
-    saveNow();
-    const result = await saved;
+    // The ordinary autosave sends it. Not `saveNow()`: that does not cancel the
+    // pending debounce, so the same plan would be PUT twice and the revision
+    // recorded below would be the first of two.
+    const result = await awaitLiveSave(before);
     if (!result.ok) {
       setPhase({
         kind: 'failed',
@@ -241,7 +249,11 @@ export function ApplyDialog({ open, scenario, grants, onClose, onApplied }: Appl
           <Banner
             type="critical"
             title={`You can view but not edit ${plan.refusedPages.map((p) => PAGE_LABEL[p]).join(' and ')}`}
-            detail="This apply changes that page, so the live save would be refused. Ask an administrator for Edit there, or untick the conflicts that touch it."
+            detail={
+              conflicts > 0
+                ? 'This apply changes that page, so the live save would be refused. Ask an administrator for Edit there, or untick the conflicts that touch it.'
+                : 'This apply changes that page, so the live save would be refused. Ask an administrator for Edit there.'
+            }
           />
         ) : null}
         {plan.problems.length > 0 ? (
@@ -266,6 +278,14 @@ export function ApplyDialog({ open, scenario, grants, onClose, onApplied }: Appl
               <Effect label="Contracted" d={plan.effect.totals.officialContracted} />
               <Effect label="Net pipeline" d={plan.effect.totals.officialNetPipeline} />
             </dl>
+            {repriced.length > 0 ? (
+              <p className="sc-pages">
+                It also reprices {repriced.length} project{repriced.length === 1 ? '' : 's'} it does
+                not edit, because estimates are priced in project order against each quarter&rsquo;s
+                baseline budget:{' '}
+                {repriced.map((p) => `${p.name} ${formatSignedMoney(p.cost.delta)}`).join(', ')}.
+              </p>
+            ) : null}
             <p className="sc-pages">
               Saves to {plan.pages.map((p) => PAGE_LABEL[p]).join(', ')}, checked against your
               access there.
