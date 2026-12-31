@@ -73,6 +73,8 @@ import { useElementWidth } from '../hooks/useElementWidth';
 import { useJsonGet } from '../hooks/useJsonGet';
 import { useViewportWidth } from '../hooks/useViewportWidth';
 import { ItemDrawer } from '../panel/ItemDrawer';
+import { refocusAfterDowngrade } from './downgradeFocus';
+import { linkRowHover } from './rowHover';
 import { useColumnsMenu } from '../table/useColumnsMenu';
 import { TablePane } from '../table/TablePane';
 import { ShortcutsDialog } from '../ui/ShortcutsDialog';
@@ -257,6 +259,20 @@ export function BoardFrame({ boardId }: { boardId: string }) {
     },
     [measureScroller],
   );
+  // Row hover lights the row in both panes (delegated; rowHover.ts).
+  useEffect(() => {
+    const el = scroller.current;
+    return el ? linkRowHover(el) : undefined;
+  }, []);
+  // A downgrade removes edit controls at once; one of them may have had focus.
+  const wasEditing = useRef(canEdit);
+  useEffect(() => {
+    const was = wasEditing.current;
+    wasEditing.current = canEdit;
+    if (was && !canEdit && scroller.current) {
+      refocusAfterDowngrade(scroller.current, api.getState().focusedId);
+    }
+  }, [canEdit, api]);
   const apiRef = useRef<GanttApi | null>(null);
   const toolbarRef = useRef<ToolbarHandle>(null);
 
@@ -288,6 +304,12 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   // -- dialogs and drawer -------------------------------------------------------
   const [dialog, setDialog] = useState<Dialog>(null);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  // No toast behind the modal drawer (design.md §6.1): they queue until it closes.
+  const drawerOpen = openRow !== null;
+  useEffect(() => {
+    toasts.setHeld(drawerOpen);
+    return () => toasts.setHeld(false);
+  }, [toasts, drawerOpen]);
 
   const quotes = useJsonGet<TlQuotation[]>(
     access.cockpit && isWriter ? '/api/timelines/quotations?q=' : null,

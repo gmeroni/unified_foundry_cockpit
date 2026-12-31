@@ -10,6 +10,8 @@ import type { ContextMenuItem } from '../ui/ContextMenu';
 export interface RowMenuActions {
   open(): void;
   rename(): void;
+  /** Groups only: opens the colour list in place of this menu. */
+  changeColour(): void;
   addBelow(): void;
   addInside(): void;
   duplicate(): void;
@@ -49,6 +51,7 @@ export function rowMenuItems(
     return [
       item('open', 'Open details', a.open),
       item('rename', 'Rename', a.rename, { hint: 'F2' }),
+      item('colour', 'Change colour\u2026', a.changeColour),
       sep('s1'),
       item('add-inside', 'Add item', a.addInside),
       item('duplicate', 'Duplicate group', a.duplicate, { hint: 'Ctrl+D' }),

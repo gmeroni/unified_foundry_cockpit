@@ -31,6 +31,12 @@ export interface PersonPickerProps {
   /** Open on mount (the grid opens the editor on Enter). */
   defaultOpen?: boolean;
   onClosed?(): void;
+  /**
+   * A person the list leaves out: the co-owner picker passes the owner, who
+   * cannot also be their own co-owner (backlog, "Smaller gaps"). The current
+   * value still shows on the trigger even if it is this person.
+   */
+  exclude?: string | null;
 }
 
 function emptyLabel(label: string): string {
@@ -78,8 +84,16 @@ export function PersonPicker({
   disabled = false,
   defaultOpen = false,
   onClosed,
+  exclude = null,
 }: PersonPickerProps) {
   const people = useWorkspace((s) => s.people);
+  const listed = useMemo(
+    () =>
+      exclude && people.has(exclude)
+        ? new Map([...people].filter(([id]) => id !== exclude))
+        : people,
+    [people, exclude],
+  );
   const areas = useWorkspace((s) => s.areas);
   const wsStatus = useWorkspace((s) => s.status);
   const [open, setOpen] = useState(defaultOpen);
@@ -154,7 +168,7 @@ export function PersonPicker({
                 onChange(id);
                 close();
               }}
-              people={people}
+              people={listed}
               areas={areas}
             />
           ) : (

@@ -472,6 +472,35 @@ export function buildBulkSet(
   return editRows(ctx, ids, fields, true);
 }
 
+/**
+ * Bulk "Add tag" (selection bar): each row keeps its tags and gains the new ones,
+ * case-insensitively deduplicated, in one undo step. `bulkSet` cannot do this: it
+ * writes one value to every row, which would replace tags.
+ */
+export function buildAddTags(
+  ctx: OpsContext,
+  ids: readonly string[],
+  tags: readonly string[],
+): BuildResult {
+  if (ids.length === 0) return refuse('Select at least one row.');
+  const add = normaliseTags(tags);
+  if (add.length === 0) return refuse('Type a tag to add.');
+  const b = newBuilder(ctx);
+  const seen = new Set<string>();
+  for (const id of ids) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const row = ctx.state.rows.get(id);
+    if (!row) continue;
+    const { patch } = computeRowPatch(envOf(ctx, id), row, ctx.tree.isLeaf(id), {
+      tags: normaliseTags([...row.tags, ...add]),
+    });
+    const op = rowUpdateOp(row, patch);
+    if (op) b.push(op);
+  }
+  return finish(b);
+}
+
 export function buildSetDates(
   ctx: OpsContext,
   rowId: string,

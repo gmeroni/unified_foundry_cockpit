@@ -73,6 +73,7 @@ import { presenceByRow } from '../board/presence';
 import { ColumnFilterMenu } from '../ui/ColumnFilterMenu';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { ContextMenuItem } from '../ui/ContextMenu';
+import { DEFAULT_GROUP_COLOUR, GROUP_COLOURS } from '../ui/groupColours';
 import type { PopupAnchor } from '../ui/Popup';
 import { toggleAllGroups } from './collapse';
 import {
@@ -180,9 +181,11 @@ export function TablePane({
   const [filterMenu, setFilterMenu] = useState<{ col: ColumnKey; anchor: HTMLElement } | null>(
     null,
   );
-  const [rowMenu, setRowMenu] = useState<{ anchor: PopupAnchor; items: ContextMenuItem[] } | null>(
-    null,
-  );
+  const [rowMenu, setRowMenu] = useState<{
+    anchor: PopupAnchor;
+    items: ContextMenuItem[];
+    label?: string;
+  } | null>(null);
   const [confirm, setConfirm] = useState<{ ids: string[]; name: string; count: number } | null>(
     null,
   );
@@ -535,6 +538,36 @@ export function TablePane({
     if (items) setRowMenu({ anchor, items });
   };
 
+  /**
+   * "Change colour…" on a group's row menu (backlog, "Smaller gaps"): the row
+   * menu gives way to the eight colours at the same spot, the current one
+   * marked, each with its swatch. Picking one is one undoable field edit.
+   */
+  const openColourMenu = (rowId: string): void => {
+    const e = rowEntry(rowId);
+    if (!e || !rowMenu) return;
+    const current = e.row.color ?? DEFAULT_GROUP_COLOUR;
+    setRowMenu({
+      anchor: rowMenu.anchor,
+      label: 'Group colour',
+      items: GROUP_COLOURS.map(([token, name]) => ({
+        kind: 'item',
+        key: token,
+        label: name,
+        hint: token === current ? 'Current' : undefined,
+        icon: (
+          <span
+            className="tl-swatch"
+            style={{ '--tl-swatch': `var(--${token})` } as CSSProperties}
+          />
+        ),
+        onSelect: () => {
+          if (token !== e.row.color) report(api.getState().updateField(rowId, 'color', token));
+        },
+      })),
+    });
+  };
+
   const menuItemsFor = (rowId: string): ContextMenuItem[] | null => {
     const e = rowEntry(rowId);
     if (!e) return null;
@@ -547,6 +580,7 @@ export function TablePane({
       {
         open: () => onOpenItem(rowId),
         rename: () => startEdit(rowId, 'name', null),
+        changeColour: () => openColourMenu(rowId),
         addBelow: () => addAndEdit({ parentId: row.parentId, level: row.level, afterId: row.id }),
         addInside: () => addAndEdit({ parentId: row.id, level: (row.level + 1) as 2 | 3 }),
         duplicate: () => report(s().duplicateRows(ids)),
@@ -1058,9 +1092,10 @@ export function TablePane({
       ) : null}
       {rowMenu ? (
         <ContextMenu
+          key={rowMenu.label ?? 'row'}
           anchor={rowMenu.anchor}
           items={rowMenu.items}
-          label="Row menu"
+          label={rowMenu.label ?? 'Row menu'}
           onClose={() => setRowMenu(null)}
         />
       ) : null}
