@@ -190,6 +190,16 @@ export interface DbSow {
   end_date: string | null;
 }
 
+export interface DbStateWriteLog {
+  id: number;
+  written_at: string;
+  revision: number;
+  basis: number | null;
+  actor_sub: string | null;
+  units: unknown | null;
+  exact: boolean;
+}
+
 export interface DbTlArea {
   id: string;
   name: string;
@@ -410,6 +420,7 @@ export interface TableRows {
   skill_profile: DbSkillProfile;
   source_import: DbSourceImport;
   sow: DbSow;
+  state_write_log: DbStateWriteLog;
   tl_area: DbTlArea;
   tl_baseline: DbTlBaseline;
   tl_baseline_row: DbTlBaselineRow;
