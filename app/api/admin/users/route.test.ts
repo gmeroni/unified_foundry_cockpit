@@ -204,6 +204,27 @@ describe('an admin gets through to the handler', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
+  it('refuses an oversized body with 413, declared or streamed, and never opens the store', async () => {
+    access.mockResolvedValue({ status: 'signed-in', user: ADMIN });
+    const big = `{"sub":"${'x'.repeat(5000)}"}`;
+    expect((await PATCH(req('PATCH', big))).status).toBe(413);
+    expect((await DELETE(req('DELETE', big))).status).toBe(413);
+    // No Content-Length: a streamed body is counted as it arrives.
+    const chunks = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < 5; i += 1) controller.enqueue(new Uint8Array(1024).fill(120));
+        controller.close();
+      },
+    });
+    const streamed = new NextRequest('https://cockpit.test/api/admin/users', {
+      method: 'PATCH',
+      body: chunks,
+      duplex: 'half',
+    } as ConstructorParameters<typeof NextRequest>[1]);
+    expect((await PATCH(streamed)).status).toBe(413);
+    expect(store).not.toHaveBeenCalled();
+  });
+
   it('answers 400 for a DELETE with no body rather than throwing', async () => {
     access.mockResolvedValue({ status: 'signed-in', user: ADMIN });
     const response = await DELETE(req('DELETE'));

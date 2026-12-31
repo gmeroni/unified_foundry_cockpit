@@ -42,6 +42,8 @@ import { Button, EmptyState, SectionCaption, SectionHead, Select } from '@/compo
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
 import { RosterExportButton } from './RosterExportButton';
+import { ExportCsvButton } from '@/components/ExportCsvButton';
+import { capacityCsvRows } from './capacityCsv';
 import { OrphanBanner } from './OrphanBanner';
 import { SkillRail } from './SkillRail';
 import { areaOptions } from '@/derive/areaSections';
@@ -239,6 +241,15 @@ export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
 
             {/* In both states: an empty quarter still exports, header only (RQ-0012). */}
             <RosterExportButton quarter={selectedQuarter} />
+            {!model.empty && (
+              <ExportCsvButton
+                view="Capacity"
+                quarter={selectedQuarter}
+                label="Weekly grid CSV"
+                getRows={() => capacityCsvRows(model)}
+                title={`Download the ${selectedQuarter} weekly FTE grid as a CSV`}
+              />
+            )}
 
             {!model.empty ? (
               <span className="capacity__count num">

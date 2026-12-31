@@ -235,6 +235,14 @@ export interface EnsureOptions {
  * un-revoke anybody. "Checked at row creation" is a property of the statement,
  * not of a comment: db/roles.test.ts demotes the bootstrap identity, signs it
  * in again, and asserts it stays demoted.
+ *
+ * AND ONLY WHILE THAT TENANT HAS NO ADMIN ROW AT ALL. Deleting a row is the one
+ * act after which the INSERT branch runs again, and deleting an Auth0 user
+ * does not end this app's own session cookie. So without this condition, an
+ * admin who deleted the bootstrap identity would see it re-inserted as an
+ * admin on that person's next request. The bootstrap exists to make the FIRST
+ * admin; once its key space holds an admin row, revoked or not, it has done
+ * that, and a re-created row is `pending` like anyone else's.
  */
 export async function ensureAppUser(
   db: Queryable,
@@ -247,13 +255,20 @@ export async function ensureAppUser(
     options.bootstrapSub === undefined ? bootstrapSubFromEnv() : options.bootstrapSub;
   const initialRole: Role = bootstrapSub !== null && bootstrapSub === sub ? 'admin' : DEFAULT_ROLE;
 
+  // `$3` is 'admin' only for the bootstrap identity, and even then only while
+  // its key space holds no admin row at all, revoked ones included. See the
+  // docblock: the row of a deleted bootstrap admin must not come back as admin.
   const rows = await db.query<AppUserRow>(
     `INSERT INTO app_user (sub, email, role, created_at, updated_at, updated_by, last_seen_at, revoked_at)
-          VALUES ($1, $2, $3, $4, $4, NULL, $4, NULL)
+          VALUES ($1, $2,
+                  CASE WHEN $3 = 'admin' AND NOT EXISTS (
+                         SELECT 1 FROM app_user WHERE role = 'admin' AND ${KEY_SPACE_SQL} = $5
+                       ) THEN 'admin' ELSE '${DEFAULT_ROLE}' END,
+                  $4, $4, NULL, $4, NULL)
      ON CONFLICT (sub) DO UPDATE SET email = COALESCE(EXCLUDED.email, app_user.email),
                                      last_seen_at = EXCLUDED.last_seen_at
        RETURNING ${COLUMNS}`,
-    [sub, email, initialRole, now],
+    [sub, email, initialRole, now, keySpaceOf(sub)],
   );
   const row = rows[0];
   if (row === undefined) {
@@ -296,6 +311,31 @@ export type AdminChange =
   | { readonly ok: false; readonly reason: 'last-admin' };
 
 /**
+ * Which tenant's key space an `app_user` key belongs to: `''` for a bare Auth0
+ * `sub` (production), the tenant hostname for a namespaced preview key.
+ *
+ * server/auth/identity.ts mints the keys and argues why the two spaces cannot
+ * meet: nothing before the first `|` of a real `sub` contains a dot, and a
+ * namespaced key always starts with a hostname, which always does. That module
+ * imports from server code; this one is the database layer, so the rule is
+ * restated here as a pure function of the key, with no environment read.
+ *
+ * WHY THE ADMIN RULES NEED IT. Production and Preview share this table, so
+ * "the last administrator" has to mean the last one who can sign in to the
+ * SAME deployment. Counting a preview tenant's admin would let production
+ * demote its own last admin, and the other way round.
+ * `KEY_SPACE_SQL` below is the same rule in SQL; db/roles.test.ts holds the two
+ * to the same table of cases.
+ */
+export function keySpaceOf(key: string): string {
+  const head = key.split('|', 1)[0] ?? '';
+  return head.includes('.') ? head : '';
+}
+
+/** `keySpaceOf(sub)`, as a SQL expression over `app_user.sub`. */
+const KEY_SPACE_SQL = `CASE WHEN strpos(split_part(sub, '|', 1), '.') > 0 THEN split_part(sub, '|', 1) ELSE '' END`;
+
+/**
  * How many identities can still administer this deployment.
  *
  * REVOKED ADMINS DO NOT COUNT, and that is the whole reason this is not
@@ -310,23 +350,33 @@ export type AdminChange =
  * Selecting the admin rows locks them, so the second transaction blocks until
  * the first commits and then re-reads a count of 1. The caller must be inside
  * `transact`; `countAdminsForUpdate` is not exported for casual use.
+ *
+ * COUNTED PER KEY SPACE, LOCKED ACROSS ALL OF THEM. Only the target's tenant
+ * counts (`keySpaceOf`), but every usable admin row is locked, so the queue
+ * the paragraph above relies on is still one queue.
  */
-async function countAdminsForUpdate(tx: Queryable): Promise<number> {
+async function countAdminsForUpdate(tx: Queryable, space: string): Promise<number> {
   const rows = await tx.query<{ sub: string }>(
     `SELECT sub FROM app_user WHERE role = 'admin' AND revoked_at IS NULL FOR UPDATE`,
   );
-  return rows.length;
+  return rows.filter((row) => keySpaceOf(row.sub) === space).length;
 }
 
 /**
  * How many identities can still administer this deployment. Read-only.
  *
- * The unlocked read, for display and for tests. Every DECISION uses the locking
- * one above, inside a transaction.
+ * The unlocked read, for display, for the delete pre-flight and for tests.
+ * Every DECISION uses the locking one above, inside a transaction. Without
+ * `space` it counts every tenant's admins (`npm run role list`'s total); with
+ * one, only the admins of that key space (`keySpaceOf`).
  */
-export async function countAdmins(db: Queryable): Promise<number> {
+export async function countAdmins(db: Queryable, space?: string): Promise<number> {
   const rows = await db.query<{ n: string | number }>(
-    `SELECT count(*) AS n FROM app_user WHERE role = 'admin' AND revoked_at IS NULL`,
+    space === undefined
+      ? `SELECT count(*) AS n FROM app_user WHERE role = 'admin' AND revoked_at IS NULL`
+      : `SELECT count(*) AS n FROM app_user
+          WHERE role = 'admin' AND revoked_at IS NULL AND ${KEY_SPACE_SQL} = $1`,
+    space === undefined ? [] : [space],
   );
   // `count(*)` is `bigint`, which node-postgres returns as a STRING to avoid
   // losing precision past 2^53 and PGlite returns as a number. Both, because
@@ -380,7 +430,7 @@ export async function setAppUserRole(
 ): Promise<AdminChange> {
   if (!isRole(role)) throw new Error('not a role');
   return db.transact(async (tx) => {
-    const admins = await countAdminsForUpdate(tx);
+    const admins = await countAdminsForUpdate(tx, keySpaceOf(sub));
     const before = await readAppUser(tx, sub);
     if (before === null) return { ok: false, reason: 'no-such-user' };
     if (wouldRemoveLastAdmin(before, { role, revokedAt: before.revokedAt }, admins)) {
@@ -423,7 +473,7 @@ export async function setAppUserRevoked(
   now: string = new Date().toISOString(),
 ): Promise<AdminChange> {
   return db.transact(async (tx) => {
-    const admins = await countAdminsForUpdate(tx);
+    const admins = await countAdminsForUpdate(tx, keySpaceOf(sub));
     const before = await readAppUser(tx, sub);
     if (before === null) return { ok: false, reason: 'no-such-user' };
     const revokedAt = revoked ? now : null;
@@ -461,7 +511,7 @@ export async function deleteAppUser(
   now: string = new Date().toISOString(),
 ): Promise<AdminChange> {
   return db.transact(async (tx) => {
-    const admins = await countAdminsForUpdate(tx);
+    const admins = await countAdminsForUpdate(tx, keySpaceOf(sub));
     const before = await readAppUser(tx, sub);
     if (before === null) return { ok: false, reason: 'no-such-user' };
     // Deleting is "after" with no role at all. `pending` is the weakest thing
