@@ -102,6 +102,13 @@ chart series or a swatch is a non-text graphic owing **3:1** and takes the
 using a fill for a label fails AA. They are different tokens because they are
 different jobs.
 
+The set exists: `--fill-deficit`, `--fill-surplus`, `--fill-warn` and
+`--fill-surplus-on-brand`, worn by the meter segments, spark lines, banner and
+toast rules and the roadmap's cut rule, and held to 3:1 against surface, page
+and the meter track by `src/styles/fillContrast.node.test.ts`. The heat ramp
+deliberately stays on the inks: a heat cell is a ground under a 4.5:1 figure,
+not a graphic owing 3:1, and its steps are capped by the text it carries.
+
 One qualifier, learned by rendering: this is true of a **multi-series chart**
 and false of a **single-semantic meter or background tint**, where the deeper
 ink is both legible and the only thing separating the product language from the
