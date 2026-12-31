@@ -15,7 +15,15 @@
  */
 
 import { STORAGE_STATE } from './auth';
-import { applyTlOps, createTlBoard, expect, test, timelinesApi, workday } from './fixtures';
+import {
+  applyTlOps,
+  createTlBoard,
+  expect,
+  readTlBoard,
+  test,
+  timelinesApi,
+  workday,
+} from './fixtures';
 import { TIMELINES_URL } from './routes';
 import type { TlBoardOp } from '../src/domain/timelines';
 
@@ -53,32 +61,40 @@ test('a large board windows its rows and keeps keyboard reach and print', async 
   }
   await applyTlOps(api, boardId, ops);
 
-  await page.goto(`${TIMELINES_URL}/${boardId}`);
-  const grid = page.getByRole('treegrid', { name: `${name} rows` });
-  await expect(grid).toBeVisible();
-  const rowCount = Number(await grid.getAttribute('aria-rowcount'));
-  const entries = rowCount - 1; // the header is row 1
-  expect(entries, 'entries, so the board windows').toBeGreaterThan(130);
+  // Boards outlive a test (pristineStore resets the cockpit snapshot, not
+  // Timelines), so archive this one: 130 rows on the home list and in Portfolio
+  // would slow every board-list test that runs after it in this worker.
+  try {
+    await page.goto(`${TIMELINES_URL}/${boardId}`);
+    const grid = page.getByRole('treegrid', { name: `${name} rows` });
+    await expect(grid).toBeVisible();
+    const rowCount = Number(await grid.getAttribute('aria-rowcount'));
+    const entries = rowCount - 1; // the header is row 1
+    expect(entries, 'entries, so the board windows').toBeGreaterThan(130);
 
-  const rows = grid.locator('.tl-tbody [role=row]');
-  await expect(rows.first()).toBeVisible();
-  expect(await rows.count(), 'rows rendered in the window').toBeLessThan(entries);
-  await expect(rows.first()).toHaveAttribute('aria-rowindex', '2');
+    const rows = grid.locator('.tl-tbody [role=row]');
+    await expect(rows.first()).toBeVisible();
+    expect(await rows.count(), 'rows rendered in the window').toBeLessThan(entries);
+    await expect(rows.first()).toHaveAttribute('aria-rowindex', '2');
 
-  // Ctrl+End from the first row lands on the board's last stop, the add-group row.
-  await grid.getByRole('gridcell').filter({ hasText: 'Group 1' }).first().click();
-  await page.keyboard.press('Control+End');
-  await expect(page.getByRole('button', { name: 'Add group' })).toBeFocused();
-  await expect(rows.last()).toHaveAttribute('aria-rowindex', String(rowCount));
+    // Ctrl+End from the first row lands on the board's last stop, the add-group row.
+    await grid.getByRole('gridcell').filter({ hasText: 'Group 1' }).first().click();
+    await page.keyboard.press('Control+End');
+    await expect(page.getByRole('button', { name: 'Add group' })).toBeFocused();
+    await expect(rows.last()).toHaveAttribute('aria-rowindex', String(rowCount));
 
-  // Print renders every entry; afterprint returns to the window. A string, not a
-  // function: e2e/ compiles under tsconfig.node.json, which has no DOM lib.
-  const printed = await page.evaluate<number>(`(() => {
-    window.dispatchEvent(new Event('beforeprint'));
-    const n = document.querySelectorAll('.tl-tbody [role=row]').length;
-    window.dispatchEvent(new Event('afterprint'));
-    return n;
-  })()`);
-  expect(printed).toBe(entries);
-  await expect.poll(() => rows.count()).toBeLessThan(entries);
+    // Print renders every entry; afterprint returns to the window. A string, not a
+    // function: e2e/ compiles under tsconfig.node.json, which has no DOM lib.
+    const printed = await page.evaluate<number>(`(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+      const n = document.querySelectorAll('.tl-tbody [role=row]').length;
+      window.dispatchEvent(new Event('afterprint'));
+      return n;
+    })()`);
+    expect(printed).toBe(entries);
+    await expect.poll(() => rows.count()).toBeLessThan(entries);
+  } finally {
+    const { rev } = await readTlBoard(api, boardId);
+    await applyTlOps(api, boardId, [{ kind: 'board.archive' }], rev);
+  }
 });
