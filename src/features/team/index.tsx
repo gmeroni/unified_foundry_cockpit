@@ -73,6 +73,8 @@ import { useSelectedQuarter } from '@/state/quarter';
 import { CockpitGapBody } from '@/features/team/gap';
 import { useCockpitModel } from '@/features/team/gap/useCockpitModel';
 import { TOLERANCE } from '@/features/team/gap/cockpitModel';
+import { PrintButton } from '@/components/PrintButton';
+import { ViewActions } from '@/components/ViewActions';
 import { TeamHero } from './TeamHero';
 import { TEAM_VIEWS, parseTeamView, type TeamView } from './teamView';
 
@@ -160,6 +162,11 @@ export function Team() {
           value={view}
           onChange={(v) => setView(parseTeamView(v))}
         />
+        {view === 'gap' && (
+          <ViewActions printScale={60}>
+            <PrintButton view="Capacity gap" quarter={cockpit.quarterKey} />
+          </ViewActions>
+        )}
       </div>
 
       {capacity.orphans ? (

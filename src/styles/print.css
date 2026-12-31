@@ -17,3 +17,120 @@
     display: none;
   }
 }
+
+/*
+ * THE PRINT SHEET (Contract and Capacity gap: the two views with a Print action).
+ *
+ * A one-page summary, not a screenshot: the nav, the skip link, the toasts, the
+ * view switch and every control are out; `.print-hide` marks the blocks a view
+ * leaves off paper (the Work Order ledger and exposure rail on Contract, the
+ * shortfall rail on the gap view); the rest is laid out in one column at A4
+ * landscape. All of it is Baseline widely available: @page size and margin,
+ * break-inside, print-color-adjust (with the -webkit- spelling Chromium and
+ * Safari still ship), grid and `zoom`-free layout. Nothing here is gated by
+ * @supports.
+ *
+ * The timelines board has its own print rules (timelines.css) and its own
+ * header; these selectors never match inside `.tl-root`.
+ */
+@page {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff;
+    color: #000;
+    /* app.css gives body min-height: 100dvh: on paper that is a page of padding after the content. */
+    min-height: 0;
+    block-size: auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .skip-link,
+  .topnav,
+  .ui-toast__region,
+  .view-actions,
+  .team-head .seg-switch,
+  .print-hide,
+  .shell button,
+  .hero__actions {
+    display: none !important;
+  }
+
+  .shell,
+  .shell__content {
+    display: block;
+    padding: 0;
+    margin: 0;
+    max-inline-size: none;
+    inline-size: auto;
+    block-size: auto;
+    min-block-size: 0;
+    overflow: visible;
+  }
+
+  /* One A4-landscape page is ~1050 css px wide; the screen layout is built for 1400+. Zoom lays the
+     view out at 1050 / zoom px and shrinks it to fit, so a ledger prints at 60-72% rather than reflowed
+     into a column that wraps. `zoom` is standard CSS and Baseline since 2024. */
+  .shell__content:has(.view-actions--scale-72) {
+    zoom: 0.72;
+  }
+
+  .shell__content:has(.view-actions--scale-55) {
+    zoom: 0.55;
+  }
+
+  .shell__content:has(.view-actions--scale-60) {
+    zoom: 0.6;
+  }
+
+  /* The screen rhythm between blocks (~40px) is airy; on one page it is the difference between fitting and not. */
+  .shell__content > * {
+    margin-block-start: var(--sp-2) !important;
+  }
+
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--sp-3);
+  }
+
+  .page-inset {
+    padding-inline: 0;
+  }
+
+  /* The hero keeps its claim and figures; the lede, the call to action and the mesh are screen furniture. */
+  .hero {
+    background: none;
+    box-shadow: none;
+  }
+
+  .hero__lede,
+  .hero__cta {
+    display: none;
+  }
+
+  /* Whole blocks stay whole: a ledger does not split across the one page. */
+  .band,
+  .card,
+  .panel,
+  table,
+  figure {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* The Capacity gap view's Print button lives in the page head, which is already inset. */
+.team-head .view-actions {
+  padding-inline: 0;
+  padding-block: 0;
+}
