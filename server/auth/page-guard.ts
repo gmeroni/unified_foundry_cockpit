@@ -18,18 +18,18 @@ import { timelinesPageAccess } from './module-guard.ts';
 import { grantsOf, refusal, requirePage } from './page-access.ts';
 
 /** The cockpit render's grants: one read however many components ask. */
-export const cockpitPageGrants = cache(
-  async (): Promise<PageGrants> => grantsOf(await cockpitPageAccess(), openStore),
+export const cockpitPageGrants = cache(async (): Promise<PageGrants> =>
+  grantsOf(await cockpitPageAccess(), openStore),
 );
 
 /** The admin panel render's grants: to tell a person with pages from one waiting. */
-export const adminPageGrants = cache(
-  async (): Promise<PageGrants> => grantsOf(await adminPageAccess(), openStore),
+export const adminPageGrants = cache(async (): Promise<PageGrants> =>
+  grantsOf(await adminPageAccess(), openStore),
 );
 
 /** The Timelines render's grants. */
-export const timelinesPageGrants = cache(
-  async (): Promise<PageGrants> => grantsOf(await timelinesPageAccess(), openStore),
+export const timelinesPageGrants = cache(async (): Promise<PageGrants> =>
+  grantsOf(await timelinesPageAccess(), openStore),
 );
 
 export type GrantsGate =

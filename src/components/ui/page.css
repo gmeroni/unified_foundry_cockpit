@@ -719,6 +719,18 @@
   border-bottom: var(--keyline);
 }
 
+/* TWO SOFT BANDS IN A ROW SHARE ONE HAIRLINE. Each draws a rule above and
+   below, and the rhythm rule at the top of this file adds a margin between
+   siblings, so two bands in a row showed two rules thirty pixels apart with
+   nothing between them (Contract: funding over year, then year over the
+   ledger). The lower band gives up its top rule and its top margin, and the
+   upper band's bottom rule is the one line between them. (0,2,0) like the
+   rhythm rule, and later in this file, so it wins on order within one sheet. */
+.band--soft + .band--soft {
+  margin-top: 0;
+  border-top: 0;
+}
+
 /* A full-width slot above the two columns. Both the capacity and the contract
    mockups put a Banner here — a fact about the whole screen does not belong in
    a column that is half of an argument. */

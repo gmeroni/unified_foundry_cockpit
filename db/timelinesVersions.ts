@@ -611,7 +611,7 @@ export function diffToOps(current: DiffCurrent, target: TlVersionPayload): TlBoa
       const s = sim.rows.get(t.id);
       return s === undefined || !s.live || !samePlacement(placementOf(s.row), placementOf(t));
     });
-  for (let progress = true; progress; ) {
+  for (let progress = true; progress;) {
     progress = false;
     for (const t of pending()) {
       const s = sim.rows.get(t.id);

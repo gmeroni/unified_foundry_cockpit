@@ -585,8 +585,7 @@ export function adoptBootSnapshot(boot: LoadedSnapshot): void {
  * heard of them.
  */
 export type LoadedSnapshot =
-  | { status: 'data'; data: AppState; revision: number }
-  | { status: 'empty'; revision: number };
+  { status: 'data'; data: AppState; revision: number } | { status: 'empty'; revision: number };
 
 let needsInitialSnapshot = false;
 
