@@ -49,6 +49,7 @@
 // `node db/api.ts`, and app/api/state/route.ts is four one-line exports over
 // this file rather than a shim anyone has to trust separately.
 
+import { readCappedText } from './cappedBody.ts';
 import { isLockUnavailableError } from './locks.ts';
 import { failureReference } from './reference.ts';
 import {
@@ -137,19 +138,8 @@ function ifMatch(request: Request): number | undefined {
   return Number.isInteger(n) && n >= 0 ? n : undefined;
 }
 
-/**
- * The request body as UTF-8, with the same size guard the stream reader had.
- *
- * `Content-Length` is the only cheap way to refuse an oversized body before
- * buffering it; a chunked request has none, and then the platform's own limit is
- * what stops it. Throwing rather than answering 413 keeps the outcome identical
- * to the connect version, which let the error reach the one catch below.
- */
-async function readBody(request: Request): Promise<string> {
-  const declared = Number(request.headers.get('content-length') ?? Number.NaN);
-  if (Number.isFinite(declared) && declared > MAX_BODY) throw new Error('request body too large');
-  return request.text();
-}
+/** What a body past `MAX_BODY` is told: 413, before anything is parsed. */
+const TOO_LARGE_ERROR = 'The request body is too large. Nothing was saved.';
 
 /**
  * SQLSTATE classes whose message describes THE CLIENT'S OWN PAYLOAD.
@@ -397,7 +387,11 @@ async function handle(
     // the body was by trying to write it. db/wire.ts's header has the three
     // shapes that produced and why none of them is an acceptable answer to an
     // internet-facing endpoint.
-    const parsed = parseSnapshot(await readBody(request));
+    // Capped while it is read (db/cappedBody.ts), so a chunked body with no
+    // `Content-Length` is bounded too, and the answer is a 413, not a 500.
+    const body = await readCappedText(request, MAX_BODY);
+    if (!body.ok) return jsonResponse(413, { error: TOO_LARGE_ERROR }, revision);
+    const parsed = parseSnapshot(body.text);
     if (!parsed.ok) {
       // The hoisted revision, not a fresh read: nothing has been written, so it
       // is still current, and this path exists to fail before touching the
@@ -438,7 +432,7 @@ async function handle(
     if (writeScope !== undefined && !editsEverySnapshotPage(writeScope)) {
       if (stored === undefined || units === null) {
         return scopeRefusal(
-          'Creating the dataset needs edit access on every Financials page. Nothing was saved.',
+          'Creating the dataset needs edit access on every Financials page and on Delivery Monitor. Nothing was saved.',
           revision,
         );
       }

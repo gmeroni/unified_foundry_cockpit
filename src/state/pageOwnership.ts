@@ -216,9 +216,22 @@ export const SNAPSHOT_OWNERS: readonly PageId[] = [
   'financials_settings',
 ];
 
-/** Edit on every owner: nothing this person sends can be out of scope, so skip the diff. */
+/**
+ * Every page a snapshot difference can name: the owners above, plus Delivery
+ * Monitor, which still owns the plan links a snapshot save writes (`planLinks`
+ * in RULES). Wider than `SNAPSHOT_OWNERS` on purpose: that list answers "may
+ * this person save at all", this one "may the diff be skipped".
+ */
+export const DIFFED_PAGES: readonly PageId[] = [...SNAPSHOT_OWNERS, 'delivery_monitor'];
+
+/**
+ * Edit on every page a difference can name: nothing this person sends can be
+ * out of scope, so skip the diff. Over `DIFFED_PAGES`, not `SNAPSHOT_OWNERS`:
+ * a person with edit on the four Financials owners but not on Delivery Monitor
+ * goes through the diff, which refuses a change to the plan links.
+ */
 export function editsEverySnapshotPage(grants: PageGrants): boolean {
-  return SNAPSHOT_OWNERS.every((p) => pageAtLeast(grants[p], 'edit'));
+  return DIFFED_PAGES.every((p) => pageAtLeast(grants[p], 'edit'));
 }
 
 /** Edit on at least one owner: the least a PUT to /api/state needs to be worth reading. */

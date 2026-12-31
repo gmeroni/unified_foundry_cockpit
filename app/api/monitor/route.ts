@@ -18,6 +18,7 @@
 // against, and "try again shortly" is the honest answer on a store that is
 // being seeded. GET /api/state is what seeds an empty embedded store.
 
+import { readCappedText } from '../../../db/cappedBody.ts';
 import type { NextRequest } from 'next/server';
 import { applyMonitorOpToStore } from '../../../db/monitor.ts';
 import { readMonitorFeed } from '../../../server/monitor.ts';
@@ -70,17 +71,14 @@ export async function POST(request: NextRequest): Promise<Response> {
   const refused = await requireApiPage(access, 'delivery_monitor', 'edit', 'POST /api/monitor');
   if (refused !== null) return refused;
 
-  const declared = Number(request.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-    return json(413, { error: 'The request is larger than a Monitor change can be.' });
-  }
-  const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) {
+  // Counted while it is read, so a chunked body is bounded too.
+  const body = await readCappedText(request, MAX_BODY_BYTES);
+  if (!body.ok) {
     return json(413, { error: 'The request is larger than a Monitor change can be.' });
   }
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(body.text);
   } catch {
     // Not the parser's own message: V8 quotes the offending fragment.
     return json(400, { error: 'body is not valid JSON' });
