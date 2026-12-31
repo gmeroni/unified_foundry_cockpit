@@ -455,11 +455,6 @@ building it.
   _Fix:_ write the queue to
   IndexedDB keyed by board and `opId`, replay on load. The ops are already
   idempotent, so replay is safe.
-- **`(board_id, ado_id)` is unique only in the applier.** The database does not
-  enforce it.
-  _Fix:_ migration `0012` adding a partial unique index
-  `WHERE ado_id IS NOT NULL AND deleted_at IS NULL`, once production data is
-  clean. Migrations are forward-only, so check the live import report first.
 - **Activity coalescing is client-side only.** The server does not coalesce: it keeps one change per
   field per op, and the UI must merge runs of the same actor and row for display.
   Anything reading `tl_change` directly sees the raw volume. _Fix:_ coalesce in the

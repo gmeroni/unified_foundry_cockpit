@@ -679,6 +679,22 @@ describe('row.restore', () => {
     expect(live).not.toContain('subitem-a1');
   });
 
+  it('refuses to restore a row whose DevOps work item another live row has taken since', async () => {
+    const b = await seeded();
+    const link = (id: string, from: number | null, to: number | null): TlBoardOp => ({
+      kind: 'row.update',
+      id,
+      fields: { adoId: { from, to } },
+    });
+    await apply(b, [link('item-aaa', null, 4242)]);
+    await apply(b, [{ kind: 'row.delete', id: 'item-aaa' }]);
+    expect((await apply(b, [link('item-bbb', null, 4242)])).applied).toEqual([0]);
+    const r = await apply(b, [{ kind: 'row.restore', id: 'item-aaa' }]);
+    expect(r.rejected).toEqual([{ opIndex: 0, reason: SAY.restoreAdoTaken(3) }]);
+    const live = (await readBoardPayload(db, b))!.rows.map((x) => x.id);
+    expect(live).not.toContain('item-aaa');
+  });
+
   it('refuses to restore under a parent that is still deleted', async () => {
     const b = await seeded();
     await apply(b, [{ kind: 'row.delete', id: 'subitem-a1' }], { now: '2026-12-18T09:00:00.000Z' });
