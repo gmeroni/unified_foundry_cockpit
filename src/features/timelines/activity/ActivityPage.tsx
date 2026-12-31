@@ -112,7 +112,7 @@ export function ActivityPage({ boardId }: { boardId: string }) {
   const boardName = board.data?.board.name ?? 'Board';
 
   return (
-    <main className="tl-activity" aria-busy={feed.status === 'loading'}>
+    <div className="tl-activity" aria-busy={feed.status === 'loading'}>
       <h1 className="tl-activity__h1">{heading}</h1>
       <a className="tl-activity__back" href={boardHref(boardId, origin)}>
         ← {boardName}
@@ -198,6 +198,6 @@ export function ActivityPage({ boardId }: { boardId: string }) {
           </Button>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }

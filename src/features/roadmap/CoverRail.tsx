@@ -36,7 +36,7 @@ export function CoverRail({ read }: CoverRailProps) {
         </h2>
         <p className="rail__p">{read.railNote}</p>
 
-        <table className="rm-ask num">
+        <table className="rm-ask num" aria-labelledby="rm-rail-h">
           <thead>
             <tr>
               <th scope="col">{read.askScope}</th>

@@ -89,7 +89,7 @@ export function dmy(iso: IsoDate | null): string {
 const tenthsToMd = (t: number | null): string =>
   t === null ? '' : (t / 10).toString().replace('.', ',');
 
-function predecessorText(
+export function predecessorText(
   deps: readonly TlDependency[],
   numOf: ReadonlyMap<string, number>,
 ): string {
@@ -173,7 +173,11 @@ export function boardJson(data: TlBoardExportData, exportedAt: IsoInstant) {
  * else that is not a letter, digit, dot or dash becomes a dash, so the name
  * is safe inside a Content-Disposition header with no encoding.
  */
-export function exportFilename(boardName: string, ext: 'csv' | 'json', date: IsoDate): string {
+export function exportFilename(
+  boardName: string,
+  ext: 'csv' | 'json' | 'xlsx',
+  date: IsoDate,
+): string {
   const slug = boardName
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
