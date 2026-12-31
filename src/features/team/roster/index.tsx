@@ -42,7 +42,6 @@ import { Button, EmptyState, SectionCaption, SectionHead, Select } from '@/compo
 import { WeeklyCapacityGrid } from './WeeklyCapacityGrid';
 import { CopyRosterControl } from './CopyRosterControl';
 import { RosterExportButton } from './RosterExportButton';
-import { OrphanBanner } from './OrphanBanner';
 import { SkillRail } from './SkillRail';
 import { areaOptions } from '@/derive/areaSections';
 import type { CapacityModel } from './capacityModel';
@@ -62,7 +61,7 @@ export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
   const skills = useOrderedSkills();
   const addResource = useStore((s) => s.addResource);
   const addExistingResourceToQuarter = useStore((s) => s.addExistingResourceToQuarter);
-  const { selectedQuarter, availableQuarters, setSelectedQuarter } = useSelectedQuarter();
+  const { selectedQuarter, availableQuarters } = useSelectedQuarter();
   const months = model.months;
   const roster = useQuarterRoster(selectedQuarter);
 
@@ -158,21 +157,9 @@ export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
 
   return (
     <>
-      {/* THE ORPHAN WARNING IS A DIRECT CHILD OF <main>, FULL WIDTH, UNDER THE
-          HERO. It rode `Band`'s `lead` slot while the skill roll-up was a band;
-          with the band gone it needs its own box, and that box needs two things
-          the slot used to supply — the page inset, so its left edge is the
-          hero's and the nav's, and the rhythm, which page.css's
-          `:is(.hero, .band) + :is(.band, .layout, ...)` cannot give a block
-          wedged between the hero and the layout (see `.cap-orphan-slot` in
-          capacity.css). A DIV AND NOT A WRAPPER AROUND THE PAGE: AppShell.css's
-          cap is a direct-child selector, and one child of <main> owning only
-          the banner leaves the layout grid a direct child too. */}
-      {model.orphans ? (
-        <div className="cap-orphan-slot page-inset">
-          <OrphanBanner report={model.orphans} onGoToQuarter={setSelectedQuarter} />
-        </div>
-      ) : null}
+      {/* The orphan warning is rendered by the Team page (features/team/index.tsx),
+          above whichever view is open: the gap view is the landing page, and
+          an orphan cell is missing from its supply too. */}
 
       <div className="layout page-inset capacity-layout">
         <div id={ROSTER_ANCHOR}>

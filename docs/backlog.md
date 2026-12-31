@@ -232,10 +232,11 @@ step is a checklist rather than a debugging session.
   demand but no roster → picks the staffed one instead) and the two that must
   not regress (both → current; neither → demand-only).
 
-  _Not built:_ the alternative was a "not staffed yet" banner replacing the
-  heatmap. Still open as a separate idea — navigating manually to an unstaffed
-  quarter shows the all-red heatmap with no explanation, which is the same
-  confusion in a place the default no longer sends you.
+  _Built since:_ the "not staffed yet" panel replacing the heatmap.
+  `src/features/team/gap/UnstaffedQuarter.tsx` renders whenever the selected
+  quarter has demand and no roster: supply and gap are em dashes, no shortfall
+  ramp, and the action copies the last staffed roster forward. Pinned in
+  `src/features/team/gap/cockpitModel.test.ts` (`model.unstaffed`).
 
 ## Surfaced by making quotations findable (2026-09-15)
 
@@ -302,8 +303,13 @@ oracle:live` is byte-identical before and after a project is marked.
 
 ## Open, from the 2026-09-11 production incident
 
-- **An orphan allocation is now INVISIBLE, and that was the cost of fixing the
-  contradiction.** `supplyBySkillMonth` used to count a cell whose (resource,
+- **FIXED — an orphan allocation is now INVISIBLE, and that was the cost of fixing the
+  contradiction.** _Resolution:_ `OrphanBanner` renders on the Team page above
+  both views (it was roster-only, so the landing gap view opened on "Nobody is
+  staffed in Q3.26" beside the cells that staffed it), and its action opens the
+  roster view on the broken quarter. `src/features/team/team.test.tsx` plants
+  the incident shape (cells in Q3.26, membership only in Q4.26) and asserts the
+  warning on both views. The original argument follows. `supplyBySkillMonth` used to count a cell whose (resource,
   quarter) had no membership row, deliberately —
   `src/engine/capacity.test.ts` argued it in three numbered points, the
   strongest being that a filter "would make a broken payload LOOK fine". It now
