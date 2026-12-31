@@ -21,7 +21,6 @@
  */
 
 import type { AppState } from '../src/domain/types.ts';
-import { planFingerprint } from '../src/features/scenarios/engine/plan.ts';
 import type { Queryable } from './pg.ts';
 import { actorDisplayName } from './timelines.ts';
 
@@ -132,6 +131,14 @@ export async function listScenarios(
 }
 
 /** One scenario with both documents, or null. */
+/** A record without its two documents. */
+function summaryOf(r: ScenarioRecord): ScenarioSummary {
+  const out: Record<string, unknown> = { ...r };
+  delete out.base;
+  delete out.plan;
+  return out as unknown as ScenarioSummary;
+}
+
 export async function readScenario(db: Queryable, id: string): Promise<ScenarioRecord | null> {
   const [row] = await db.query<ScenarioRow>(
     `SELECT ${SUMMARY_COLUMNS}, s.base, s.plan ${JOINS} WHERE s.id = $1`,
@@ -149,6 +156,12 @@ export interface NewScenario {
   readonly at: string;
   /** The live plan as stored: both the base and the first plan. */
   readonly live: AppState;
+  /**
+   * `planFingerprint(live)`, computed by the caller: the fingerprint is the
+   * scenarios feature's engine (src/features/scenarios/engine/plan.ts), which
+   * db/ may not import (eslint.config.js: db/ imports the kernel only).
+   */
+  readonly fingerprint: string;
 }
 
 /** Insert a scenario copied from the live plan. Returns its summary. */
@@ -159,12 +172,11 @@ export async function createScenario(db: Queryable, s: NewScenario): Promise<Sce
        (id, name, description, created_by, created_at, updated_by, updated_at,
         base_fingerprint, base, plan)
      VALUES ($1, $2, $3, $4, $5, $4, $5, $6, $7::jsonb, $7::jsonb)`,
-    [s.id, s.name, s.description, s.sub, s.at, planFingerprint(s.live), doc],
+    [s.id, s.name, s.description, s.sub, s.at, s.fingerprint, doc],
   );
   const created = await readScenario(db, s.id);
   if (created === null) throw new Error('createScenario: the row it inserted is not there');
-  const { base: _base, plan: _plan, ...rest } = created;
-  return rest;
+  return summaryOf(created);
 }
 
 export type ScenarioWrite =

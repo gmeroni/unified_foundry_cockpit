@@ -42,6 +42,7 @@ import {
 } from '../db/scenarios.ts';
 import { assembleSnapshot, hasSnapshot } from '../db/snapshot.ts';
 import { parseSnapshot } from '../db/wire.ts';
+import { planFingerprint } from '../src/features/scenarios/engine/plan.ts';
 import type { Access } from './auth/access.ts';
 import { requirePage } from './auth/page-access.ts';
 
@@ -186,6 +187,7 @@ export async function handleScenarioRequest(
           sub,
           at: now(),
           live,
+          fingerprint: planFingerprint(live),
         });
         return json(201, { scenario: created }, { [REV_HEADER]: String(created.rev) });
       }
