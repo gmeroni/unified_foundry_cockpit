@@ -10,7 +10,7 @@
  * as plain text: no button, no chevron.
  */
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlStatus } from '@/domain/timelines';
@@ -152,13 +152,6 @@ function MenuRows({ choices, onChoose }: { choices: Choice[]; onChoose(c: Choice
   );
   const [active, setActive] = useState(initial);
 
-  // Opening focuses the checked row. Not `autoFocus`: that runs at commit, before the
-  // popup's layout effect shows the popover, and a hidden element cannot take focus.
-  useEffect(() => {
-    refs.current[initial]?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on open only
-  }, []);
-
   const focusAt = (i: number): void => {
     const n = choices.length;
     const k = ((i % n) + n) % n;
@@ -224,6 +217,7 @@ function MenuRows({ choices, onChoose }: { choices: Choice[]; onChoose(c: Choice
             aria-checked={c.checked}
             tabIndex={i === active ? 0 : -1}
             className="tl-menu__item focus-ring-inset"
+            data-autofocus={i === initial ? '' : undefined}
             onClick={() => onChoose(c)}
           >
             <span className={`tl-bar tl-bar--${c.status} tl-menu__swatch`} aria-hidden="true" />
