@@ -9,6 +9,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { adoptBootSnapshot, createInitialSnapshot, initAutosave } from './persistence';
+import { inScenarioDocument } from './scenarioMode';
 import type { LoadedSnapshot } from './persistence';
 
 export type { LoadedSnapshot } from './persistence';
@@ -39,15 +40,27 @@ export function StateProvider({ boot, children }: { boot: LoadedSnapshot; childr
   // During render, before any child has subscribed to the store. An effect would
   // be too late: children would render the seed once and then re-render, and
   // every view derives from `data` through a useMemo that would run twice for it.
-  adoptOnce(boot);
+  //
+  // A SOFT NAVIGATION FROM A SCENARIO DOCUMENT LANDS HERE with the store still
+  // holding the scenario. Booting the live plan into it would make this tab a
+  // live document whose store came from a scenario, so it reloads instead: the
+  // live page gets a fresh document (src/state/scenarioMode.ts). Persistence
+  // refuses the adoption and the autosave too; nothing renders meanwhile, so no
+  // live view ever shows a scenario's figures.
+  const scenario = inScenarioDocument();
+  if (!scenario) adoptOnce(boot);
 
   useEffect(() => {
+    if (scenario) {
+      window.location.reload();
+      return;
+    }
     const stop = initAutosave();
     // No-ops unless the server reported an empty store. Deliberately not awaited:
     // it is a write, and nothing renders differently once it lands.
     void createInitialSnapshot();
     return stop;
-  }, []);
+  }, [scenario]);
 
-  return <>{children}</>;
+  return scenario ? null : <>{children}</>;
 }

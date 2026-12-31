@@ -32,6 +32,7 @@ import { migrate } from './migrations';
 import { useStore } from './store';
 import { clearHistory, withoutHistory } from './history';
 import { onWriteRefused, withoutScope } from './writeScope';
+import { inScenarioDocument, markLiveArmed, SCENARIO_DOCUMENT_REFUSAL } from './scenarioMode';
 
 export const LS_KEY = 'ufrm:autosave';
 const STATE_URL = '/api/state';
@@ -211,6 +212,11 @@ export const STALE_CONFLICT_MESSAGE =
 /** The store revision this tab's snapshot is built on. Sent as `If-Match`. */
 let revision = 0;
 
+/** The live store revision this tab last saw or produced. The scenario apply records it. */
+export function storeRevision(): number {
+  return revision;
+}
+
 // --- Status events -----------------------------------------------------------
 //
 // persistence.ts is not a React component, so it cannot raise a toast itself.
@@ -389,6 +395,9 @@ async function adoptServerState(
   reason: 'conflict' | 'remote-change',
   { announce = true }: { announce?: boolean } = {},
 ): Promise<boolean> {
+  // A scenario document holds a scenario in the store: the live snapshot must
+  // never be adopted over it (src/state/scenarioMode.ts).
+  if (inScenarioDocument()) return false;
   const result = await fetchServerState();
   if (result.status !== 'data') return false;
   // CAPTURED BEFORE `replaceAll`, because this is the last moment the answer
@@ -448,6 +457,14 @@ export type SaveOutcome = 'saved' | 'conflict' | 'failed';
  * serializing it twice per save is pure waste.
  */
 export async function saveToServer(data: AppState, serialized?: string): Promise<SaveOutcome> {
+  // THE LIVE SAVE PATH IS UNREACHABLE FROM A SCENARIO DOCUMENT. Whatever called
+  // this, the store holds a scenario's plan, and sending it here would write
+  // the scenario over the live plan. Nothing is sent (src/state/scenarioMode.ts,
+  // docs/design/2026-12-scenarios.md).
+  if (inScenarioDocument()) {
+    emit({ kind: 'save-failed', message: SCENARIO_DOCUMENT_REFUSAL });
+    return 'failed';
+  }
   // AbortSignal.timeout rejects the fetch with a "TimeoutError" DOMException and
   // needs no timer to clear; `deadline.aborted` is what the catch reads.
   const deadline = AbortSignal.timeout(SAVE_TIMEOUT_MS);
@@ -565,6 +582,10 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
  * a readable store there is no app to align (app/boot-gate.tsx).
  */
 export function adoptBootSnapshot(boot: LoadedSnapshot): void {
+  // StateProvider reloads a scenario document instead of booting the live plan
+  // into it; this refusal is the second line, not the first.
+  if (inScenarioDocument()) return;
+  markLiveArmed();
   revision = boot.revision;
   if (boot.status === 'data') {
     withoutHistory(() => withoutScope(() => useStore.getState().replaceAll(boot.data)));
@@ -778,6 +799,7 @@ function failWithoutSending(message: string): void {
  * produces the same event pair as any other save.
  */
 export function saveNow(): void {
+  if (inScenarioDocument()) return;
   emit({ kind: 'save-started' });
   queueSave(useStore.getState().data);
 }
@@ -793,7 +815,10 @@ export function saveNow(): void {
  * effect, and a store that cannot be read never reaches this code.
  */
 export function initAutosave(delayMs = AUTOSAVE_DEBOUNCE_MS): () => void {
+  // A scenario document never subscribes the live autosave to its store.
+  if (inScenarioDocument()) return () => {};
   if (unsubscribe) return unsubscribe;
+  markLiveArmed();
   purgeDatasetMirror(); // purge a dataset copy written by an earlier version
   startSync();
 
