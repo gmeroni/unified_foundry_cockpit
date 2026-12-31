@@ -54,3 +54,11 @@ enhancement only. See `docs/audits/2026-12-modern-web-guidance-audit.md`.
 ## `UF Cockpit Requests/`
 
 A folder of requesters' files, shared through OneDrive, untracked and ignored. Never `git clean -x` it, and never delete or move anything in it.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

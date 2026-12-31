@@ -160,5 +160,6 @@
    table, then the Gantt (whose bars sit over table-row grounds in split view). */
 @import '../src/features/timelines/timelines.css';
 @import '../src/features/timelines/surfaces.css';
+@import '../src/features/timelines/board/find.css';
 @import '../src/features/timelines/table/table.css';
 @import '../src/features/timelines/gantt/gantt.css';
