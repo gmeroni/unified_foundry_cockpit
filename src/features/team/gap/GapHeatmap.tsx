@@ -294,10 +294,16 @@ function trendWord(gaps: number[]): string {
     if (gaps[i] > gaps[i - 1]) monotoneDown = false;
     if (gaps[i] < gaps[i - 1]) monotoneUp = false;
   }
-  if (monotoneDown && last < first - 0.05) return 'Widening every month';
-  if (monotoneUp && last > first + 0.05) return 'Closing every month';
   if (Math.abs(last - first) <= 0.05) return 'Flat across the quarter';
-  return last < first ? 'Worse by the end' : 'Better by the end';
+  // A DIRECTION, NOT A VERDICT. This read "Better by the end" over a net gap
+  // going from -4.65 to -4.15 FTE: still four people short, and the label
+  // congratulated it. "Closing" and "Widening" had the same flaw the other way
+  // round: they assume a shortfall, so a surplus growing every month read as
+  // "Closing every month". Up or down, by how much, is what the row supports.
+  const size = formatFte(Math.abs(last - first));
+  if (monotoneDown) return `Down ${size}, every month`;
+  if (monotoneUp) return `Up ${size}, every month`;
+  return `${last < first ? 'Down' : 'Up'} ${size} by the end`;
 }
 
 const toneClass = (gap: number): string => {
