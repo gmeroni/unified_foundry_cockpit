@@ -63,7 +63,7 @@
 // view as well as the quarter, because the repair is a roster row.
 
 import { useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { QuarterScope } from '@/components/QuarterScope';
 import { SectionHead, SegSwitch } from '@/components/ui';
 import { CapacityRosterBody } from '@/features/team/roster';
@@ -78,11 +78,14 @@ import { ViewActions } from '@/components/ViewActions';
 import { TeamHero } from './TeamHero';
 import { TEAM_VIEWS, parseTeamView, type TeamView } from './teamView';
 
-/** The page's own path. `replace` writes the query onto it and nothing else. */
-const TEAM_PATH = '/';
+// THE PAGE'S OWN PATH, READ RATHER THAN WRITTEN DOWN. `replace` writes the
+// query onto it and nothing else. It was the literal '/', which was true until
+// the scenario editor mounted this page at /scenarios/<id>/edit/team: a
+// hard-coded '/' would switch the view by leaving the scenario.
 
 export function Team() {
   const router = useRouter();
+  const teamPath = usePathname();
   const params = useSearchParams();
   const urlView = parseTeamView(params.get('view'));
 
@@ -97,7 +100,7 @@ export function Team() {
 
   const setView = (next: TeamView) => {
     setViewState(next);
-    router.replace(next === 'gap' ? TEAM_PATH : `${TEAM_PATH}?view=${next}`, { scroll: false });
+    router.replace(next === 'gap' ? teamPath : `${teamPath}?view=${next}`, { scroll: false });
   };
 
   const { model: cockpit, lastStaffedQuarter } = useCockpitModel();

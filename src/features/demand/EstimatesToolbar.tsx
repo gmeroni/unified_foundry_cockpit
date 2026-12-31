@@ -26,6 +26,7 @@
 // EXPAND ALL / COLLAPSE ALL USE aria-disabled, NOT disabled: when the click that
 // empties one of them lands, a natively disabled button drops focus to <body>.
 
+import Link from 'next/link';
 import { useId } from 'react';
 import { Button, DownloadIcon, SearchField, Select, type SelectOption } from '@/components/ui';
 import { SORT_OPTIONS, type SortKey } from './projectFinder';
@@ -95,6 +96,17 @@ export function EstimatesToolbar(p: EstimatesToolbarProps) {
       </span>
 
       <span className="dm-tools__gap" />
+
+      {/* SCENARIOS LIVE UNDER QUOTATIONS, with no nav entry of their own: they
+          are Quotations' (same grant), and a what-if is a question asked of the
+          estimates on this page. docs/design/2026-12-scenarios.md, Placement. */}
+      <Link
+        className="ui-btn ui-btn--ghost ui-btn--sm"
+        href="/scenarios"
+        title="Copy the plan, try a change, compare it with the live plan, and apply it"
+      >
+        Scenarios
+      </Link>
 
       <Button
         variant="secondary"
