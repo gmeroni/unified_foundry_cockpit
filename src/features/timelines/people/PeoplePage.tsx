@@ -313,6 +313,7 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
             role={canEdit ? 'tabpanel' : undefined}
           >
             <table
+              aria-label="People"
               className={
                 emailView ? 'tl-people__table tl-people__table--emails' : 'tl-people__table'
               }
