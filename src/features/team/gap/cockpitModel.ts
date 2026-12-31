@@ -507,7 +507,7 @@ function ledeFor(args: {
   const tail =
     repeats > 0
       ? `, and ${countWord(repeats)} ${plural(repeats, 'role')} ${plural(repeats, 'is', 'are')} ` +
-        `short in consecutive months — one hire each, not ${countWord(repeats * 2)} gaps`
+        `short in consecutive months — ${countWord(repeats)} standing ${plural(repeats, 'gap')}, not ${countWord(repeats * 2)} separate ones`
       : `, and no role is short twice in a row, so each one is its own decision`;
 
   return (

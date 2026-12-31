@@ -153,3 +153,14 @@ describe('the Team page', () => {
     expect(screen.getByRole('form', { name: 'Add resource' })).toBeInTheDocument();
   });
 });
+
+describe("the gap table's trend footer", () => {
+  it('states a direction and a size, not a verdict', () => {
+    // The seed's net gap runs -4.65, -3.15, -4.15: still four people short at
+    // the end. It used to read "Better by the end".
+    renderTeam();
+    const grid = screen.getByRole('table', { name: /Supply minus demand gap/ });
+    expect(grid.textContent).toContain('Up 0.5 by the end');
+    expect(grid.textContent).not.toMatch(/Better by the end|Worse by the end/);
+  });
+});
