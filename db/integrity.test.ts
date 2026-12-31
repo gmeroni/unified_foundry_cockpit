@@ -29,7 +29,9 @@ afterEach(async () => {
 });
 
 const integrityLines = (): string[] =>
-  errors.mock.calls.map((c) => String(c[0])).filter((line) => line.startsWith('[integrity]'));
+  errors.mock.calls
+    .map((c: unknown[]) => String(c[0]))
+    .filter((line: string) => line.startsWith('[integrity]'));
 
 describe('checkMigrationEffects', () => {
   it('finds nothing wrong with a freshly migrated, seeded store', async () => {
