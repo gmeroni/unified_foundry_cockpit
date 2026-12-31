@@ -10,7 +10,7 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 - **Per-project supply assignment** — split a resource's weekly % across projects so the cross-reference can say "Project X is short a Platform Engineer". _Accept:_ allocations carry an optional `projectId`; cross-reference can group by project. _Files:_ `Allocation` type (schema bump), Team Management grid, capacity engine.
 - **Baseline/Flex split in the cross-reference** — show gap separately for Baseline vs Flex demand/supply. _Files:_ `capacity.ts` (new variant), Cross-Reference toggle.
 - **Multi-engagement support** — manage more than one engagement file. _Files:_ persistence layer, a workspace switcher.
-- **Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.
+- ~~**Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.~~ **Financials done 2026-12-31:** per-tab history of the store's snapshots, one step per action, `withHistory(label, fn)` for multi-action steps, cleared on remote adoption; buttons and Ctrl/Cmd+Z in the cockpit bar. Design: `docs/design/2026-12-undo-redo-financials.md`. Project Planning has its own (op-based).
 - **Charts** — capacity trend and burn-vs-commitment over quarters. _Files:_ a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
 
 ## CLOSED — the demo seed no longer carries real data (2026-09-11)
@@ -430,8 +430,7 @@ building it.
   parser and the Delivery page's Timeline and Links views are already gone (W2b).
   `src/features/timelines/engine/commercial.ts` adopts `toManDays` and the burn archive. All
   burn coupling is in that one adapter, so this is the only file whose maths moves.
-- **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A
-  steering pack wants the bars.
+- ~~**F2 — XLSX export with a weekly Gantt grid.**~~ **Done 2026-12-31:** #114.
 - **F3 — In-app Excel and CSV import wizard.** The production import is a one-off CLI
   (`docs/timelines/import-runbook.md`). A second team arriving with a spreadsheet
   needs a screen.
@@ -455,11 +454,10 @@ building it.
 
 ### Found while building
 
-- **The op queue is not persisted across reloads.** Edits made offline are held in
-  memory with retry and backoff, and are lost if the tab closes before they send.
-  _Fix:_ write the queue to
-  IndexedDB keyed by board and `opId`, replay on load. The ops are already
-  idempotent, so replay is safe.
+- ~~**The op queue is not persisted across reloads.**~~ **Done 2026-12-31:** #123. Unsent
+  batches go to IndexedDB (`ufrm:timelines-queue`, keyed by board and `opId`, scoped to the
+  signed-in person) and are replayed once on load; Web Locks stop two tabs sending the same
+  batch. `src/features/timelines/state/persistQueue.ts`.
 - **Activity coalescing is client-side only.** The server does not coalesce: it keeps one change per
   field per op, and the UI must merge runs of the same actor and row for display.
   Anything reading `tl_change` directly sees the raw volume. _Fix:_ coalesce in the
@@ -473,17 +471,15 @@ building it.
   because the first thing a user asks is whether they exist.
 - **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
   judged and left:
-  - a "Retry now" on the save pill (the queue retries on its own backoff);
-  - a bulk "add tag" in the selection bar (bulk set replaces tags today);
   - screens for deleted items (trash) and for workspace settings beyond time zone,
     DevOps base URL and budget groups;
   - pruning people a board no longer references from the client's known-person set;
-  - moving focus sensibly when a permission downgrade removes the focused control;
-  - hovering a row highlights it in both panes (only the pane under the pointer today);
-  - "Change colour" on a group's row menu (the colour is set in the drawer);
-  - the DevOps column is empty until a cockpit reader opens the commercial panel;
-  - a person picker that hides the owner when choosing the co-owner;
-  - holding toasts while the item drawer is open (design §6.1).
+  - the DevOps column is empty until a cockpit reader opens the commercial panel.
+
+  Shipped 2026-12-31: bulk Add tag (adds, keeps each row's tags), row hover in both
+  panes, Change colour on a group's row menu, the co-owner picker hides the owner,
+  focus after a permission downgrade, toasts held while the item drawer is open.
+  "Retry now" on the save pill was already there (error state).
 
 ## Access guide
 
