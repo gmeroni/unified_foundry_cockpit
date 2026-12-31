@@ -690,7 +690,7 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
               {deleting ? `Keep ${deleting.name}` : 'Keep'}
             </Button>
             <Button
-              variant="danger"
+              variant="destructive"
               onClick={confirmDelete}
               disabled={deleting !== null && reassign === deleting.id}
             >
