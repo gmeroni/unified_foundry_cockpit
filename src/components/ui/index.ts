@@ -44,6 +44,7 @@ export {
   CalendarIcon,
   CopyIcon,
   DownloadIcon,
+  PrintIcon,
   GripIcon,
   MoonIcon,
   MoreIcon,
