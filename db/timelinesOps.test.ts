@@ -465,22 +465,21 @@ describe('dependencies', () => {
     async function caseBoard(): Promise<string> {
       const b = await newBoard();
       const built = await apply(b, [
-        ...LINK_CASE_ROWS.map(
-          (r, i): TlBoardOp => ({
-            kind: 'row.create',
-            row: {
-              id: r.id,
-              parentId: r.parentId,
-              level: r.level,
-              position: 1000 * (i + 1),
-              name: r.id,
-            },
-          }),
-        ),
+        ...LINK_CASE_ROWS.map((r, i): TlBoardOp => ({
+          kind: 'row.create',
+          row: {
+            id: r.id,
+            parentId: r.parentId,
+            level: r.level,
+            position: 1000 * (i + 1),
+            name: r.id,
+          },
+        })),
         ...LINK_CASE_DEPS.map((d) => dep(d.id, d.predId, d.succId)),
-        ...LINK_CASE_ROWS.filter((r) => r.deleted).map(
-          (r): TlBoardOp => ({ kind: 'row.delete', id: r.id }),
-        ),
+        ...LINK_CASE_ROWS.filter((r) => r.deleted).map((r): TlBoardOp => ({
+          kind: 'row.delete',
+          id: r.id,
+        })),
       ]);
       expect(built.rejected).toEqual([]);
       return b;

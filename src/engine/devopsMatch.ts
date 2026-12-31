@@ -395,16 +395,14 @@ export function matchStories(
     unmatchedTagSets,
     untagged,
     setAside: { ...setAside, md: round4(setAside.md) },
-    tagRules: ruleOrder.map(
-      ({ rule, tagKey, nameKey, stale }): TagRuleUse => ({
-        tag: rule.tag,
-        projectName: rule.projectName,
-        nameKey,
-        stale,
-        stories: ruleHits.get(tagKey)?.stories ?? 0,
-        md: round4(ruleHits.get(tagKey)?.md ?? 0),
-      }),
-    ),
+    tagRules: ruleOrder.map(({ rule, tagKey, nameKey, stale }): TagRuleUse => ({
+      tag: rule.tag,
+      projectName: rule.projectName,
+      nameKey,
+      stale,
+      stories: ruleHits.get(tagKey)?.stories ?? 0,
+      md: round4(ruleHits.get(tagKey)?.md ?? 0),
+    })),
     unusedNames: names.filter((n) => !matchedKeys.has(n.key)),
   };
 }

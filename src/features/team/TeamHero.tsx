@@ -71,7 +71,11 @@ function figuresFor(cockpit: CockpitModel, capacity: CapacityModel): HeroFigure[
   // THE WORST CELL OF A QUARTER WITH NOTHING WRONG IS NOT A FINDING. The ranking
   // holds only cells outside tolerance, so an empty one says so rather than
   // printing a superlative over a set of zeroes.
-  const worst = cockpit.ranking[0] ?? null;
+  // AN UNSTAFFED QUARTER HAS NO WORST CELL EITHER. Its ranking is not empty --
+  // every cell is the negative of its own demand -- so without this the hero
+  // printed a red "-4.3 FTE" beside "no roster, so no gap to state", the one
+  // figure the unstaffed panel below says is not a number.
+  const worst = cockpit.unstaffed ? null : (cockpit.ranking[0] ?? null);
 
   return [
     {

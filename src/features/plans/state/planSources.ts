@@ -27,13 +27,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PlanSources, PlanSourceUpload } from '@/domain/plan';
 
 export type PlanSourcesFailureCode =
-  | 'unauthenticated'
-  | 'forbidden'
-  | 'too-large'
-  | 'invalid'
-  | 'unavailable'
-  | 'server'
-  | 'network';
+  'unauthenticated' | 'forbidden' | 'too-large' | 'invalid' | 'unavailable' | 'server' | 'network';
 
 export class PlanSourcesFailure extends Error {
   code: PlanSourcesFailureCode;

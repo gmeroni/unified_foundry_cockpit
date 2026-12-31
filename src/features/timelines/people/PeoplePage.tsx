@@ -129,9 +129,7 @@ function TextCell({
 }
 
 type NameDialog =
-  | { kind: 'area-add' }
-  | { kind: 'area-rename'; id: string; name: string }
-  | { kind: 'person-add' };
+  { kind: 'area-add' } | { kind: 'area-rename'; id: string; name: string } | { kind: 'person-add' };
 
 export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
   const api = useWorkspaceApi();
@@ -313,6 +311,7 @@ export function PeoplePage({ tabs }: { tabs?: ReactNode } = {}) {
             role={canEdit ? 'tabpanel' : undefined}
           >
             <table
+              aria-label="People"
               className={
                 emailView ? 'tl-people__table tl-people__table--emails' : 'tl-people__table'
               }

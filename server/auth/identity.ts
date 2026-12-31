@@ -56,11 +56,6 @@ export interface IdentityEnv {
   readonly VERCEL_ENV?: string | undefined;
 }
 
-/** `process.env`, narrowed, through static property access (see ./auth0.ts). */
-export function processIdentityEnv(): IdentityEnv {
-  return { VERCEL_ENV: process.env.VERCEL_ENV };
-}
-
 /** True on a Vercel deployment that says it is not production. See the header. */
 export function namespacesIdentities(env: IdentityEnv): boolean {
   const vercelEnv = env.VERCEL_ENV;

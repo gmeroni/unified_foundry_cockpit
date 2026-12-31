@@ -58,6 +58,7 @@ import { WorkOrderLedger } from './WorkOrderLedger';
 import { FundingLedger } from './FundingLedger';
 import { ExposureRail } from './ExposureRail';
 import { ExportCsvButton } from '@/components/ExportCsvButton';
+import { PrintButton } from '@/components/PrintButton';
 import { ViewActions } from '@/components/ViewActions';
 import { contractCsvRows, contractQuarterLabel } from './contractCsv';
 
@@ -128,22 +129,27 @@ export function Contract() {
         figures={figures}
       />
 
-      <ViewActions>
+      <ViewActions printScale={55}>
         <ExportCsvButton
           view="Contract"
           quarter={contractQuarterLabel(model)}
           getRows={() => contractCsvRows(model)}
           title="Download the quarter and year ledgers as a CSV"
         />
+        <PrintButton view="Contract" quarter={contractQuarterLabel(model)} />
       </ViewActions>
 
-      <FundingLedger model={model} />
+      <div className="print-hide">
+        <FundingLedger model={model} />
+      </div>
 
-      <YearRead model={model} />
+      <div className="print-hide">
+        <YearRead model={model} />
+      </div>
 
       <PortfolioRead model={model} />
 
-      <div className="layout page-inset">
+      <div className="layout page-inset print-hide">
         <div>
           <WorkOrderLedger model={model} projects={data.projects} today={today} />
         </div>
