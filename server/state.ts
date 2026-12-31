@@ -330,6 +330,6 @@ export async function bootSnapshot(
  * agree about which databases are precious" true by construction -- and it is
  * now literally one constant, `mayAutoSeed` above, which /api/state reads too.
  */
-export const readBootSnapshot = cache(
-  (): Promise<BootSnapshot> => bootSnapshot(stateStore, mayAutoSeed),
+export const readBootSnapshot = cache((): Promise<BootSnapshot> =>
+  bootSnapshot(stateStore, mayAutoSeed),
 );
