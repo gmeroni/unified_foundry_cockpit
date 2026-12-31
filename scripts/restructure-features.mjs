@@ -379,7 +379,7 @@ function plan({ quiet = false, allowDirty = false } = {}) {
     importers.get(e.to).add(e.from);
   }
   const r5 = new Map();
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     for (const f of src) {
       if (dest.has(f) || r5.has(f) || TEST_RE.test(f) || R4_STAY.some((r) => r.test(f))) continue;

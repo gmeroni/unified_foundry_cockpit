@@ -333,8 +333,7 @@ export interface InsertSourceOptions {
 }
 
 export type InsertSourceResult =
-  | { readonly duplicate: true }
-  | { readonly duplicate: false; readonly import: SourceImport };
+  { readonly duplicate: true } | { readonly duplicate: false; readonly import: SourceImport };
 
 /**
  * Append one import, or report that the same payload is already stored.
