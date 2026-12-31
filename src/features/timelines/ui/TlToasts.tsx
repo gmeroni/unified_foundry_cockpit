@@ -17,6 +17,10 @@
 // TIMERS PAUSE WHILE HOVERED OR FOCUSED. Info and success leave after 8 s, errors
 // stay. A timer lives in the toast component and is restarted by `key`, so a
 // replaced toast gets a fresh 8 s.
+//
+// HELD WHILE A MODAL IS OPEN (design.md §6.1). `setHeld(true)` while the item
+// drawer is open: the queue keeps filling, nothing shows, and the newest three
+// appear (with fresh timers, announced then) when the drawer closes.
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -134,6 +138,7 @@ export function TlToasts({ children, context, raised = false }: TlToastsProps) {
   const [state, dispatch] = useReducer(reducer, EMPTY_TOAST_QUEUE);
   const ctxRef = useRef(context);
   const retryRef = useRef<(() => void) | null>(null);
+  const [held, setHeld] = useState(false);
   useEffect(() => {
     ctxRef.current = context;
   });
@@ -154,10 +159,11 @@ export function TlToasts({ children, context, raised = false }: TlToastsProps) {
       setRetry: (fn) => {
         retryRef.current = fn;
       },
+      setHeld,
     }),
     [push],
   );
-  const shown = visibleToasts(state);
+  const shown = held ? [] : visibleToasts(state);
 
   return (
     <TlToastContext.Provider value={api}>

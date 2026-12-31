@@ -457,6 +457,15 @@ describe('undo and redo', () => {
     await settle(h);
   });
 
+  it('labels a bulk add tag', async () => {
+    const h = await loadedStore(fixture());
+    state(h).addTags(['a', 'b'], ['urgent']);
+    expect(state(h).undoLabel).toBe('Add tag to 2 rows');
+    state(h).undo();
+    expect(rowOf(h, 'a').tags).toEqual([]);
+    await settle(h);
+  });
+
   it('a drop to view-only clears the history', async () => {
     const h = await loadedStore(fixture());
     state(h).updateField('a', 'name', 'Quay A');

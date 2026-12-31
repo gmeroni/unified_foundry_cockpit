@@ -259,6 +259,8 @@ export interface BoardCommands {
   /** Shift leaves by N working days (bulk). */
   shiftDates(rowIds: readonly string[], workingDays: number): CommandResult;
   bulkSet(rowIds: readonly string[], fields: Partial<TlRowEditable>): CommandResult;
+  /** Adds tags to every row, keeping each row's own (one undo step). */
+  addTags(rowIds: readonly string[], tags: readonly string[]): CommandResult;
   /** Returns the new row id. `afterId` null = first among siblings; undefined = last. */
   addRow(input: {
     parentId: string | null;

@@ -83,6 +83,7 @@ import type { TimelinesEventBus } from './events';
 import {
   buildAddDependency,
   buildAddRow,
+  buildAddTags,
   buildBulkSet,
   buildDeleteRows,
   buildDuplicateRows,
@@ -790,6 +791,12 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
           (c) => buildBulkSet(c, ids, fields),
           undefined,
           fieldsLabel(entities, ids, Object.keys(fields)),
+        ),
+      addTags: (ids, tags) =>
+        run(
+          (c) => buildAddTags(c, ids, tags),
+          undefined,
+          rowsLabel(entities, tags.length === 1 ? 'Add tag to' : 'Add tags to', ids),
         ),
       addRow(input) {
         const g = guard();

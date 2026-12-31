@@ -308,12 +308,14 @@
   background: var(--c-surface);
 }
 
-.tl-root .tl-trow:hover:not(.tl-trow--footer, .tl-trow--add, .tl-trow--addgroup) {
+.tl-root .tl-trow:hover:not(.tl-trow--footer, .tl-trow--add, .tl-trow--addgroup),
+.tl-root .tl-trow[data-hover]:not(.tl-trow--footer, .tl-trow--add, .tl-trow--addgroup) {
   background: var(--tl-row-hover);
 }
 
 .tl-root .tl-trow.is-selected,
-.tl-root .tl-trow.is-selected:hover {
+.tl-root .tl-trow.is-selected:hover,
+.tl-root .tl-trow.is-selected[data-hover] {
   background: var(--tl-row-selected);
 }
 
