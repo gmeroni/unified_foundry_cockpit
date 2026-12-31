@@ -374,7 +374,9 @@ intended owner.
 
 Set **`COCKPIT_BOOTSTRAP_SUB`** to the Auth0 `sub` that should be an
 administrator. It is checked **at row creation only**, which is what stops it
-re-promoting an admin somebody deliberately demoted, or un-revoking anybody.
+re-promoting an admin somebody deliberately demoted, or un-revoking anybody, and
+**only while that tenant has no admin row at all**, so a deleted bootstrap
+identity whose session is still open comes back `pending`, not admin.
 
 | if it is…                                          | then…                                                                         |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- |
@@ -432,7 +434,12 @@ confirm step), **revoke** and **delete**.
   deployment, and a **revoked admin does not count** as one. The check runs
   inside the same transaction as the change, over `SELECT … FOR UPDATE` on the
   admin rows, so two admins demoting each other at the same moment cannot both
-  pass it.
+  pass it. **"Last" is counted per Auth0 tenant**: Production and Preview share
+  this table, and a preview tenant's admin cannot sign in to production, so it
+  does not count towards production's last admin, nor the other way round.
+- **Every change that takes effect logs one line**, `[admin] change {…}`, with
+  the actor, the target and what changed (no email), because the table keeps
+  only the latest `updated_by` and a delete leaves no row.
 
 **Delete needs the Auth0 Management API, and this deployment cannot reach it
 yet.** Deleting only the local row is a demotion wearing the word "delete" —
