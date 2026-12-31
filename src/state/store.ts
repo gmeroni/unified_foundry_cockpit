@@ -20,6 +20,8 @@ import { createProjectsSlice } from './slices/projects';
 import { createSettingsSlice } from './slices/settings';
 import type { CockpitStore } from './slices/types';
 import { refuseWrite } from './writeScope';
+import { bindHistory, recordLoose, runAction } from './history';
+import { describeAction } from './historyLabels';
 
 export type { CockpitStore } from './slices/types';
 export type { RemoveSkillResult } from './slices/capacity';
@@ -49,15 +51,46 @@ export const useStore = create<CockpitStore>()((set, get, api) => {
     if (nextData !== undefined && refuseWrite(prev.data, nextData) !== null) return;
     (set as (p: unknown, r?: boolean) => void)(next, replace);
   }) as typeof set;
-  const args = [scoped, get, api] as const;
+  // UNDO HISTORY (src/state/history.ts). Every committed change is recorded:
+  // inside an action it belongs to that action's step; outside any action
+  // `recordLoose` makes it a step of its own, so the chain never breaks.
+  const recorded: typeof set = ((partial: unknown, replace?: boolean) => {
+    const before = get().data;
+    (scoped as (p: unknown, r?: boolean) => void)(partial, replace);
+    recordLoose(before, get().data);
+  }) as typeof set;
+  bindHistory({
+    read: () => get().data,
+    commit: (data) => scoped({ data }),
+  });
+  const args = [recorded, get, api] as const;
   return {
     data: seedState(),
-    ...createCapacitySlice(...args),
-    ...createProjectsSlice(...args),
-    ...createEstimatesSlice(...args),
-    ...createContractSlice(...args),
-    ...createSettingsSlice(...args),
-    ...createProjectNamesSlice(...args),
-    ...createPlansSlice(...args),
+    ...withSteps({
+      ...createCapacitySlice(...args),
+      ...createProjectsSlice(...args),
+      ...createEstimatesSlice(...args),
+      ...createContractSlice(...args),
+      ...createSettingsSlice(...args),
+      ...createProjectNamesSlice(...args),
+      ...createPlansSlice(...args),
+    }),
   };
+
+  // Each action call is one undo step, labelled from its arguments and the
+  // snapshot before it ran (src/state/historyLabels.ts).
+  function withSteps<T extends object>(actions: T): T {
+    const out: Record<string, unknown> = {};
+    for (const [name, fn] of Object.entries(actions)) {
+      out[name] =
+        typeof fn === 'function'
+          ? (...callArgs: unknown[]) =>
+              runAction(
+                (before) => describeAction(name, callArgs, before),
+                () => (fn as (...a: unknown[]) => unknown)(...callArgs),
+              )
+          : fn;
+    }
+    return out as T;
+  }
 });

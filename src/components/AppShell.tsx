@@ -13,6 +13,7 @@
 
 import type { ReactNode } from 'react';
 import { SaveStatus } from './SaveStatus';
+import { UndoRedo } from './UndoRedo';
 import { ShellFrame } from './topnav/ShellFrame';
 import type { NavPerms } from './topnav/workspaces';
 import { NO_GRANTS, type PageGrants } from '@/domain/pages';
@@ -43,7 +44,15 @@ export function AppShell({
 }) {
   const perms: NavPerms = { pages, admin: isAdmin };
   return (
-    <ShellFrame perms={perms} status={<SaveStatus />}>
+    <ShellFrame
+      perms={perms}
+      status={
+        <>
+          <UndoRedo />
+          <SaveStatus />
+        </>
+      }
+    >
       {children}
     </ShellFrame>
   );

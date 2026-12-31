@@ -435,6 +435,22 @@
   color: var(--c-accent);
 }
 
+/* Undo / Redo (UndoRedo.tsx): two icon tools as one group. aria-disabled, not
+   disabled, so focus survives the press that empties the stack; the look is
+   the disabled one and hover does not light it up. */
+.topnav__history {
+  display: flex;
+  gap: var(--sp-1);
+}
+.topnav__icon[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+.topnav__icon[aria-disabled='true']:hover {
+  background: transparent;
+  color: var(--c-text-muted);
+}
+
 /* ---- The page container ----------------------------------------------------
  *
  * ONE CONTAINER, REPLACING THREE. `.shell__content` capped at 1480, `.cockpit`
