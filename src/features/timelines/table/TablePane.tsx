@@ -70,6 +70,7 @@ import {
 import type { ColumnKey, CommandResult, ViewMode, ViewPrefs } from '@/features/timelines/state';
 import type { RowEntry, RowModel } from '../board/rowModel';
 import { presenceByRow } from '../board/presence';
+import { renderPlan, type RowWindow } from '../board/rowWindow';
 import { ColumnFilterMenu } from '../ui/ColumnFilterMenu';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { ContextMenuItem } from '../ui/ContextMenu';
@@ -112,6 +113,8 @@ export interface TablePaneProps {
   onOpenColumns(anchor: HTMLElement): void;
   /** The Columns menu is open, for the header icon's aria-expanded. */
   columnsMenuOpen: boolean;
+  /** The entries to render on a large board; null or absent renders all (board/rowWindow.ts). */
+  rowWindow?: RowWindow | null;
 }
 
 interface NavRow {
@@ -145,6 +148,7 @@ export function TablePane({
   onOpenItem,
   onOpenColumns,
   columnsMenuOpen,
+  rowWindow = null,
 }: TablePaneProps) {
   const api = useBoardApi();
   const tree = useBoard((s) => s.tree);
@@ -396,17 +400,34 @@ export function TablePane({
     }
   }
 
+  // An entry's index by its key, for the pinned rows of a windowed board.
+  const indexByKey = useMemo(
+    () => new Map(model.entries.map((e, i) => [e.key, i] as const)),
+    [model],
+  );
+
+  // A stop a large board has not rendered (Home, End, PageDown far past the
+  // window) is made active instead: the active row is pinned, so it renders, and
+  // the layout effect below focuses it, which scrolls it into view.
   const focusStop = useCallback(
     (key: string, col: NavCol): void => {
-      cellRefs.get(`${key}|${col}`)?.focus();
+      const el = cellRefs.get(`${key}|${col}`);
+      if (el) {
+        el.focus();
+        return;
+      }
+      if (!indexByKey.has(key)) return;
+      setActive({ key, col });
+      refocus.current = true;
     },
-    [cellRefs],
+    [cellRefs, indexByKey],
   );
 
   useLayoutEffect(() => {
     if (!refocus.current) return;
     refocus.current = false;
-    focusStop(activeEff.key, activeEff.col);
+    // Straight to the element: a missing one must not re-arm this effect.
+    cellRefs.get(`${activeEff.key}|${activeEff.col}`)?.focus();
   });
 
   useEffect(() => {
@@ -942,6 +963,22 @@ export function TablePane({
   const hasRows = model.entries.some((e) => e.kind === 'row');
   const activeKey = activeEff.key;
 
+  // What renders: every entry, or on a large board the window plus the rows that
+  // hold focus, an editor, a drag or an error message.
+  const pinnedKeys = [
+    activeKey,
+    editing ? `r:${editing.rowId}` : null,
+    focusedId !== null ? `r:${focusedId}` : null,
+    drag.dragId !== null ? `r:${drag.dragId}` : null,
+    errorCell ? `r:${errorCell.rowId}` : null,
+  ];
+  const pinned: number[] = [];
+  for (const k of pinnedKeys) {
+    const i = k === null ? undefined : indexByKey.get(k);
+    if (i !== undefined) pinned.push(i);
+  }
+  const plan = renderPlan(model.entries, rowWindow, pinned);
+
   return (
     <div
       ref={paneRef}
@@ -995,13 +1032,26 @@ export function TablePane({
             role="rowgroup"
             style={{ height: model.totalHeight }}
           >
-            {model.entries.map((entry) => {
+            {plan.map((item) => {
+              if (item.kind === 'gap') {
+                return (
+                  <div
+                    key={item.key}
+                    className="tl-tgap"
+                    aria-hidden="true"
+                    style={{ height: item.height }}
+                  />
+                );
+              }
+              const entry = model.entries[item.index]!;
+              const rowIndex = item.index + 2;
               if (entry.kind === 'row') {
                 return (
                   <RowView
                     key={entry.key}
                     {...shared}
                     entry={entry}
+                    rowIndex={rowIndex}
                     selected={selection.has(entry.row.id)}
                     activeCol={activeKey === entry.key ? activeEff.col : null}
                     editing={
@@ -1024,6 +1074,7 @@ export function TablePane({
                   <AddRowView
                     key={entry.key}
                     entry={entry}
+                    rowIndex={rowIndex}
                     groupName={tree.byId.get(entry.groupId)?.name ?? ''}
                     activeCol={activeKey === entry.key ? 'name' : null}
                     shared={shared}
@@ -1032,10 +1083,13 @@ export function TablePane({
                 );
               }
               if (entry.kind === 'footer')
-                return <FooterRowView key={entry.key} entry={entry} cols={cols} />;
+                return (
+                  <FooterRowView key={entry.key} entry={entry} cols={cols} rowIndex={rowIndex} />
+                );
               return (
                 <AddGroupRowView
                   key={entry.key}
+                  rowIndex={rowIndex}
                   entry={entry}
                   activeCol={activeKey === entry.key ? 'name' : null}
                   shared={shared}

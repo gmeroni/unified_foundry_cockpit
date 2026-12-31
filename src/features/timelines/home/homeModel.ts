@@ -45,14 +45,7 @@ export function homeHeadline(boards: readonly TlBoardSummary[]): HomeHeadline {
 }
 
 export type HomeSortKey =
-  | 'name'
-  | 'contacts'
-  | 'dates'
-  | 'pct'
-  | 'overdue'
-  | 'due'
-  | 'items'
-  | 'effort';
+  'name' | 'contacts' | 'dates' | 'pct' | 'overdue' | 'due' | 'items' | 'effort';
 
 export interface HomeSort {
   key: HomeSortKey;

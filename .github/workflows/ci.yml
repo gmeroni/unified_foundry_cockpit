@@ -60,7 +60,7 @@ jobs:
     name: static (types, lint, format, generated)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       # tsc's incremental state from the last run on this branch or on main.
       # All three projects set `incremental`, and tsc compares file CONTENT
@@ -68,7 +68,7 @@ jobs:
       # TypeScript upgrade does (tsc records its version in the file), and so
       # does any change to the lockfile or a tsconfig, through the key. A new
       # entry is saved per commit and the newest matching prefix is restored.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             tsconfig.tsbuildinfo
@@ -87,7 +87,7 @@ jobs:
       # depends only on its own content, the options and the Prettier version,
       # and the cache keys on all three. `content` because a checkout's mtimes
       # are all "now". After `npm ci`, which empties node_modules/.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules/.cache/prettier
           key: prettier-${{ runner.os }}-${{ hashFiles('package-lock.json', '.prettierrc', '.prettierignore') }}-${{ github.sha }}
@@ -125,7 +125,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: npm test -- --shard=${{ matrix.shard }}/4 --exclude db/concurrency.test.ts
 
@@ -187,7 +187,7 @@ jobs:
         ports:
           - 5433:80
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - run: npm test -- db/concurrency.test.ts
         env:
@@ -210,7 +210,7 @@ jobs:
     name: build + production gate
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       # Turbopack's build cache (on by default since Next 16.3) lives in
       # .next/cache and only helps when that directory is restored, which is
@@ -221,7 +221,7 @@ jobs:
       #
       # ONLY THE BUILD CACHE. The e2e jobs below do not restore `.next/dev`: a
       # stale dev cache is what produces the "HMR hash mismatch" reload loop.
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .next/cache
           key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
@@ -265,12 +265,14 @@ jobs:
   # e2e/fixtures.ts resets the store before every test. The `setup` project is
   # a dependency, so Playwright runs it in every shard that needs it.
   #
-  # FOUR, MEASURED. `--shard` cuts by test count, not by time. Against a real
-  # run's per-test durations, four shards came to about 144/157/60/5 seconds of
-  # tests, while three came to 183/140/43. The last of four is nearly empty (the
-  # unauthenticated specs), but it saves 26 seconds on the slowest shard. A
-  # hand-picked split was measured too: about 149s at best, and a file list to
-  # maintain, where a spec forgotten from the list would never run.
+  # FOUR, MEASURED, AND SPLIT BY SPEC FILE. `--shard` cuts by test count, not by
+  # time, and the suite's cost is concentrated in few tests (contrast: 7 tests,
+  # 107 s; timelines-presence: 1 test, 49 s). In the run of 2026-12-31 it gave
+  # 212/173/53/5 seconds of tests. scripts/e2e-shard-files.mjs lists three shards
+  # by weight (about 124/122/94 s) and sends everything else to the fourth (about
+  # 71 s), so a spec nobody listed still runs. The earlier objection to a
+  # hand-picked split, a spec forgotten from the list never running, is closed by
+  # that catch-all and by its unit test.
   #
   # THE COVERAGE FLOOR moves to `e2e-floor`, below. A shard sees only its slice
   # (shard 1 selects none of `chromium-authz`), so e2e/coverage-floor.ts writes
@@ -283,7 +285,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       # Only Chromium is downloaded — playwright.config.ts declares one browser —
       # and `--with-deps` adds the shared libraries the runner image does not
@@ -293,11 +295,15 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # The suite brings up its own dev server against a throwaway database
       # seeded from db/seed.sql, so it needs no data/ here.
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      # BY SPEC FILE, NOT `--shard`: see scripts/e2e-shard-files.mjs. E2E_SHARD tells
+      # the coverage-floor reporter which slice this is, as `--shard` used to.
+      - run: npm run test:e2e -- $(node scripts/e2e-shard-files.mjs ${{ matrix.shard }})
+        env:
+          E2E_SHARD: ${{ matrix.shard }}/4
       # COUNTS ONLY: per-project numbers of tests selected and run, and the
       # floors. No page content and no screenshots; `test-results/` is not
       # uploaded.
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-floor-${{ matrix.shard }}
           path: e2e-floor-shards/
@@ -318,12 +324,12 @@ jobs:
     needs: e2e
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # No `npm ci`: the script imports nothing outside Node itself.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: e2e-floor-*
           path: e2e-floor-shards
@@ -496,7 +502,7 @@ jobs:
       # gated as a whole: a job skipped by an `if:` runs no steps, so it could not
       # have written the summary above — and the summary is the point.
       - if: steps.target.outputs.configured == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The same Node as every other job, from the one place it is declared.
       - if: steps.target.outputs.configured == 'true'
         uses: ./.github/actions/setup

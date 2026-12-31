@@ -14,12 +14,7 @@ import type { ButtonHTMLAttributes, Ref } from 'react';
 
 /** The registers. */
 export type ButtonRegister =
-  | 'primary'
-  | 'secondary'
-  | 'ghost'
-  | 'destructive'
-  | 'destructive-ghost'
-  | 'icon';
+  'primary' | 'secondary' | 'ghost' | 'destructive' | 'destructive-ghost' | 'icon';
 
 export type ButtonVariant = ButtonRegister;
 export type ButtonSize = 'sm' | 'md';

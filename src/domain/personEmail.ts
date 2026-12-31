@@ -47,8 +47,7 @@ export interface PersonEmailPut {
 const PERSON_ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 
 export type PersonEmailPutParse =
-  | { ok: true; value: PersonEmailPut }
-  | { ok: false; errors: string[] };
+  { ok: true; value: PersonEmailPut } | { ok: false; errors: string[] };
 
 /**
  * The PUT body, exactly: `personId` and `email`, nothing else. A blank email

@@ -110,6 +110,7 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      '.next-e2e', // the e2e dev server's own build directory
       '.next', // Next's build output, including the route types it generates
       'next-env.d.ts',
       'coverage',
@@ -210,6 +211,7 @@ export default tseslint.config(
       'src/importers/privacy.ts',
       'src/state/pageOwnership.ts',
       'src/state/slices/shared.ts',
+      'src/features/scenarios/engine/plan.ts',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

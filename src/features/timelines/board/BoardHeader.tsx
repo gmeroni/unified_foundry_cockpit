@@ -150,7 +150,7 @@ export function BoardHeader(p: BoardHeaderProps) {
       },
     }));
 
-  const exportTo = (format: 'csv' | 'json') => () => {
+  const exportTo = (format: 'csv' | 'json' | 'xlsx') => () => {
     window.location.assign(
       `/api/timelines/boards/${encodeURIComponent(p.boardId)}/export?format=${format}`,
     );
@@ -198,6 +198,7 @@ export function BoardHeader(p: BoardHeaderProps) {
   menu.push(
     { id: 'csv', label: 'Export CSV', onSelect: exportTo('csv') },
     { id: 'json', label: 'Export JSON', onSelect: exportTo('json') },
+    { id: 'xlsx', label: 'Export Excel (weekly Gantt)', onSelect: exportTo('xlsx') },
     {
       id: 'print',
       label: 'Print / Export PDF\u2026',

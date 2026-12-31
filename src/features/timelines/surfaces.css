@@ -802,6 +802,7 @@
 
 .tl-root .tl-people__bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
@@ -818,6 +819,7 @@
 
 .tl-root .tl-people__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-2);
 }
 
@@ -831,6 +833,7 @@
    line up with a box edge instead of floating over a content-sized table. */
 .tl-root .tl-people__scroll {
   overflow-x: auto;
+  position: relative; /* contains absolutely positioned cell content (1.4.10) */
   border: var(--keyline);
   border-radius: var(--r-card);
   background: var(--c-surface);

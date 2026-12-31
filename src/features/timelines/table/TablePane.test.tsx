@@ -491,7 +491,10 @@ describe('editing', () => {
     await user.click(screen.getByRole('button', { name: 'Choose end' }));
     const dialog = await screen.findByRole('dialog', { name: 'Choose end' });
     expect(within(dialog).getByText('February 2027')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: '26 February 2027' })).toHaveFocus();
+    // Focus lands a frame after the popup is shown (jsdom 31 implements popovers).
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: '26 February 2027' })).toHaveFocus(),
+    );
     const early = within(dialog).getByRole('button', {
       name: '25 February 2027, before the start date',
     });

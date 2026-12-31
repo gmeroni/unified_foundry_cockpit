@@ -4,9 +4,9 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 
 ## Deferred from v1 (explicitly cut to stay lean)
 
-- **CSV / Excel export** — export the weekly grid, demand grid, and quarter financial summary. _Accept:_ a button produces a CSV whose totals match the on-screen totals. _Files:_ a new `src/lib/exportCsv.ts` + buttons in the relevant views.
+- ~~**CSV / Excel export** — export the weekly grid, demand grid, and quarter financial summary. _Accept:_ a button produces a CSV whose totals match the on-screen totals. _Files:_ a new `src/lib/exportCsv.ts` + buttons in the relevant views.~~ **Done 2026-12-31:** CSV in #103 (Quotations grid and summary, Capacity weekly grid, Contract ledgers; `src/lib/exportCsv.ts`); Timelines Excel weekly Gantt in #114.
 - **What-if scenario compare** — duplicate a quarter's plan as a scenario and view side by side. _Accept:_ editing a scenario doesn't mutate the base; a diff view shows €/FTE deltas. _Files:_ `AppState` gains a `scenarios` slice (schema bump + migration); new `src/views/Scenarios/`.
-- **Print / PDF one-pager** — print stylesheet for Quarter Financials + Cross-Reference. _Accept:_ `@media print` renders a clean one-page summary. _Files:_ `src/styles/print.css`, a Print action.
+- ~~**Print / PDF one-pager** — print stylesheet for Quarter Financials + Cross-Reference. _Accept:_ `@media print` renders a clean one-page summary. _Files:_ `src/styles/print.css`, a Print action.~~ **Done 2026-12-31:** #127. Contract and the Capacity gap view print as one A4-landscape page; `e2e/print.spec.ts` asserts it. Contract prints the hero and quarter ledger; the year ledger, funding and Work Order ledger are screen-only.
 - **Per-project supply assignment** — split a resource's weekly % across projects so the cross-reference can say "Project X is short a Platform Engineer". _Accept:_ allocations carry an optional `projectId`; cross-reference can group by project. _Files:_ `Allocation` type (schema bump), Team Management grid, capacity engine.
 - **Baseline/Flex split in the cross-reference** — show gap separately for Baseline vs Flex demand/supply. _Files:_ `capacity.ts` (new variant), Cross-Reference toggle.
 - **Multi-engagement support** — manage more than one engagement file. _Files:_ persistence layer, a workspace switcher.
@@ -232,10 +232,11 @@ step is a checklist rather than a debugging session.
   demand but no roster → picks the staffed one instead) and the two that must
   not regress (both → current; neither → demand-only).
 
-  _Not built:_ the alternative was a "not staffed yet" banner replacing the
-  heatmap. Still open as a separate idea — navigating manually to an unstaffed
-  quarter shows the all-red heatmap with no explanation, which is the same
-  confusion in a place the default no longer sends you.
+  _Built since:_ the "not staffed yet" panel replacing the heatmap.
+  `src/features/team/gap/UnstaffedQuarter.tsx` renders whenever the selected
+  quarter has demand and no roster: supply and gap are em dashes, no shortfall
+  ramp, and the action copies the last staffed roster forward. Pinned in
+  `src/features/team/gap/cockpitModel.test.ts` (`model.unstaffed`).
 
 ## Surfaced by making quotations findable (2026-09-15)
 
@@ -302,8 +303,13 @@ oracle:live` is byte-identical before and after a project is marked.
 
 ## Open, from the 2026-09-11 production incident
 
-- **An orphan allocation is now INVISIBLE, and that was the cost of fixing the
-  contradiction.** `supplyBySkillMonth` used to count a cell whose (resource,
+- **FIXED — an orphan allocation is now INVISIBLE, and that was the cost of fixing the
+  contradiction.** _Resolution:_ `OrphanBanner` renders on the Team page above
+  both views (it was roster-only, so the landing gap view opened on "Nobody is
+  staffed in Q3.26" beside the cells that staffed it), and its action opens the
+  roster view on the broken quarter. `src/features/team/team.test.tsx` plants
+  the incident shape (cells in Q3.26, membership only in Q4.26) and asserts the
+  warning on both views. The original argument follows. `supplyBySkillMonth` used to count a cell whose (resource,
   quarter) had no membership row, deliberately —
   `src/engine/capacity.test.ts` argued it in three numbered points, the
   strongest being that a filter "would make a broken payload LOOK fine". It now
@@ -337,6 +343,13 @@ oracle:live` is byte-identical before and after a project is marked.
   any check that a migration's EFFECT survived. _Accept:_ a post-migration
   assertion, or a periodic integrity check, that fails when a table a migration
   populated has been emptied. _Files:_ `db/store.ts`, `db/pg.ts` (which is where the migration runner lives).
+
+  _Done 2026-12-31:_ `db/integrity.ts` states one invariant per populating
+  migration (0003 roster, 0009 `delivery_config`, 0011 `tl_workspace`), checked
+  when the store opens and after every committed snapshot write; a broken one
+  logs an `[integrity]` error line. It reports and does not repair or refuse.
+  _Residual:_ nothing alerts on that line; a log drain or alert rule is the
+  platform half.
 
 ## Surfaced by the Roadmap view (2026-09-24)
 
@@ -376,9 +389,10 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
 
 - ~~**No `--fill-*` tier in the app.**~~ DONE in PR #100: `--fill-deficit/surplus/warn` and `--fill-surplus-on-brand`, worn by meters, sparks, banner/toast rules and the roadmap cut rule, held to 3:1 by `fillContrast.node.test.ts`. The heat ramp stays on the inks on purpose (DESIGN.md).
 - ~~**Roadmap has no hatch.**~~ Stale: `.rm-seg--pipeline` and `.rm-cov__p` already wear `--c-hatch`; `unpriced` and `gap` are a dotted run in the DOM and in `roadmapImage.ts` alike, by design (DESIGN.md, "Colour is never the only channel").
-- **The 1.4.11 boundary fix is not universal.** The shared field, select and data input moved
-  to `--c-border-strong`; ~7 per-view hand-rolled inputs still draw their boundary in the row
-  rule at 1.23:1. Most are under `Demand/`.
+- **Inline editors have no resting boundary (1.4.11).** The rendered hand-rolled inputs moved to
+  `--c-border-strong` (accessibility audit A-05). What is left are quiet-until-hover editors (roster
+  names, People cells, Demand estimate input); drawing a resting edge changes the grids' look, so it
+  is a design decision. See `docs/audits/2026-12-accessibility-audit.md` A-07.
 - ~~**26 call sites still say `variant="subtle"` / `"danger"`.**~~ DONE: six remained, all renamed, alias table deleted (PR #101).
 - ~~**`/admin` is a fourth page width.**~~ Stale: `/admin` renders inside `ShellFrame` and takes `.shell__content` like every page; `app/states.css` records it. No `72rem` remains in the tree.
 - ~~**`.heat-cell__sd-tag` is improved, not solved.**~~ Stale: the selector went with the div-grid heatmap, which is now a table; no `sd-tag` exists in `src/`.

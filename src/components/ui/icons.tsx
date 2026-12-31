@@ -94,6 +94,25 @@ export function DownloadIcon({ size = 15 }: { size?: number }) {
   );
 }
 
+/** Print — a printer: paper in, tray out. */
+export function PrintIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M4.6 5.4V2.6h6.8v2.8" />
+        <path d="M4.6 11.4H3.2a1 1 0 0 1-1-1V6.4a1 1 0 0 1 1-1h9.6a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-1.4" />
+        <path d="M4.6 9.2h6.8v4.2H4.6z" />
+      </g>
+    </svg>
+  );
+}
+
 /** Trash — delete/remove. */
 export function TrashIcon({ size = 15 }: { size?: number }) {
   return (

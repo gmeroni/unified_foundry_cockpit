@@ -30,6 +30,9 @@ vi.mock('../../../../../../server/auth/guard.ts', () => ({
   adminStore: async () => (await store()).db,
 }));
 
+import { XLSX_MIME } from '../../../../../../server/timelines/xlsx.ts';
+import { readZip } from '../../../../../../server/timelines/zipTestkit.ts';
+
 const { GET } = await import('./route.ts');
 
 const NOW = '2026-12-18T10:00:00.000Z';
@@ -297,9 +300,35 @@ describe('GET export', () => {
     expect(JSON.stringify(body)).not.toContain('Person C');
   });
 
+  it('is a workbook for format=xlsx: one row per item, one shaded column per week', async () => {
+    access.mockResolvedValue({ status: 'signed-in', user: READER });
+    const id = await newBoard();
+    await apply(id, [
+      group('group-g1', 1000),
+      item('item-aaa', 'group-g1', {
+        name: 'Berth survey',
+        start: '2026-12-01',
+        end: '2026-12-16',
+      }),
+      item('item-bbb', 'group-g1', { name: '=HYPERLINK(1)', position: 2000 }),
+    ]);
+    const res = await call(id, '?format=xlsx');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toBe(XLSX_MIME);
+    expect(res.headers.get('Content-Disposition')).toMatch(/filename="timelines-.*\.xlsx"/);
+    const sheet = readZip(Buffer.from(await res.arrayBuffer())).get('xl/worksheets/sheet1.xml')!;
+    expect(sheet).toContain('Berth survey');
+    expect(sheet).toContain('>2026-11-30<'); // the Monday the bar starts in
+    expect(sheet).toContain('>=HYPERLINK(1)<'); // text, never a formula: no <f> element
+    expect(sheet).not.toContain('<f>');
+    // 2026-12-01 .. 2026-12-16 touches the weeks of Nov 30, Dec 7 and Dec 14: three shaded cells.
+    const row = /<row r="3">.*?<\/row>/.exec(sheet)![0];
+    expect(row.match(/ s="2"/g)).toHaveLength(3);
+  });
+
   it('is 400 for a format it does not know', async () => {
     const id = await newBoard();
-    const res = await call(id, '?format=xlsx');
+    const res = await call(id, '?format=ods');
     expect(res.status).toBe(400);
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     expect(await res.json()).toEqual({ error: expect.stringContaining('format') });
