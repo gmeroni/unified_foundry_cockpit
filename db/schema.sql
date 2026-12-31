@@ -606,6 +606,8 @@ CREATE TABLE tl_row (
 
 CREATE UNIQUE INDEX tl_row_board_num_key ON tl_row (board_id, num) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX tl_row_board_legacy_key ON tl_row (board_id, legacy_id) WHERE legacy_id IS NOT NULL;
+-- One live row per DevOps work item per board (migration 0019).
+CREATE UNIQUE INDEX tl_row_board_ado_key ON tl_row (board_id, ado_id) WHERE ado_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX tl_row_board_parent_idx ON tl_row (board_id, parent_id, position);
 CREATE INDEX tl_row_parent_idx ON tl_row (parent_id);
 
