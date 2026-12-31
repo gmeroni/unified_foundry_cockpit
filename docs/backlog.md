@@ -382,9 +382,10 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
 
 - ~~**No `--fill-*` tier in the app.**~~ DONE in PR #100: `--fill-deficit/surplus/warn` and `--fill-surplus-on-brand`, worn by meters, sparks, banner/toast rules and the roadmap cut rule, held to 3:1 by `fillContrast.node.test.ts`. The heat ramp stays on the inks on purpose (DESIGN.md).
 - ~~**Roadmap has no hatch.**~~ Stale: `.rm-seg--pipeline` and `.rm-cov__p` already wear `--c-hatch`; `unpriced` and `gap` are a dotted run in the DOM and in `roadmapImage.ts` alike, by design (DESIGN.md, "Colour is never the only channel").
-- **The 1.4.11 boundary fix is not universal.** The shared field, select and data input moved
-  to `--c-border-strong`; ~7 per-view hand-rolled inputs still draw their boundary in the row
-  rule at 1.23:1. Most are under `Demand/`.
+- **Inline editors have no resting boundary (1.4.11).** The rendered hand-rolled inputs moved to
+  `--c-border-strong` (accessibility audit A-05). What is left are quiet-until-hover editors (roster
+  names, People cells, Demand estimate input); drawing a resting edge changes the grids' look, so it
+  is a design decision. See `docs/audits/2026-12-accessibility-audit.md` A-07.
 - ~~**26 call sites still say `variant="subtle"` / `"danger"`.**~~ DONE: six remained, all renamed, alias table deleted (PR #101).
 - ~~**`/admin` is a fourth page width.**~~ Stale: `/admin` renders inside `ShellFrame` and takes `.shell__content` like every page; `app/states.css` records it. No `72rem` remains in the tree.
 - ~~**`.heat-cell__sd-tag` is improved, not solved.**~~ Stale: the selector went with the div-grid heatmap, which is now a table; no `sd-tag` exists in `src/`.
