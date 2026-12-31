@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { TlBoardOp } from '@/domain/timelines';
-import { chunk, createHistory, inverseOf } from './undo';
+import { chunk, createHistory, inverseOf, keysOverlap } from './undo';
 import type { HistoryStep } from './undo';
 
 const op = (id: string): TlBoardOp => ({ kind: 'row.delete', id });
@@ -31,12 +31,62 @@ describe('history', () => {
     expect(h.canRedo()).toBe(false);
   });
 
-  it('keeps at least 100 steps (cap 200)', () => {
+  it('keeps 100 steps, dropping the oldest', () => {
     const h = createHistory();
     for (let i = 0; i < 250; i += 1) h.record(step(`o${i}`, [`r${i}`]));
     let n = 0;
-    while (h.takeUndo()) n += 1;
-    expect(n).toBe(200);
+    let last: HistoryStep | null = null;
+    for (let s = h.takeUndo(); s; s = h.takeUndo()) {
+      n += 1;
+      last = s;
+    }
+    expect(n).toBe(100);
+    expect(last?.opIds).toEqual(['o150']);
+  });
+
+  it('names the step an undo or redo would take', () => {
+    const h = createHistory();
+    expect(h.undoLabel()).toBeNull();
+    h.record({ ...step('1', ['a']), label: 'Delete \u201ca\u201d' });
+    expect(h.undoLabel()).toBe('Delete \u201ca\u201d');
+    h.recordRedo(h.takeUndo() as HistoryStep);
+    expect(h.undoLabel()).toBeNull();
+    expect(h.redoLabel()).toBe('Delete \u201ca\u201d');
+  });
+
+  it('dropBlocked forgets the overlapping steps behind, transitively, and keeps the rest', () => {
+    const upd = (id: string, field: string): TlBoardOp => ({
+      kind: 'row.update',
+      id,
+      fields: { [field]: { from: 0, to: 1 } },
+    });
+    const st = (opId: string, ops: TlBoardOp[]): HistoryStep => ({
+      opIds: [opId],
+      ops,
+      inverses: ops.map(() => []),
+    });
+    const h = createHistory();
+    h.record(st('create-z', [{ kind: 'row.restore', id: 'z' }])); // row:z:$
+    h.record(st('y-pct', [upd('y', 'pct')])); // unrelated
+    h.record(st('x-pct', [upd('x', 'pct')])); // other field of x
+    h.record(st('bulk', [upd('x', 'name'), upd('z', 'pct')])); // x.name AND z.pct
+    h.record(st('x-name', [upd('x', 'name')]));
+    // x's name was changed by someone since: the top step is taken and refused.
+    expect(h.takeUndo()?.opIds).toEqual(['x-name']);
+    // bulk shares x.name; once dropped, its z.pct reaches create-z's whole row.
+    expect(h.dropBlocked('undo', new Set(['row:x:name']))).toBe(2);
+    const left: string[] = [];
+    for (let s = h.takeUndo(); s; s = h.takeUndo()) left.push(s.opIds[0]);
+    expect(left).toEqual(['x-pct', 'y-pct']);
+  });
+
+  it('keysOverlap: same field, or the whole entity', () => {
+    expect(keysOverlap(new Set(['row:a:name']), new Set(['row:a:name']))).toBe(true);
+    expect(keysOverlap(new Set(['row:a:name']), new Set(['row:a:pct']))).toBe(false);
+    expect(keysOverlap(new Set(['row:a:$']), new Set(['row:a:pct']))).toBe(true);
+    expect(keysOverlap(new Set(['row:a:pct']), new Set(['row:a:$']))).toBe(true);
+    expect(keysOverlap(new Set(['row:a:$']), new Set(['row:b:$']))).toBe(false);
+    expect(keysOverlap(new Set(['dep:a>b:$']), new Set(['dep:a>b:lagDays']))).toBe(true);
   });
 
   it('the inverse of a step is every op inverse, last op first', () => {
