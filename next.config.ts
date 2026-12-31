@@ -14,6 +14,15 @@ import type { NextConfig } from 'next';
 // image optimiser answers BEFORE the proxy gate runs, so a remote pattern would
 // make it an unauthenticated fetcher of those hosts (server/auth/gate.ts).
 const nextConfig: NextConfig = {
+  // The e2e dev server's own build directory (playwright.config.ts sets it). The
+  // default `.next/dev` is shared by every `next dev` and `next build` in this
+  // checkout, and when a second one rewrites it under a running server Next
+  // answers every HMR connect with `reloadPage` forever ("HMR hash mismatch"):
+  // the browser reloads, reconnects, is told to reload again, and the e2e setup
+  // never settles. A dedicated directory cannot be touched by anyone else.
+  // Unset everywhere else, so dev, build and Vercel keep `.next`.
+  ...(process.env.COCKPIT_DIST_DIR ? { distDir: process.env.COCKPIT_DIST_DIR } : {}),
+
   // No `X-Powered-By: Next.js` banner.
   poweredByHeader: false,
 
