@@ -14,16 +14,21 @@
 //     start) or its end (for *F; start if it has no end) with that limit. A
 //     missing date on either side is never a violation: an unscheduled row
 //     breaks nothing.
-//   * canDepend refuses, with one plain sentence each: a row on itself, a row
-//     that is gone, a row and its own ancestor or descendant (the group's dates
-//     come from its items, so the link would chase itself), and a link that
-//     closes a loop. A duplicate pair is NOT refused here; cleanDeps drops it.
+//   * canDepend is the SERVER'S rule (src/domain/timelinesLinks.ts, which
+//     db/timelinesOps.ts applies too), worded for the picker: a row on itself,
+//     a row that is gone, a row and its own ancestor or descendant (the group's
+//     dates come from its items, so the link would chase itself), a pair that
+//     is already linked, and a link that closes a loop, counting the paths
+//     through groups. So the picker and drag-to-link never offer a link the
+//     server would refuse (src/domain/timelinesLinks.cases.ts is one table
+//     that both test suites run).
 //   * cleanDeps keeps links in the order given and drops each one that is a
 //     duplicate, a self link, touches a missing row, joins a row to its
 //     ancestor or descendant, or would close a loop with the links kept so far.
 
 import type { TlDependency, TlDependencyMode, TlDepStrictness } from '@/domain/timelines';
 import { MON_TO_FRI } from '@/domain/timelines';
+import { linkRefusal, type LinkRefusal } from '@/domain/timelinesLinks';
 import { addWork, toDay } from './calendar';
 import type { DayNum } from './calendar';
 import type { TlDerived } from './derive';
@@ -75,17 +80,6 @@ function related(tree: TlTree, a: string, b: string): boolean {
   return tree.ancestorsOf(a).some((r) => r.id === b) || tree.ancestorsOf(b).some((r) => r.id === a);
 }
 
-/** Successor lists (pred -> succs) of the given links. */
-function successorsOf(deps: readonly Pair[]): Map<string, string[]> {
-  const next = new Map<string, string[]>();
-  for (const d of deps) {
-    const list = next.get(d.predId);
-    if (list) list.push(d.succId);
-    else next.set(d.predId, [d.succId]);
-  }
-  return next;
-}
-
 /** True when `target` can be reached from `from` by following successors. */
 function reaches(next: Map<string, string[]>, from: string, target: string): boolean {
   const seen = new Set<string>();
@@ -100,26 +94,23 @@ function reaches(next: Map<string, string[]>, from: string, target: string): boo
   return false;
 }
 
+/** The picker's sentence for each refusal. */
+export const LINK_REFUSAL_TEXT: Record<LinkRefusal, string> = {
+  self: 'A row cannot depend on itself.',
+  gone: 'One of these rows no longer exists.',
+  family: 'A row cannot depend on its own group or on one of its own items.',
+  duplicate: 'These rows are already linked.',
+  loop: 'This link would create a loop of dependencies.',
+};
+
 export function canDepend(
   tree: TlTree,
   deps: readonly Pair[],
   predId: string,
   succId: string,
 ): { ok: true } | { ok: false; reason: string } {
-  if (predId === succId) return { ok: false, reason: 'A row cannot depend on itself.' };
-  if (!tree.byId.has(predId) || !tree.byId.has(succId)) {
-    return { ok: false, reason: 'One of these rows no longer exists.' };
-  }
-  if (related(tree, predId, succId)) {
-    return {
-      ok: false,
-      reason: 'A row cannot depend on its own group or on one of its own items.',
-    };
-  }
-  if (reaches(successorsOf(deps), succId, predId)) {
-    return { ok: false, reason: 'This link would create a loop of dependencies.' };
-  }
-  return { ok: true };
+  const refusal = linkRefusal(tree.byId, deps, predId, succId);
+  return refusal === null ? { ok: true } : { ok: false, reason: LINK_REFUSAL_TEXT[refusal] };
 }
 
 export function cleanDeps(

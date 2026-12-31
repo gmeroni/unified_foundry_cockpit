@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { toDay } from './calendar';
-import { canDepend, cleanDeps, depLimit, isViolated } from './deps';
+import { LINK_REFUSAL_TEXT, canDepend, cleanDeps, depLimit, isViolated } from './deps';
 import { buildTree } from './tree';
 import { dep, leaf, row, wd } from './testkit';
 import type { TlDepType } from '@/domain/timelines';
+import { LINK_CASES, LINK_CASE_DEPS, LINK_CASE_ROWS } from '@/domain/timelinesLinks.cases';
 
 const span = (s: number | null, e: number | null) => ({
   start: s === null ? null : wd(s),
@@ -129,6 +130,27 @@ describe('canDepend', () => {
     ].map((r) => (r.ok ? '' : r.reason));
     expect(new Set(reasons).size).toBe(4);
     for (const r of reasons) expect(r).toMatch(/^[A-Z][^.]*\.$/);
+  });
+});
+
+// The same table db/timelinesOps.test.ts runs against the server's applier.
+describe('canDepend agrees with the server (shared case table)', () => {
+  const tree = buildTree(
+    LINK_CASE_ROWS.map((r) =>
+      row({
+        id: r.id,
+        parentId: r.parentId,
+        level: r.level,
+        deletedAt: r.deleted ? '2026-01-01T00:00:00Z' : null,
+      }),
+    ),
+  );
+  const deps = LINK_CASE_DEPS.map((d) => dep(d.predId, d.succId));
+  it.each(LINK_CASES)('$name', (c) => {
+    const verdict = canDepend(tree, deps, c.predId, c.succId);
+    expect(verdict).toEqual(
+      c.expect === null ? { ok: true } : { ok: false, reason: LINK_REFUSAL_TEXT[c.expect] },
+    );
   });
 });
 
