@@ -601,6 +601,13 @@ export function auth0ClientFor(config: Auth0Config): Auth0Client {
         path: '/',
       },
     },
+    // ONE LOGIN TRANSACTION AT A TIME. With parallel transactions every hit on
+    // the public /auth/login sets another hour-long `__txn_<state>` cookie on
+    // Path=/, so a page that opens the login URL many times can grow this
+    // origin's Cookie header until every request is refused for that hour. The
+    // cost: two tabs signing in at the same moment, of which the second
+    // callback fails state and lands on /sign-in (`finishCallback`).
+    enableParallelTransactions: false,
     transactionCookie: {
       // The short-lived state/PKCE cookie. `Lax` is correct and deliberate: the
       // callback is a top-level GET navigation from Auth0, which a Lax cookie IS

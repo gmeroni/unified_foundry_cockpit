@@ -82,12 +82,6 @@ export const HistoryIcon = () => (
     <path d="M8 5v3.2l2 1.3" />
   </Svg>
 );
-export const RestoreIcon = () => (
-  <Svg>
-    <path d="M3 8a5 5 0 1 0 1.5-3.5" />
-    <path d="M3 2.5v3h3" />
-  </Svg>
-);
 export const ExpandIcon = () => (
   <Svg>
     <path d="M6 3 2.5 8 6 13" />
