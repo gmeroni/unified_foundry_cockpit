@@ -10,7 +10,7 @@ Each item is self-contained: problem, acceptance test, affected files. Work one 
 - **Per-project supply assignment** — split a resource's weekly % across projects so the cross-reference can say "Project X is short a Platform Engineer". _Accept:_ allocations carry an optional `projectId`; cross-reference can group by project. _Files:_ `Allocation` type (schema bump), Team Management grid, capacity engine.
 - **Baseline/Flex split in the cross-reference** — show gap separately for Baseline vs Flex demand/supply. _Files:_ `capacity.ts` (new variant), Cross-Reference toggle.
 - **Multi-engagement support** — manage more than one engagement file. _Files:_ persistence layer, a workspace switcher.
-- **Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.
+- ~~**Undo / redo** — history stack over store mutations. _Files:_ `src/state/history.ts`.~~ **Financials done 2026-12-31:** per-tab history of the store's snapshots, one step per action, `withHistory(label, fn)` for multi-action steps, cleared on remote adoption; buttons and Ctrl/Cmd+Z in the cockpit bar. Design: `docs/design/2026-12-undo-redo-financials.md`. Project Planning has its own (op-based).
 - **Charts** — capacity trend and burn-vs-commitment over quarters. _Files:_ a small chart component (no heavy dep); Quarter Financials + Cross-Reference.
 
 ## CLOSED — the demo seed no longer carries real data (2026-09-11)
