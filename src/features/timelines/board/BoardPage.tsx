@@ -252,18 +252,18 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   const viewportWidth = useViewportWidth();
   const scroller = useRef<HTMLDivElement>(null);
   const [measureScroller, scrollerWidth] = useElementWidth<HTMLDivElement>(1200);
+  const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
   const scrollerRef = useCallback(
     (el: HTMLDivElement | null) => {
       scroller.current = el;
+      setScrollerEl(el);
       measureScroller(el);
     },
     [measureScroller],
   );
   // Row hover lights the row in both panes (delegated; rowHover.ts).
-  useEffect(() => {
-    const el = scroller.current;
-    return el ? linkRowHover(el) : undefined;
-  }, []);
+  // The scroller mounts after the loading state, so this keys on the element.
+  useEffect(() => (scrollerEl ? linkRowHover(scrollerEl) : undefined), [scrollerEl]);
   // A downgrade removes edit controls at once; one of them may have had focus.
   const wasEditing = useRef(canEdit);
   useEffect(() => {

@@ -533,8 +533,11 @@ export function TablePane({
     }
   };
 
+  // Where the last row menu opened: "Change colour…" opens its list there.
+  const menuAnchor = useRef<PopupAnchor | null>(null);
   const openMenu = (rowId: string, anchor: PopupAnchor): void => {
     const items = menuItemsFor(rowId);
+    menuAnchor.current = anchor;
     if (items) setRowMenu({ anchor, items });
   };
 
@@ -545,10 +548,11 @@ export function TablePane({
    */
   const openColourMenu = (rowId: string): void => {
     const e = rowEntry(rowId);
-    if (!e || !rowMenu) return;
+    const anchor = menuAnchor.current;
+    if (!e || !anchor) return;
     const current = e.row.color ?? DEFAULT_GROUP_COLOUR;
     setRowMenu({
-      anchor: rowMenu.anchor,
+      anchor,
       label: 'Group colour',
       items: GROUP_COLOURS.map(([token, name]) => ({
         kind: 'item',
