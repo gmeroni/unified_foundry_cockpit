@@ -15,7 +15,7 @@ export interface ExportCsvButtonProps {
   label?: string;
   title?: string;
   size?: 'sm' | 'md';
-  variant?: 'secondary' | 'ghost';
+  variant?: 'secondary';
   disabled?: boolean;
 }
 
