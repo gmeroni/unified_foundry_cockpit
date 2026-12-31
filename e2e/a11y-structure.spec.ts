@@ -93,3 +93,33 @@ test('the roster remove buttons are at least 24x24', async ({ page }) => {
   expect(box!.width).toBeGreaterThanOrEqual(24);
   expect(box!.height).toBeGreaterThanOrEqual(24);
 });
+
+// WCAG 1.4.10 Reflow: at 320 CSS px the page itself must not scroll sideways. A wide
+// table scrolls inside its own card. Loaded at 320, not resized to it: a resize
+// from a wider layout leaves transient widths and reports false positives.
+test.describe('reflow at 320 CSS px', () => {
+  test.use({ viewport: { width: 320, height: 700 } });
+  const reflowUrls = (): [string, string][] => [
+    ['team gap', routeUrl('cockpit')],
+    ['roster', routeUrl('roster')],
+    ['demand', routeUrl('demand')],
+    ['roadmap', routeUrl('roadmap')],
+    ['contract', routeUrl('contract')],
+    ['data', routeUrl('data')],
+    ['timelines home', TIMELINES_URL],
+    ['timelines people', TIMELINES_PEOPLE_URL],
+    ['timelines settings', '/timelines/settings'],
+  ];
+  for (const [name] of reflowUrls()) {
+    test(`no sideways page scroll: ${name}`, async ({ page }) => {
+      await page.goto(reflowUrls().find(([n]) => n === name)![1]);
+      await expect(page.getByRole('main')).toHaveCount(1);
+      await page.waitForLoadState('networkidle');
+      const w = await page.evaluate<string>(
+        `document.documentElement.scrollWidth + '/' + document.documentElement.clientWidth`,
+      );
+      const [scroll, client] = w.split('/').map(Number);
+      expect(scroll, `scrollWidth/clientWidth ${w}`).toBeLessThanOrEqual(client);
+    });
+  }
+});

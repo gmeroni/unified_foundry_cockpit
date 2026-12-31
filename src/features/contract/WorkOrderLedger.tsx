@@ -182,7 +182,7 @@ export function WorkOrderLedger({ model, projects, today }: WorkOrderLedgerProps
           aria-label="Work orders, table"
           className={swapped ? 'ui-enter' : undefined}
         >
-          <div className="card ct-card">
+          <div className="card ct-card" tabIndex={0} role="region" aria-label="Work order ledger">
             <table className="num ct-led ct-wo">
               <caption className="ct-led__cap">
                 <span className="ct-led__capin">

@@ -102,7 +102,10 @@
 
 .cap-skills-card {
   padding: 0;
-  overflow: hidden;
+  /* Scrolls, not clips: at 320px the table is wider than the card (1.4.10). */
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
 }
 
 .cap-skills {

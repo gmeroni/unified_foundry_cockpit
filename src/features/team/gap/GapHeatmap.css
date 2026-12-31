@@ -59,6 +59,9 @@
 /* The scroller is the TABLE's, not the card's, so the legend and the keyboard
    hint below it stay put while the grid scrolls sideways on a narrow screen. */
 .hm-scroll {
+  /* The screen-reader spans inside are position:absolute; without a containing
+     block here they escape the clip and widen the page (1.4.10). */
+  position: relative;
   overflow-x: auto;
 }
 

@@ -84,7 +84,7 @@ export function YearRead({ model }: YearReadProps) {
       claim={model.yearClaim}
       note={model.yearNote}
       figures={
-        <div className="card ct-card">
+        <div className="card ct-card" tabIndex={0} role="region" aria-label="Contract year ledger">
           <table className="num ct-led ct-yr">
             <caption className="ct-led__cap">
               <span className="ct-led__capin">
