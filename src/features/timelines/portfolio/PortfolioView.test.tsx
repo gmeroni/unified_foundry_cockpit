@@ -1,7 +1,7 @@
 // PortfolioView over a stubbed fetch: one summary bar per board, filters,
 // collapse persisted per user, read-only (no editors, no draggable).
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceProvider, createWorkspaceStore } from '@/features/timelines/state';
 import { person } from '@/features/timelines/engine/testkit';
@@ -80,33 +80,42 @@ const portfolio = {
 };
 
 async function mount(sub = 'u1', feedData: unknown = portfolio, canWrite = false) {
+  // THE ACCESS ANSWER DECIDES WHOSE PREFERENCES THE VIEW READS. Until it lands
+  // `sub` is '' and useUserPrefs hands out a throwaway cell, so a click made in
+  // that window (Tabular, a column toggle) is written to a cell that is discarded
+  // when the real one arrives. The feed and the access answer are two fetches that
+  // settle in either order, and on a loaded machine the rows could be on screen
+  // first; mount therefore does not return until the access answer has been read.
+  let accessRead = false;
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string) =>
-      url.endsWith('/access')
-        ? new Response(
-            JSON.stringify({
-              level: canWrite ? 'write' : 'read',
-              cockpit: false,
-              admin: false,
-              sub,
-            }),
-            {
-              status: 200,
-            },
-          )
-        : new Response(JSON.stringify(feedData), { status: 200 }),
-    ),
+    vi.fn(async (url: string) => {
+      if (!url.endsWith('/access')) return new Response(JSON.stringify(feedData), { status: 200 });
+      const res = new Response(
+        JSON.stringify({ level: canWrite ? 'write' : 'read', cockpit: false, admin: false, sub }),
+        { status: 200 },
+      );
+      const read = res.json.bind(res);
+      res.json = async () => {
+        const body = await read();
+        accessRead = true;
+        return body;
+      };
+      return res;
+    }),
   );
   const server = fakeServer(payloadOf([]));
   server.workspace.people = [person('p1', 'Person A'), person('p2', 'Person B')];
   const ws = createWorkspaceStore({ api: server.api });
   await ws.getState().load();
-  return render(
+  const view = render(
     <WorkspaceProvider store={ws}>
       <PortfolioView />
     </WorkspaceProvider>,
   );
+  await waitFor(() => expect(accessRead).toBe(true));
+  await act(async () => {});
+  return view;
 }
 
 describe('PortfolioView', () => {

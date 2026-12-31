@@ -127,15 +127,20 @@ describe('readAuth0Config refuses', () => {
     // `openssl rand -hex 32` is what Auth0 documents; base64 is the other
     // common shape. Many draws, so the floor is not passing by luck.
     for (let i = 0; i < 200; i += 1) {
-      for (const secret of [
-        randomBytes(32).toString('hex'),
-        randomBytes(32).toString('base64'),
-        randomBytes(16).toString('hex'),
-      ]) {
+      for (const secret of [randomBytes(32).toString('hex'), randomBytes(32).toString('base64')]) {
         expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: secret }).ok, secret).toBe(
           true,
         );
       }
+    }
+    // The shortest secret the length floor allows, `openssl rand -hex 16`, is
+    // FIXED here and not drawn. A random 32-character hex string scores below the
+    // 96-bit floor about once in 10 000 (measured over 200 000 draws), so drawing
+    // 200 of them made this test fail one run in fifty. The floor refusing that
+    // one-in-10 000 secret is by design (it fails closed, with a message); the
+    // test's claim is only that the ordinary shape passes.
+    for (const fixed of ['3f9a1c7e5b20d84a6e0f9c3b7a15d28e', 'c41e08b7d5a29f6310ea7b4c8d29f5a0']) {
+      expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: fixed }).ok, fixed).toBe(true);
     }
     expect(estimatedEntropyBits(randomBytes(32).toString('hex'))).toBeGreaterThan(200);
   });
