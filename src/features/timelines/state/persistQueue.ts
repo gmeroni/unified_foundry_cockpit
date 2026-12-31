@@ -24,6 +24,11 @@
 // on one board never both send a batch: each sends its own, and the orphans of
 // a closed tab go to exactly one of the tabs that open after it.
 //
+// ONLY ITS AUTHOR SENDS IT. A record carries the `sub` of the person who made
+// the edit, and a board claims only the orphans of the person now signed in. A
+// left-behind batch of anyone else (a shared laptop, a session that expired
+// without a sign-out) is deleted at claim time, never sent under another name.
+//
 // NO COPY OUTLIVES THE SESSION (src/state/persistence.ts has the policy). A
 // 401 purges every record, sign-out's `Clear-Site-Data: "storage"` wipes the
 // database, and a queue cleared on a permission change forgets its records.
@@ -50,6 +55,8 @@ export interface QueueRecord {
   at: number;
   seq: number;
   baseRev: number;
+  /** The signed-in person who made the edit (TlAccess.sub). */
+  sub: string;
   ops: TlBoardOp[];
   inverses: TlBoardOp[][];
 }
@@ -74,12 +81,18 @@ export interface QueueLocks {
 
 export interface QueuePersistence {
   readonly owner: string;
-  save(boardId: string, batch: Pick<QueueRecord, 'opId' | 'ops' | 'inverses' | 'baseRev'>): void;
+  save(
+    boardId: string,
+    batch: Pick<QueueRecord, 'opId' | 'ops' | 'inverses' | 'baseRev' | 'sub'>,
+  ): void;
   forget(boardId: string, opId: string): void;
   /** Forget everything: the session ended. */
   purge(): void;
-  /** Take this board's orphaned records (their page is gone), oldest first. */
-  claim(boardId: string): Promise<QueueRecord[]>;
+  /**
+   * Take this board's orphaned records (their page is gone) made by `sub`,
+   * oldest first; delete the orphans anyone else made.
+   */
+  claim(boardId: string, sub: string): Promise<QueueRecord[]>;
   /** Resolves when every write issued so far has settled (tests, flush). */
   flushed(): Promise<void>;
 }
@@ -100,6 +113,7 @@ export function createQueuePersistence(
   return {
     owner,
     save(boardId, b) {
+      if (b.sub === '') return; // nobody signed in: nothing may be kept
       const rec: QueueRecord = {
         boardId,
         opId: b.opId,
@@ -107,6 +121,7 @@ export function createQueuePersistence(
         at: clock(),
         seq: seq++,
         baseRev: b.baseRev,
+        sub: b.sub,
         ops: b.ops,
         inverses: b.inverses,
       };
@@ -118,15 +133,19 @@ export function createQueuePersistence(
     purge() {
       enqueue(() => backend.clear());
     },
-    claim(boardId) {
+    claim(boardId, sub) {
       const run = tail.then(() =>
         locks.exclusive(boardId, async () => {
           const [records, alive] = await Promise.all([backend.list(boardId), locks.alive()]);
-          const orphans = records
-            .filter((r) => r.owner !== owner && !alive.has(r.owner))
+          const orphans = records.filter((r) => r.owner !== owner && !alive.has(r.owner));
+          const mine = orphans
+            .filter((r) => sub !== '' && r.sub === sub)
             .sort((a, b) => a.at - b.at || a.seq - b.seq);
-          for (const r of orphans) await backend.put({ ...r, owner });
-          return orphans.map((r) => ({ ...r, owner }));
+          for (const r of orphans) {
+            if (mine.includes(r)) await backend.put({ ...r, owner });
+            else await backend.remove(r.boardId, r.opId);
+          }
+          return mine.map((r) => ({ ...r, owner }));
         }),
       );
       const settled = run.catch((): QueueRecord[] => []);

@@ -34,9 +34,9 @@
 // every publish, so an open board flips to the next day by itself.
 //
 // UNSENT EDITS SURVIVE A RELOAD (persistQueue.ts). Every queued batch is also
-// saved to IndexedDB with the rev it was built on, and forgotten once the server
-// answers it or drops it. load() first claims the batches a closed tab left on
-// this board, puts them at the head of the queue, lays them over the fresh
+// saved to IndexedDB with the rev it was built on and its author's sub, and
+// forgotten once the server answers it or drops it. The first load claims the
+// batches a closed tab left on this board by the person now signed in, puts them at the head of the queue, lays them over the fresh
 // payload like any pending batch (their inverses recomputed against it), and
 // sends them once the board is ready, with the `baseRev` they were built on so
 // the delete-conflict check still sees what changed since. A 401 purges the
@@ -467,7 +467,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
           ops,
           inverses: built.inverses.slice(j * BATCH_LIMIT, j * BATCH_LIMIT + ops.length),
         };
-        persistence?.save(boardId, { ...batch, baseRev: get().rev });
+        persistence?.save(boardId, { ...batch, baseRev: get().rev, sub: get().access.sub });
         queue.enqueue(batch);
       });
       if (ownOpIds.size > OWN_OP_MEMORY) {
@@ -523,6 +523,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     // ----- loading and syncing ----------------------------------------------
     async function fetchAll(): Promise<void> {
       const [access, payload] = await Promise.all([api.fetchAccess(), api.fetchBoard(boardId)]);
+      await claimLeftBehind(access.sub);
       let e = entitiesFromPayload(payload);
       for (const b of queue.snapshot()) {
         const laid = applyOps(e, b.ops, { now: now().toISOString(), rev: payload.rev });
@@ -539,10 +540,10 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     }
 
     /** Puts the batches a closed tab left on this board at the head of the queue, unsent. */
-    async function claimLeftBehind(): Promise<void> {
+    async function claimLeftBehind(sub: string): Promise<void> {
       if (!persistence || claimed) return;
       claimed = true;
-      const records = await persistence.claim(boardId);
+      const records = await persistence.claim(boardId, sub);
       if (records.length === 0) return;
       for (const r of records) ownOpIds.add(r.opId);
       queue.restore(
@@ -632,7 +633,6 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         loadPromise = (async () => {
           set({ status: 'loading', failure: null });
           try {
-            await claimLeftBehind();
             await fetchAll();
             if (queue.pending() > 0) queue.resume();
           } catch (e) {
@@ -652,7 +652,11 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
             if (repersist) {
               repersist = false;
               for (const b of queue.snapshot()) {
-                persistence?.save(boardId, { ...b, baseRev: b.baseRev ?? get().rev });
+                persistence?.save(boardId, {
+                  ...b,
+                  baseRev: b.baseRev ?? get().rev,
+                  sub: get().access.sub,
+                });
               }
             }
             queue.resume();

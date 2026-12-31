@@ -163,6 +163,33 @@ describe('the op queue across a reload', () => {
     expect(device.records.size).toBe(0);
   });
 
+  it('never sends another person\u2019s left-behind edit: it is deleted instead', async () => {
+    vi.useFakeTimers();
+    const device = fakeDevice();
+    const server = fakeServer(payloadOf(fixture()));
+    server.onOps = () => {
+      throw offline();
+    };
+    const a = await openTab(server, device, 'tab-a');
+    a.store.getState().updateField('a', 'name', 'Quay wall north');
+    await tick();
+    expect([...device.records.values()].map((r) => r.sub)).toEqual(['u1']);
+    device.close('tab-a');
+
+    // Someone else signs in on this browser and opens the board.
+    server.access = { ...server.access, sub: 'u2' };
+    const before = server.posted.length;
+    server.onOps = (batch) => {
+      server.rev += 1;
+      return result({ rev: server.rev, applied: batch.ops.map((_, i) => i) });
+    };
+    const b = await openTab(server, device, 'tab-b');
+    await tick();
+    expect(server.posted.slice(before)).toEqual([]);
+    expect(nameOf(b, 'a')).toBe('Quay wall');
+    expect(device.records.size).toBe(0);
+  });
+
   it('two tabs open on one board never send the same batch', async () => {
     vi.useFakeTimers();
     const device = fakeDevice();
