@@ -184,6 +184,14 @@ describe('the orphan warning, on the 2026-09-11 incident shape', () => {
     expect(slot?.nextElementSibling).toHaveClass('unstaffed');
   });
 
+  it('gives an unstaffed quarter no worst cell in the hero, as it gives it no net gap', () => {
+    plantIncident();
+    const { container } = renderTeam();
+    const figs = container.querySelector('.hero .figs')?.textContent ?? '';
+    expect(figs).toContain('no roster, so no cell to rank');
+    expect(figs).not.toMatch(/-\d/);
+  });
+
   it('warns once on the roster view, in the same place', () => {
     plantIncident();
     search = 'view=roster';
