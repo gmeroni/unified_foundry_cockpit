@@ -484,10 +484,6 @@ building it.
   - the DevOps column is empty until a cockpit reader opens the commercial panel;
   - a person picker that hides the owner when choosing the co-owner;
   - holding toasts while the item drawer is open (design §6.1).
-- **Portfolio zoom, scale, Today and Fit controls** (design §3.2, cut as §13 row
-  14). The portfolio fits the whole span to the width; once the span is long enough
-  to hit the floor scale it scrolls with no way back to today. Reuse the board's
-  zoom, scale select, Today and Fit controls.
 
 ## Access guide
 
