@@ -16,7 +16,6 @@ import {
   createBoard,
   lowestFree,
   purgeExpired,
-  wouldCycle,
   type ApplyOutcome,
 } from './timelinesOps.ts';
 import { opaqueActorId, readBoardPayload, readChanges, readWorkspace } from './timelines.ts';
@@ -27,6 +26,8 @@ import type {
   TlRow,
   TlWorkspaceOp,
 } from '../src/domain/timelines.ts';
+import type { LinkRefusal } from '../src/domain/timelinesLinks.ts';
+import { LINK_CASES, LINK_CASE_DEPS, LINK_CASE_ROWS } from '../src/domain/timelinesLinks.cases.ts';
 
 const NOW = '2026-12-18T10:00:00.000Z';
 const ACTOR = 'auth0|person-a';
@@ -451,16 +452,48 @@ describe('dependencies', () => {
     expect(loop.rejected).toEqual([{ opIndex: 0, reason: SAY.depCycle }]);
   });
 
-  it('detects longer cycles in the pure walk', () => {
-    const rows = new Map(
-      ['a', 'b', 'c'].map((id) => [id, { id, parentId: null, deletedAt: null }] as const),
-    );
-    const deps = [
-      { predId: 'a', succId: 'b' },
-      { predId: 'b', succId: 'c' },
-    ];
-    expect(wouldCycle(rows, deps, 'c', 'a')).toBe(true);
-    expect(wouldCycle(rows, deps, 'a', 'c')).toBe(false);
+  // The same table src/features/timelines/engine/deps.test.ts runs against the
+  // client's canDepend: the picker offers exactly what this applier accepts.
+  describe('agrees with the client (shared case table)', () => {
+    const SAY_OF: Record<LinkRefusal, string> = {
+      self: SAY.depSelf,
+      gone: SAY.depRowGone,
+      family: SAY.depFamily,
+      duplicate: SAY.depDuplicate,
+      loop: SAY.depCycle,
+    };
+    async function caseBoard(): Promise<string> {
+      const b = await newBoard();
+      const built = await apply(b, [
+        ...LINK_CASE_ROWS.map(
+          (r, i): TlBoardOp => ({
+            kind: 'row.create',
+            row: {
+              id: r.id,
+              parentId: r.parentId,
+              level: r.level,
+              position: 1000 * (i + 1),
+              name: r.id,
+            },
+          }),
+        ),
+        ...LINK_CASE_DEPS.map((d) => dep(d.id, d.predId, d.succId)),
+        ...LINK_CASE_ROWS.filter((r) => r.deleted).map(
+          (r): TlBoardOp => ({ kind: 'row.delete', id: r.id }),
+        ),
+      ]);
+      expect(built.rejected).toEqual([]);
+      return b;
+    }
+    it.each(LINK_CASES)('$name', async (c) => {
+      const b = await caseBoard();
+      const r = await apply(b, [dep('dep-case-01', c.predId, c.succId)]);
+      if (c.expect === null) {
+        expect(r.applied).toEqual([0]);
+      } else {
+        expect(r.rejected).toEqual([{ opIndex: 0, reason: SAY_OF[c.expect] }]);
+      }
+    });
   });
 
   it('updates with the merge rule and answers a vanished link as deleted', async () => {

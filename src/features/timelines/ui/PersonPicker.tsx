@@ -258,8 +258,7 @@ function Listbox({ label, none, value, onPick, people, areas }: ListboxProps) {
         aria-activedescendant={options.length > 0 ? optId(idx) : undefined}
         autoComplete="off"
         spellCheck={false}
-        // eslint-disable-next-line jsx-a11y/no-autofocus
-        autoFocus
+        data-autofocus=""
         value={q}
         onChange={(e) => {
           setQ(e.target.value);
@@ -365,8 +364,7 @@ export function PeopleFilter({ value, onChange, label }: PeopleFilterProps) {
                       role="checkbox"
                       aria-checked={areaState(f.group, selected)}
                       className="tl-picker__area focus-ring-inset"
-                      // eslint-disable-next-line jsx-a11y/no-autofocus
-                      autoFocus={i === 0}
+                      data-autofocus={i === 0 ? '' : undefined}
                       onClick={() => onChange(toggleArea(f.group, value))}
                     >
                       <Box state={areaState(f.group, selected)} />

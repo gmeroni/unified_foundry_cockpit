@@ -658,7 +658,7 @@
   background: var(--c-deficit-on-brand);
 }
 .fig--lead .meter.meter--surplus > .meter__seg {
-  background: var(--c-surplus);
+  background: var(--fill-surplus-on-brand);
 }
 
 /* From 1100 the copy and the figures share a row. Below it they stack, which
@@ -855,9 +855,9 @@
 }
 .spark__l--deficit,
 .spark__d--deficit {
-  stroke: var(--c-deficit);
+  stroke: var(--fill-deficit);
 }
 .spark__l--surplus,
 .spark__d--surplus {
-  stroke: var(--c-surplus);
+  stroke: var(--fill-surplus);
 }
