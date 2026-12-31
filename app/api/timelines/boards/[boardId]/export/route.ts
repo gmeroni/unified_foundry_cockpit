@@ -1,7 +1,8 @@
-// `/api/timelines/boards/:boardId/export?format=csv|json` -- a board as a file.
+// `/api/timelines/boards/:boardId/export?format=csv|json|xlsx` -- a board as a file.
 //
 //   GET  an attachment: the Excel-ready CSV (default) or the versioned board
-//        JSON, named from the board in plain ASCII                     timelines read
+//        JSON, or the workbook with a weekly Gantt grid (exportXlsx.ts), named
+//        from the board in plain ASCII                                 timelines read
 //
 // The formats and their guards (BOM, formula defusing, people limited to the
 // ones the board names) are server/timelines/export.ts. `today` for derived
@@ -11,6 +12,8 @@ import type { NextRequest } from 'next/server';
 import { readBoardForExport } from '../../../../../../db/timelines.ts';
 import { todayIso } from '@/features/timelines/engine';
 import { apiAccess, openStore } from '../../../../../../server/auth/guard.ts';
+import { boardXlsx } from '../../../../../../server/timelines/exportXlsx.ts';
+import { XLSX_MIME } from '../../../../../../server/timelines/xlsx.ts';
 import { boardCsv, boardJson, exportFilename } from '../../../../../../server/timelines/export.ts';
 import {
   NOT_FOUND_BOARD,
@@ -32,8 +35,8 @@ export async function GET(
   const { boardId } = await context.params;
   if (!isPathId(boardId)) return NOT_FOUND_BOARD();
   const format = new URL(request.url).searchParams.get('format') ?? 'csv';
-  if (format !== 'csv' && format !== 'json') {
-    return json(400, { error: '`format` must be csv or json.' });
+  if (format !== 'csv' && format !== 'json' && format !== 'xlsx') {
+    return json(400, { error: '`format` must be csv, json or xlsx.' });
   }
   try {
     const data = await readBoardForExport((await openStore()).db, boardId);
@@ -50,6 +53,12 @@ export async function GET(
       return new Response(boardCsv(data, today), {
         status: 200,
         headers: { ...headers, 'Content-Type': 'text/csv; charset=utf-8' },
+      });
+    }
+    if (format === 'xlsx') {
+      return new Response(new Uint8Array(boardXlsx(data, today)), {
+        status: 200,
+        headers: { ...headers, 'Content-Type': XLSX_MIME },
       });
     }
     return new Response(JSON.stringify(boardJson(data, now.toISOString()), null, 2), {

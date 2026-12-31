@@ -1,6 +1,7 @@
 node_modules
 dist
 .next
+.next-e2e
 # Next rewrites this on every dev/build, and the path inside it differs between
 # the two, so it is churn in every diff. Nothing depends on it: TypeScript does
 # not check side-effect imports by default, so the root layout's CSS import needs

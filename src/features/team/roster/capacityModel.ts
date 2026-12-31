@@ -316,8 +316,22 @@ export function orphanReport(
   }
   const NAMED = 3;
   const people = [...byPerson.values()];
+  // UP TO THREE CELLS ARE LISTED; MORE ARE A SPAN. On the 2026-09-11 shape
+  // every person held twelve orphaned weeks, so three people made a paragraph
+  // of thirty-six "1 in Aug 26 W3" clauses above a grid that lists the same
+  // cells one per line. The sentence says who and how much; the grid says
+  // which weeks.
+  const LISTED = 3;
   const clauses = people.slice(0, NAMED).map((group) => {
     const head = group[0];
+    if (group.length > LISTED) {
+      const fte = group.reduce((sum, c) => sum + c.fte, 0);
+      const span = [...group].sort((a, b) =>
+        `${a.monthKey}|${a.where}`.localeCompare(`${b.monthKey}|${b.where}`),
+      );
+      const weeks = round2(fte) === 1 ? 'FTE-week' : 'FTE-weeks';
+      return `${head.name} holds ${formatFte(fte)} ${weeks} across ${countWord(group.length)} week cells, ${span[0].where} to ${span[span.length - 1].where}`;
+    }
     const parts = group.map((c, i) =>
       i === 0 ? `${formatFte(c.fte)} FTE in ${c.where}` : `${formatFte(c.fte)} in ${c.where}`,
     );

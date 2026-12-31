@@ -63,6 +63,7 @@ import { effectiveStrictness, fromDay, hueFor } from '@/features/timelines/engin
 import { useBoard, useBoardApi, useWorkspace } from '@/features/timelines/state';
 import type { TimeScale, ViewPrefs } from '@/features/timelines/state';
 import type { RowModel } from '../board/rowModel';
+import { renderPlan, type RowWindow } from '../board/rowWindow';
 import { layoutArrows } from './arrows';
 import type { ArrowGeom } from './arrows';
 import {
@@ -101,6 +102,8 @@ export interface GanttPaneProps {
   viewWidth?: number;
   onOpenItem(rowId: string): void;
   apiRef: RefObject<GanttApi | null>;
+  /** The entries to render on a large board; null or absent renders all (board/rowWindow.ts). */
+  rowWindow?: RowWindow | null;
 }
 
 const MARKER_MS = 3250;
@@ -120,6 +123,7 @@ export function GanttPane({
   viewWidth,
   onOpenItem,
   apiRef,
+  rowWindow = null,
 }: GanttPaneProps) {
   const store = useBoardApi();
   const status = useBoard((s) => s.status);
@@ -302,7 +306,26 @@ export function GanttPane({
       );
     }
   }
-  for (const entry of model.entries) {
+  // A large board renders the window plus the focused row and the roving stop,
+  // so keyboard focus always has its bar; gaps keep every row at its `top`.
+  const pinned: number[] = [];
+  for (const id of [focusedId, roving]) {
+    const i = id === null ? undefined : model.indexOf.get(id);
+    if (i !== undefined) pinned.push(i);
+  }
+  for (const item of renderPlan(model.entries, rowWindow, pinned)) {
+    if (item.kind === 'gap') {
+      body.push(
+        <div
+          key={item.key}
+          className="tl-gantt__row tl-gantt__row--blank"
+          style={{ height: item.height }}
+          aria-hidden="true"
+        />,
+      );
+      continue;
+    }
+    const entry = model.entries[item.index]!;
     if (entry.kind !== 'row') {
       body.push(
         <div
