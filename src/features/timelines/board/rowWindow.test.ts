@@ -76,7 +76,9 @@ describe('covers', () => {
 describe('renderPlan', () => {
   it('renders every entry with no window', () => {
     const es = entries(5);
-    expect(renderPlan(es, null)).toEqual([0, 1, 2, 3, 4].map((index) => ({ kind: 'entry', index })));
+    expect(renderPlan(es, null)).toEqual(
+      [0, 1, 2, 3, 4].map((index) => ({ kind: 'entry', index })),
+    );
   });
 
   it('puts every rendered entry at its own top', () => {
