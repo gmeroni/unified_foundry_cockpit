@@ -1074,9 +1074,6 @@ export function buildAddDependency(
   const deps = [...ctx.state.deps.values()];
   const ok = canDepend(ctx.tree, deps, predId, succId);
   if (!ok.ok) return refuse(ok.reason);
-  if (deps.some((d) => d.predId === predId && d.succId === succId)) {
-    return refuse('These rows are already linked.');
-  }
   const b = newBuilder(ctx);
   // An explicit value is stored, so the link keeps behaving as it was made even
   // if the board's default changes later. A record-only board has no default.

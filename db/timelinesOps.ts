@@ -39,11 +39,10 @@
 // nothing for the safety net.
 //
 // NO ENGINE IMPORT. db/ runs under bare node (db/portability.test.ts) and
-// src/features/timelines/engine uses the `@/` alias, so the dependency rules this file
-// needs -- self link, ancestor link, cycle -- are a small graph walk below. The
-// walk treats a row as reachable from its ancestors' successors and from its
-// own ancestors' starts, which is stricter than a plain edge cycle: a link that
-// would make a group wait for its own child is a loop too.
+// src/features/timelines/engine uses the `@/` alias. The dependency rules --
+// self, gone, family, duplicate, and the group-aware loop -- live in the
+// portable kernel module src/domain/timelinesLinks.ts, which the client's
+// canDepend calls too, so the picker never offers a link this file refuses.
 //
 // A VERSION OPENS EACH EDITING SESSION (RQ-0004, db/timelinesVersions.ts). Under
 // the lock, a batch whose board's latest change is missing, by someone else or
@@ -75,6 +74,7 @@ import type {
   DbTlWorkspace,
 } from './rows.generated.ts';
 import { canonicalJson } from './sources.ts';
+import { isAncestorOf, linkRefusal, type LinkRefusal } from '../src/domain/timelinesLinks.ts';
 import { capturePayload, insertVersion, isNewSession } from './timelinesVersions.ts';
 import {
   areaFromDb,
@@ -171,6 +171,15 @@ export const SAY = {
   constraint:
     'This change breaks a rule of the plan, so it was not saved. The rest of the batch was kept; reload the board if anything looks wrong.',
 } as const;
+
+/** The sentence for each shared link refusal (src/domain/timelinesLinks.ts). */
+const LINK_REFUSAL_SAY: Record<LinkRefusal, string> = {
+  self: SAY.depSelf,
+  gone: SAY.depRowGone,
+  family: SAY.depFamily,
+  duplicate: SAY.depDuplicate,
+  loop: SAY.depCycle,
+};
 
 // ---------------------------------------------------------------------------
 // Small helpers
@@ -462,70 +471,15 @@ function descendantsOf(
   return out;
 }
 
-/** Is `a` a (live) ancestor of `b`? */
+/** Is `a` an ancestor of `b`? */
 function isAncestor(state: BoardState, a: string, b: string): boolean {
-  let cur = state.rows.get(b)?.parentId ?? null;
-  const seen = new Set<string>();
-  while (cur !== null && !seen.has(cur)) {
-    if (cur === a) return true;
-    seen.add(cur);
-    cur = state.rows.get(cur)?.parentId ?? null;
-  }
-  return false;
+  return isAncestorOf(state.rows, a, b);
 }
 
 function liveNums(state: BoardState): Set<number> {
   const used = new Set<number>();
   for (const r of state.rows.values()) if (r.deletedAt === null) used.add(r.num);
   return used;
-}
-
-/**
- * Would a link pred -> succ close a loop? Walks forward from `succ`: from a row
- * you reach its successors, its ancestors' successors (a group finishes only
- * when its children do) and its children (a row cannot start before its group).
- * Reaching `pred` means pred would wait on itself.
- */
-export function wouldCycle(
-  rows: ReadonlyMap<string, Pick<TlRow, 'id' | 'parentId' | 'deletedAt'>>,
-  deps: Iterable<Pick<TlDependency, 'predId' | 'succId'>>,
-  predId: string,
-  succId: string,
-): boolean {
-  const succs = new Map<string, string[]>();
-  for (const d of deps) {
-    const list = succs.get(d.predId) ?? [];
-    list.push(d.succId);
-    succs.set(d.predId, list);
-  }
-  const children = new Map<string, string[]>();
-  for (const r of rows.values()) {
-    if (r.deletedAt !== null || r.parentId === null) continue;
-    const list = children.get(r.parentId) ?? [];
-    list.push(r.id);
-    children.set(r.parentId, list);
-  }
-  const seen = new Set<string>([succId]);
-  const queue = [succId];
-  while (queue.length > 0) {
-    const n = queue.shift()!;
-    const next: string[] = [...(succs.get(n) ?? []), ...(children.get(n) ?? [])];
-    let up = rows.get(n)?.parentId ?? null;
-    const guard = new Set<string>();
-    while (up !== null && !guard.has(up)) {
-      guard.add(up);
-      next.push(...(succs.get(up) ?? []));
-      up = rows.get(up)?.parentId ?? null;
-    }
-    for (const m of next) {
-      if (m === predId) return true;
-      if (!seen.has(m)) {
-        seen.add(m);
-        queue.push(m);
-      }
-    }
-  }
-  return false;
 }
 
 // ---------------------------------------------------------------------------
@@ -957,18 +911,8 @@ async function depCreate(
   const { state } = ctx;
   const spec = op.dep;
   if (state.deps.has(spec.id) || state.foreignIds.has(spec.id)) return rejected(SAY.depIdTaken);
-  if (spec.predId === spec.succId) return rejected(SAY.depSelf);
-  if (!isLive(state.rows.get(spec.predId)) || !isLive(state.rows.get(spec.succId))) {
-    return rejected(SAY.depRowGone);
-  }
-  if (isAncestor(state, spec.predId, spec.succId) || isAncestor(state, spec.succId, spec.predId)) {
-    return rejected(SAY.depFamily);
-  }
-  const deps = [...state.deps.values()];
-  if (deps.some((d) => d.predId === spec.predId && d.succId === spec.succId)) {
-    return rejected(SAY.depDuplicate);
-  }
-  if (wouldCycle(state.rows, deps, spec.predId, spec.succId)) return rejected(SAY.depCycle);
+  const refusal = linkRefusal(state.rows, [...state.deps.values()], spec.predId, spec.succId);
+  if (refusal !== null) return rejected(LINK_REFUSAL_SAY[refusal]);
   const dep: TlDependency = {
     id: spec.id,
     boardId: state.board.id,

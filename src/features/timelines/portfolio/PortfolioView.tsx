@@ -18,8 +18,11 @@
 // the pressed button clears when the rows stop being uniform, exactly as on the
 // board. Readers get them too: nothing here writes to the server.
 //
-// SCALE AUTO-FITS: px/day = (scroller width - name gutter) / days on the axis, so the chart
-// fills the frame (below a floor it scrolls). LATE has no ring on the bar: the label's
+// SCALE: FIT BY DEFAULT, THE BOARD'S CONTROLS AFTER. Fit is px/day = (scroller width - name
+// gutter) / days on the axis, so the chart fills the frame (below a floor it scrolls). Zoom
+// out, the scale select, Zoom in, Today and Fit after the Columns button use the board's
+// scale ladder and header rows (portfolioScale.ts); the choice is per person
+// (`portfolioScale`, null = Fit). Names stay pinned while the timeline scrolls sideways. LATE has no ring on the bar: the label's
 // StatusBadge carries the flag and the word. GROUP HUES come from each group's own colour
 // token, as on the board.
 //
@@ -66,15 +69,25 @@
 // eight group hues belong to the groups and items beneath. Status is a word and
 // a shape (StatusBadge), never the bar's colour.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { TL_STATUSES, TL_STATUS_LABEL } from '@/domain/timelines';
 import type { TlAccess } from '@/domain/timelines';
 import { todayIso } from '@/features/timelines/engine';
 import type { DateFormat } from '@/features/timelines/engine';
-import { Banner, Button, ChevronIcon, EmptyState, SegSwitch, Toggle } from '@/components/ui';
+import {
+  Banner,
+  Button,
+  ChevronIcon,
+  EmptyState,
+  SegSwitch,
+  Select,
+  Toggle,
+} from '@/components/ui';
 import { DEFAULT_PORTFOLIO_HIDDEN, useUserPrefs, useWorkspace } from '@/features/timelines/state';
-import type { ColumnKey } from '@/features/timelines/state';
+import type { ColumnKey, TimeScale } from '@/features/timelines/state';
+import { FitIcon, ZoomInIcon, ZoomOutIcon } from '../board/boardIcons';
+import { SCALE_LABEL, SCALES } from '../gantt/axis';
 import { useJsonResource } from '../activity/useJsonResource';
 import { boardHref } from '../home/homeModel';
 import { useElementWidth } from '../hooks/useElementWidth';
@@ -95,7 +108,6 @@ import {
   barBox,
   buildLinks,
   buildPortfolioAxis,
-  fitPpd,
   buildPortfolioLines,
   buildTabularLines,
   chunkRanges,
@@ -106,6 +118,14 @@ import {
   sortTabularLines,
   TAB_PATH_HEADERS,
 } from './portfolioModel';
+import {
+  dayAt,
+  LAND_FRACTION,
+  portfolioHeader,
+  scrollFor,
+  shownScale,
+  stepScale,
+} from './portfolioScale';
 import type {
   PAxis,
   PLine,
@@ -125,8 +145,7 @@ const GUTTER = 320;
 const CHUNK = 40;
 // Breathing room kept right of the last week so the final bar is not flush with the frame.
 const FIT_MARGIN = 16;
-// Week labels need about this much room each; a narrower week keeps its tick but drops the number.
-const WEEK_LABEL_PX = 26;
+const SCALE_OPTIONS = SCALES.map((s) => ({ value: s, label: SCALE_LABEL[s] }));
 
 /** A band cell's width and its sticky-left offset (the name cell's width plus the cells before it). */
 const colBox = (cols: readonly ColumnDef[], i: number, base = GUTTER): CSSProperties => ({
@@ -481,12 +500,52 @@ export function PortfolioView() {
     const flat = buildTabularLines(data, filter, today);
     return sort ? sortTabularLines(flat, sort.key, sort.dir, people) : flat;
   }, [data, filter, collapsed, today, tabular, sort, people]);
-  const [scrollerRef, scrollerWidth] = useElementWidth<HTMLDivElement>(1310);
+  const [measureRef, scrollerWidth] = useElementWidth<HTMLDivElement>(1310);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const setScroller = useCallback(
+    (el: HTMLDivElement | null) => {
+      scrollerRef.current = el;
+      measureRef(el);
+    },
+    [measureRef],
+  );
   // AUTO-FIT: a first pass at one px/day only counts the days; the scale then divides the
   // measured scroller width (less the name gutter) over them, as the board's Auto-fit does.
   const days = useMemo(() => buildPortfolioAxis(lines, today, 1)?.days ?? 0, [lines, today]);
-  const ppd = fitPpd(days, scrollerWidth - nameW - band - FIT_MARGIN);
-  const axis = useMemo(() => buildPortfolioAxis(lines, today, ppd), [lines, today, ppd]);
+  const view = Math.max(0, scrollerWidth - nameW - band);
+  const shown = shownScale(prefs.portfolioScale, days, view - FIT_MARGIN);
+  const ppd = shown.ppd;
+  // Fit already fills the width; a chosen scale runs the axis on to the frame's edge.
+  const fillTo = shown.fitted ? 0 : view;
+  const axis = useMemo(
+    () => buildPortfolioAxis(lines, today, ppd, fillTo),
+    [lines, today, ppd, fillTo],
+  );
+  const header = useMemo(
+    () => (axis ? portfolioHeader(axis, shown.scale, today) : null),
+    [axis, shown.scale, today],
+  );
+
+  // A zoom or scale change puts the date that was at `frac` of the timeline back at
+  // `frac`; Today lands today at LAND_FRACTION. Applied after the new axis is laid out.
+  const landing = useRef<{ day: number; frac: number } | null>(null);
+  const setScale = (next: { scale: TimeScale; zoom: number } | null) => {
+    const el = scrollerRef.current;
+    landing.current = next && el ? { day: dayAt(el.scrollLeft, view, ppd, 0.5), frac: 0.5 } : null;
+    update({ portfolioScale: next });
+    if (!next && el) el.scrollLeft = 0;
+  };
+  const goToday = () => {
+    const el = scrollerRef.current;
+    if (el && axis?.todayX != null) el.scrollLeft = scrollFor(axis.todayX, view, LAND_FRACTION);
+  };
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    const land = landing.current;
+    if (!el || !land) return;
+    landing.current = null;
+    el.scrollLeft = scrollFor(land.day * ppd, view, land.frac);
+  }, [ppd, view]);
   const links = useMemo(
     () => (data && axis && showDeps ? buildLinks(lines, data.deps, axis, data) : []),
     [data, axis, showDeps, lines],
@@ -605,6 +664,56 @@ export function PortfolioView() {
         >
           Columns
         </Button>
+        <div className="tl-pf__zoom" role="group" aria-label="Timeline scale">
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Zoom out"
+            title="Zoom out"
+            disabled={!axis}
+            onClick={() => setScale(stepScale(shown, -1))}
+          >
+            <ZoomOutIcon />
+          </button>
+          <Select
+            size="sm"
+            ariaLabel="Scale"
+            value={shown.scale}
+            options={SCALE_OPTIONS}
+            disabled={!axis}
+            onChange={(v) => setScale({ scale: v as TimeScale, zoom: 1 })}
+          />
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Zoom in"
+            title="Zoom in"
+            disabled={!axis}
+            onClick={() => setScale(stepScale(shown, 1))}
+          >
+            <ZoomInIcon />
+          </button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={axis?.todayX == null}
+            title={axis?.todayX == null ? 'Today is outside every board' : undefined}
+            onClick={goToday}
+          >
+            Today
+          </Button>
+          <button
+            type="button"
+            className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
+            aria-label="Fit"
+            title="Fit every board"
+            aria-pressed={shown.fitted}
+            disabled={!axis}
+            onClick={() => setScale(null)}
+          >
+            <FitIcon />
+          </button>
+        </div>
       </div>
       {columnsMenu.menu}
 
@@ -647,7 +756,7 @@ export function PortfolioView() {
             } as CSSProperties
           }
         >
-          <div className="tl-pf__scroller" ref={scrollerRef}>
+          <div className="tl-pf__scroller" ref={setScroller}>
             <div
               className="tl-pf__inner"
               role="table"
@@ -691,18 +800,24 @@ export function PortfolioView() {
                   {axis ? (
                     <>
                       <div className="tl-pf__months">
-                        {axis.months.map((m) => (
-                          <span key={m.x} style={{ left: m.x, width: m.width }}>
-                            {m.width >= 48 ? m.label : ''}
+                        {header?.upper.map((c) => (
+                          <span
+                            key={c.key}
+                            style={{ left: c.x, width: c.w }}
+                            title={c.label === c.full ? undefined : c.full}
+                          >
+                            {c.label}
                           </span>
                         ))}
                       </div>
                       <div className="tl-pf__weeks">
-                        {axis.weeks.map((w, wi) => (
-                          <span key={w.x} style={{ left: w.x }}>
-                            {wi % Math.max(1, Math.ceil(WEEK_LABEL_PX / (7 * axis.ppd))) === 0
-                              ? w.label
-                              : ''}
+                        {header?.lower.map((c) => (
+                          <span
+                            key={c.key}
+                            style={{ left: c.x, width: c.w }}
+                            title={c.label === c.full ? undefined : c.full}
+                          >
+                            {c.label}
                           </span>
                         ))}
                       </div>

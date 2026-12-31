@@ -57,6 +57,9 @@ import { YearRead } from './YearRead';
 import { WorkOrderLedger } from './WorkOrderLedger';
 import { FundingLedger } from './FundingLedger';
 import { ExposureRail } from './ExposureRail';
+import { ExportCsvButton } from '@/components/ExportCsvButton';
+import { ViewActions } from '@/components/ViewActions';
+import { contractCsvRows, contractQuarterLabel } from './contractCsv';
 
 export function Contract() {
   const data = useData();
@@ -124,6 +127,15 @@ export function Contract() {
         secondary={{ label: 'See when it lands →', href: '/roadmap' }}
         figures={figures}
       />
+
+      <ViewActions>
+        <ExportCsvButton
+          view="Contract"
+          quarter={contractQuarterLabel(model)}
+          getRows={() => contractCsvRows(model)}
+          title="Download the quarter and year ledgers as a CSV"
+        />
+      </ViewActions>
 
       <FundingLedger model={model} />
 
