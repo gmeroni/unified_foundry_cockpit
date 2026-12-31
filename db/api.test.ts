@@ -319,6 +319,28 @@ describe('PUT /api/state inside a write scope', () => {
     expect(await store.revision()).toBe(revision);
   });
 
+  it('diffs a full Financials editor who lacks Delivery Monitor edit, and refuses a plan-link change', async () => {
+    const FINANCIALS: PageGrants = {
+      ...NO_GRANTS,
+      team: 'edit',
+      estimates: 'edit',
+      contracting: 'edit',
+      financials_settings: 'edit',
+      delivery_monitor: 'view',
+    };
+    const { data, revision } = await store.read();
+    data.planLinks = [...data.planLinks, { projectId: data.projects[0]!.id, planId: 'plan-x' }];
+    const res = await scoped(data, revision, FINANCIALS);
+    expect(res.status).toBe(403);
+    expect(await store.revision()).toBe(revision);
+
+    // The same person's own pages still save.
+    const fresh = await store.read();
+    const a = fresh.data.allocations[0]!;
+    fresh.data.allocations[0] = { ...a, fte: a.fte + 0.25 };
+    expect((await scoped(fresh.data, fresh.revision, FINANCIALS)).status).toBe(200);
+  });
+
   it('measures an unconditional write against the store, and still refuses', async () => {
     const { data, revision } = await store.read();
     data.rateConfig = { ...data.rateConfig, baselineRate: data.rateConfig.baselineRate + 1 };
@@ -406,6 +428,50 @@ describe('PUT /api/state inside a write scope', () => {
     );
     expect(res.status).toBe(409);
     expect((await store.read()).data.rateConfig).toEqual(before.data.rateConfig);
+  });
+});
+
+describe('PUT /api/state with an oversized body', () => {
+  it('answers 413 for a chunked body past the cap, and writes nothing', async () => {
+    const revision = await store.revision();
+    const chunk = new Uint8Array(1024 * 1024).fill(32);
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // Up to 40 MB of spaces, past the 25 MB cap, with no Content-Length.
+        if (sent >= 40) controller.close();
+        else {
+          sent += 1;
+          controller.enqueue(chunk);
+        }
+      },
+    });
+    const res = await handleStateRequest(
+      opened(store),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: stream,
+        duplex: 'half',
+      } as RequestInit),
+      { mayAutoSeed: EMBEDDED, writeScope: ALL_EDIT },
+    );
+    expect(res.status).toBe(413);
+    expect(sent, 'the reader stops soon after the cap').toBeLessThan(40);
+    expect(await store.revision()).toBe(revision);
+  });
+
+  it('answers 413 for a declared length past the cap, before reading it', async () => {
+    const res = await handleStateRequest(
+      opened(store),
+      new Request(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Content-Length': String(26 * 1024 * 1024) },
+        body: '{}',
+      }),
+      { mayAutoSeed: EMBEDDED, writeScope: ALL_EDIT },
+    );
+    expect(res.status).toBe(413);
   });
 });
 

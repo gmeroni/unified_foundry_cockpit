@@ -56,6 +56,12 @@ import {
   WRITE_LOCK,
   WRITE_LOCK_TIMEOUT_MS,
 } from './locks.ts';
+import {
+  brokenEffects,
+  describeIntegrityProblem,
+  recordedEffects,
+  type MigrationEffect,
+} from './integrity.ts';
 import { openDb, SEED_FILE, type PgDatabase, type Queryable } from './pg.ts';
 import {
   assembleSnapshot,
@@ -260,6 +266,12 @@ export class StateStore {
   readonly db: PgDatabase;
   private readonly log: (message: string) => void;
   private readonly autoSeed: boolean;
+  /**
+   * The migration effects this database has recorded (db/integrity.ts), read
+   * once at open: migrations apply only there, so the list cannot grow while
+   * the store is open.
+   */
+  private effects: readonly MigrationEffect[] = [];
 
   private constructor(db: PgDatabase, log: (message: string) => void, autoSeed: boolean) {
     this.db = db;
@@ -286,7 +298,39 @@ export class StateStore {
       await db.close();
       throw e;
     }
+    await store.watchIntegrity();
     return store;
+  }
+
+  /**
+   * Read which migration effects apply here, and report any already gone.
+   * Never throws: see db/integrity.ts, "WHO RUNS IT".
+   */
+  private async watchIntegrity(): Promise<void> {
+    try {
+      this.effects = await recordedEffects(this.db);
+    } catch (e) {
+      console.error('[integrity] could not read the recorded migrations:', e);
+      return;
+    }
+    await this.reportIntegrity();
+  }
+
+  /**
+   * Log one `[integrity]` error per migration effect that no longer holds.
+   * Run at open and after every committed snapshot write, the path that once
+   * emptied a migration's table. Never throws: the write it follows has
+   * already committed, and a failed check must not turn that into an error.
+   */
+  private async reportIntegrity(): Promise<void> {
+    if (this.effects.length === 0) return;
+    try {
+      for (const problem of await brokenEffects(this.db, this.effects)) {
+        console.error(describeIntegrityProblem(problem));
+      }
+    } catch (e) {
+      console.error('[integrity] the check could not run:', e);
+    }
   }
 
   /**
@@ -420,8 +464,8 @@ export class StateStore {
    * still names the key when the key is what was waited on, and an error it
    * already translated passes through this one untouched.
    */
-  write(data: AppState, expectedRevision?: number, audit: WriteAudit = {}): Promise<number> {
-    return this.db.transact((tx) =>
+  async write(data: AppState, expectedRevision?: number, audit: WriteAudit = {}): Promise<number> {
+    const revision = await this.db.transact((tx) =>
       reportingLockTimeouts(WRITE_LOCK_TIMEOUT_MS, undefined, async () => {
         const { revision: current, schemaVersion } = await lockRevision(tx);
         if (expectedRevision !== undefined && expectedRevision !== current) {
@@ -445,11 +489,13 @@ export class StateStore {
         if (data.schemaVersion < schemaVersion) {
           throw new StaleSchemaError(data.schemaVersion, schemaVersion);
         }
-        const revision = await writeSnapshot(tx, data, current + 1);
-        await recordWrite(tx, revision, audit);
-        return revision;
+        const written = await writeSnapshot(tx, data, current + 1);
+        await recordWrite(tx, written, audit);
+        return written;
       }),
     );
+    await this.reportIntegrity();
+    return revision;
   }
 
   close(): Promise<void> {
