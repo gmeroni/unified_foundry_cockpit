@@ -225,7 +225,7 @@ export function ghostSource(
     `Version of Mon 15:10: ends 3 working days later`.
 - [ ] **Step 2: Run** `npx vitest run src/features/timelines/gantt src/features/timelines/state/boardStore.test.ts` — expected FAIL.
 - [ ] **Step 3: Implement.** `setPreview` is a plain `set({ preview })`. `ghostSource`: preview → `{ label: \`Version of ${preview.when}\`, rows }`;
-  else `baselineId !== null && baselineRows` → `{ label: \`Baseline “${name}”\`, rows }`(name from`baselines`, `Baseline`when missing). GanttPane computes`const ghosts = ghostSource(...)`once and uses`ghosts !== null`wherever it
+else `baselineId !== null && baselineRows`→`{ label: \`Baseline “${name}”\`, rows }`(name from`baselines`, `Baseline`when missing). GanttPane computes`const ghosts = ghostSource(...)`once and uses`ghosts !== null`wherever it
 used`baselineShown`, `ghosts.rows`wherever it read`baselineRows`, and passes `ghosts`to GanttTip in place of`baselineId`. The axis extent loop (line ~156) iterates `ghosts.rows`. describe.ts prints `${label}: ends …`.
 Ghost morph: when `preview.versionId`changes, ghost bars animate from their previous box to the new one (FLIP on`transform`), guarded by `prefers-reduced-motion`; zoom, pan and baseline switches never animate.
 - [ ] **Step 4: Run** the same tests plus `npx vitest run src/features/timelines/gantt` — expected PASS.

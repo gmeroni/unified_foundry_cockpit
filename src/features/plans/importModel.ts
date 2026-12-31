@@ -124,8 +124,7 @@ export interface PreparedImport {
 }
 
 export type PrepareOutcome =
-  | { ok: true; prepared: PreparedImport }
-  | { ok: false; result: ImportResult };
+  { ok: true; prepared: PreparedImport } | { ok: false; result: ImportResult };
 
 const n = (x: number) => x.toLocaleString('en-GB');
 const plural = (x: number, one: string, many = `${one}s`) => `${n(x)} ${x === 1 ? one : many}`;

@@ -922,6 +922,18 @@
   white-space: nowrap;
 }
 
+/* THE FUNDING KEY WRAPS. It is the one item carrying a list (up to four
+   sources), and held to one line it is ~400px wide: a sideways page scroll at
+   320 CSS px (e2e/a11y-structure.spec.ts, reflow). Each source stays whole. */
+.rm-legend__i--fund {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.rm-legend__i--fund > .rm-legend__x {
+  white-space: nowrap;
+}
+
 /* THE SAME HEIGHT AS THE TRACK IT EXPLAINS — `--rm-track-h` is declared on
    `.rm-field`, which holds both. */
 .rm-legend__s {

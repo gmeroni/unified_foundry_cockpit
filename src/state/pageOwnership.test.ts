@@ -4,7 +4,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ALL_EDIT, NO_GRANTS, type PageGrants, type PageId } from '@/domain/pages';
 import type { AppState } from '@/domain/types';
-import { changeUnits, refusalSentence, refusedUnits } from './pageOwnership';
+import {
+  changeUnits,
+  editsAnySnapshotPage,
+  editsEverySnapshotPage,
+  refusalSentence,
+  refusedUnits,
+} from './pageOwnership';
 import { useStore } from './store';
 
 const s = () => useStore.getState();
@@ -169,5 +175,38 @@ describe('refusedUnits and the sentence', () => {
     s().resetToSeed();
     const pages = new Set(changeUnits(before, s().data).flatMap((u) => u.pages));
     expect(pages).toEqual(new Set(['team', 'estimates']));
+  });
+});
+
+describe('editsEverySnapshotPage, the shortcut past the diff', () => {
+  const FOUR: PageGrants = {
+    ...NO_GRANTS,
+    team: 'edit',
+    estimates: 'edit',
+    contracting: 'edit',
+    financials_settings: 'edit',
+  };
+
+  it('needs Delivery Monitor edit too, because a snapshot save writes its plan links', () => {
+    expect(editsAnySnapshotPage(FOUR)).toBe(true);
+    expect(editsEverySnapshotPage(FOUR)).toBe(false);
+    expect(editsEverySnapshotPage({ ...FOUR, delivery_monitor: 'view' })).toBe(false);
+    expect(editsEverySnapshotPage({ ...FOUR, delivery_monitor: 'edit' })).toBe(true);
+    expect(editsEverySnapshotPage(ALL_EDIT)).toBe(true);
+  });
+
+  it('covers every page a change unit can name', () => {
+    const base = s().data;
+    const named = new Set<PageId>();
+    const next: AppState = {
+      ...base,
+      planLinks: [...base.planLinks, { projectId: base.projects[0]!.id, planId: 'plan-x' }],
+    };
+    for (const unit of changeUnits(base, next)) for (const page of unit.pages) named.add(page);
+    expect(named.has('delivery_monitor')).toBe(true);
+    for (const page of named) {
+      const without: PageGrants = { ...ALL_EDIT, [page]: 'view' };
+      expect(editsEverySnapshotPage(without), page).toBe(false);
+    }
   });
 });

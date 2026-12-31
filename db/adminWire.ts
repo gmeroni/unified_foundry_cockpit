@@ -66,8 +66,7 @@ export type AdminEditResult =
 
 /** A DELETE body: the target and nothing else. */
 export type AdminTargetResult =
-  | { readonly ok: true; readonly sub: string }
-  | { readonly ok: false; readonly error: string };
+  { readonly ok: true; readonly sub: string } | { readonly ok: false; readonly error: string };
 
 /**
  * What a rejected body is told, and all it is told.
