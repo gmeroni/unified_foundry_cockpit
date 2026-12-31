@@ -140,6 +140,8 @@ export const SAY = {
     'That person is no longer in the people list. Nothing was changed; pick someone else.',
   adoTaken: (num: number) =>
     `That DevOps work item is already on row #${num} of this board. Nothing was changed; use another one.`,
+  restoreAdoTaken: (num: number) =>
+    `This row's DevOps work item is now on row #${num}. Nothing was restored; unlink it there first.`,
   depIdTaken: 'A link with this id already exists. Nothing was changed; reload the board.',
   depRowGone: 'One of the two rows was deleted. Nothing was changed; reload the board.',
   depSelf: 'A row cannot depend on itself. Nothing was changed.',
@@ -869,6 +871,16 @@ async function rowRestore(
   }
   const stamp = row.deletedAt;
   const set = [row, ...descendantsOf(state, row.id, false, (r) => r.deletedAt === stamp)];
+  // One live row per DevOps work item (migration 0019's index): a restore must
+  // not bring back a link another live row has taken since.
+  for (const r of set) {
+    if (r.adoId === null) continue;
+    for (const other of state.rows.values()) {
+      if (other.deletedAt === null && other.adoId === r.adoId) {
+        return rejected(SAY.restoreAdoTaken(other.num));
+      }
+    }
+  }
   // Two passes: every row whose number is still free keeps it first, so a
   // taken number renumbers only its own row and never pushes a sibling off.
   const used = liveNums(state);

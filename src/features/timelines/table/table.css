@@ -485,6 +485,28 @@
   transform: translateX(calc(var(--tl-tx, 0px) * -1));
 }
 
+/* THE SEAM FADE. The sliding columns are cut mid-glyph at the pane's right edge,
+   and the cut used to run into the clipped tail of a bar label across the seam
+   ("19/11/2review"). A 16px fade to the surface at the edge reads as "continues
+   this way" and keeps the two cuts apart. Above the sliding cells, below the
+   sticky header (z 40+); it never takes the pointer. */
+.tl-root .tl-table--split::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 2;
+  inline-size: 16px;
+  background: linear-gradient(to right, transparent, var(--c-surface));
+  pointer-events: none;
+}
+
+@media print, (forced-colors: active) {
+  .tl-root .tl-table--split::after {
+    display: none;
+  }
+}
+
 /* The proxy scrollbar: a native overflow-x: auto strip pinned to the bottom of the
    pane inside the shared scroller. aria-hidden and not focusable (cells are the
    keyboard's way along). Its spacer is as wide as the scrolling columns. */

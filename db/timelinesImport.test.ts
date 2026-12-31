@@ -354,6 +354,20 @@ describe('dependencies', () => {
     expect(d.some((x) => x.startsWith('a02>a09'))).toBe(false); // phase to its own child
   });
 
+  it('keeps a DevOps work item on the first row only, as migration 0019 requires', () => {
+    const p = mini([
+      { id: 'x', level: 1, name: 'x', num: 1, ado: { id: 4242 } },
+      { id: 'y', level: 1, name: 'y', num: 2, ado: { id: 4242 } },
+      { id: 'z', level: 1, name: 'z', num: 3, ado: { id: 4343 } },
+    ]);
+    expect(p.boards[0]!.rows.filter((r) => r.legacyId !== null).map((r) => r.adoId)).toEqual([
+      4242,
+      null,
+      4343,
+    ]);
+    expect(codes(p)).toEqual(['ado-id-duplicate']);
+  });
+
   it('drops a link to a row that is not on this board', () => {
     const p = mini([{ id: 'x', level: 1, name: 'x', num: 1, deps: ['other'] }]);
     expect(p.boards[0]!.dependencies).toEqual([]);

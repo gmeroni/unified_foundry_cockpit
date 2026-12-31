@@ -30,6 +30,14 @@ const samples = {
   'end-shifted': { kind: 'end-shifted', rowName: 'Quay wall', end: '2027-03-12', days: 4, undo },
   'deps-removed': { kind: 'deps-removed', count: 2 },
   deleted: { kind: 'deleted', count: 1, undo },
+  undone: { kind: 'undone', label: 'Change status of \u201cQuay wall\u201d', redo: vi.fn() },
+  redone: { kind: 'redone', label: 'Change status of \u201cQuay wall\u201d', undo },
+  'not-undone': {
+    kind: 'not-undone',
+    itemName: '\u201cQuay wall\u201d',
+    person: 'Bea Remote',
+    redo: false,
+  },
   saved: { kind: 'saved' },
   offline: { kind: 'offline', pending: 3 },
   'signed-out': { kind: 'signed-out' },
@@ -53,6 +61,36 @@ describe('toastFor', () => {
     expect(undo).toHaveBeenCalled();
     expect(toastFor({ ...samples.cascade, moved: 1 }, ctx)?.message).toBe(
       '1 item moved to keep their dependencies.',
+    );
+  });
+
+  it('undone and redone name the step and offer the other one, under one key', () => {
+    const u = toastFor(samples.undone, ctx);
+    expect(u).toMatchObject({
+      key: 'history',
+      tone: 'info',
+      message: 'Undone: Change status of \u201cQuay wall\u201d',
+    });
+    u?.action?.run();
+    expect(samples.undone.redo).toHaveBeenCalled();
+    expect(u?.action?.label).toBe('Redo');
+    const r = toastFor(samples.redone, ctx);
+    expect(r).toMatchObject({
+      key: 'history',
+      message: 'Redone: Change status of \u201cQuay wall\u201d',
+    });
+    expect(r?.action?.label).toBe('Undo');
+    expect(toastFor({ ...samples.undone, label: null }, ctx)?.message).toBe('Undone.');
+  });
+
+  it('not-undone names the item and the person, or someone else', () => {
+    expect(toastFor(samples['not-undone'], ctx)).toMatchObject({
+      key: 'history',
+      message: 'Not undone: \u201cQuay wall\u201d was changed by Bea Remote since.',
+    });
+    expect(toastFor(samples['not-undone'], ctx)?.action).toBeUndefined();
+    expect(toastFor({ ...samples['not-undone'], person: null, redo: true }, ctx)?.message).toBe(
+      'Not redone: \u201cQuay wall\u201d was changed by someone else since.',
     );
   });
 

@@ -21,7 +21,7 @@
 // A BOARD WITH NOTHING STORED STARTS FROM THE PERSON'S LAST COLUMN SET
 // (`UserPrefs.lastColumns`, viewPrefs.ts), read once when the board's cell is made.
 
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { TlFilter } from '@/features/timelines/engine';
 import type { UserPrefs, ViewPrefs } from './types';
 import {
@@ -182,14 +182,25 @@ export function useUserPrefs(sub: string, storageArg?: PrefsStorage | null): Use
   const cell = useMemo(() => userCell(storage, sub), [sub, storage]);
   const prefs = useSyncExternalStore(cell.subscribe, cell.get, () => SERVER_USER_PREFS);
 
+  // A choice made before /access answers (sub '') shows at once in the throwaway
+  // cell and is replayed into the person's own prefs when the sub arrives;
+  // without this a quick click (Portfolio's Tabular) was lost.
+  const early = useRef<Partial<UserPrefs> | null>(null);
   const update = useCallback<UserPrefsApi['update']>(
     (patch) => {
       const next = sanitizeUserPrefs({ ...cell.get(), ...patch });
       if (sub !== '') saveUserPrefs(storage, sub, next);
+      else early.current = { ...early.current, ...patch };
       cell.set(next);
     },
     [cell, storage, sub],
   );
+  useEffect(() => {
+    if (sub === '' || early.current === null) return;
+    const patch = early.current;
+    early.current = null;
+    update(patch);
+  }, [sub, update]);
 
   return { prefs, update };
 }

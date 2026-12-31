@@ -1,0 +1,89 @@
+/* In-app find (board/FindBar.tsx, findContext.ts). Scoped under .tl-root like the rest.
+
+   THE CURRENT ROW never relies on colour alone: a 2px inset outline on the whole
+   row plus a bold 4px bar at its start edge, on both panes. The matched text is
+   marked with an underline as well as a fill, so the mark survives a monochrome
+   screen. Contrast: the accent outline is the app's --c-accent against the surface
+   (3:1 or better in light and dark, the same pairing every focus ring here uses);
+   the text keeps --c-text on the fill, which is a 14% tint. Forced colours drop the
+   tints and use Highlight / HighlightText system colours with the same outline. */
+
+.tl-root .tl-find {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-1) var(--sp-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md, 8px);
+  background: var(--c-surface);
+}
+
+.tl-root .tl-find__input {
+  flex: 0 1 280px;
+  min-inline-size: 120px;
+  block-size: 32px;
+  padding-inline: var(--sp-2);
+  border: 1px solid var(--c-border-strong, var(--c-border));
+  border-radius: var(--r-sm, 6px);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font: inherit;
+}
+
+.tl-root .tl-find__input:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.tl-root .tl-find__count {
+  min-inline-size: 7ch;
+  color: var(--c-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tl-root .tl-find__count[data-none] {
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.tl-root mark.tl-find-hit {
+  background: color-mix(in srgb, var(--c-accent) 22%, var(--c-surface));
+  color: var(--c-text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+  border-radius: 2px;
+}
+
+.tl-root .tl-trow[data-find='current'],
+.tl-root .tl-gantt__row[data-find='current'] {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+  background-image: linear-gradient(
+    to right,
+    var(--c-accent) 0 4px,
+    color-mix(in srgb, var(--c-accent) 8%, transparent) 4px
+  );
+}
+
+@media (forced-colors: active) {
+  .tl-root mark.tl-find-hit {
+    background: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .tl-root .tl-trow[data-find='current'],
+  .tl-root .tl-gantt__row[data-find='current'] {
+    outline: 3px solid Highlight;
+    background-image: none;
+    border-inline-start: 4px solid Highlight;
+  }
+}
+
+@media print {
+  .tl-root .tl-find {
+    display: none;
+  }
+}
