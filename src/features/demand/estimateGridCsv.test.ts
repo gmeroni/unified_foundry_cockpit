@@ -6,7 +6,7 @@ import { estimateGridCsvRows } from './estimateGridCsv';
 describe('estimateGridCsvRows', () => {
   const s = seedState();
   const skillName = (id: string) => s.skillProfiles.find((k) => k.id === id)?.name ?? '';
-  const rows = estimateGridCsvRows({ projects: s.projects, ...s, skillName });
+  const rows = estimateGridCsvRows({ ...s, skillName });
   const head = rows[0];
   const first = head.indexOf('Avg') - 1;
   const monthCols = Array.from({ length: head.indexOf('Avg') - 4 }, (_, i) => 4 + i);
