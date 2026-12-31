@@ -219,7 +219,7 @@ export function CapacityRosterBody({ model }: CapacityRosterBodyProps) {
                   />
                 </>
               )}
-              <Button type="submit" variant="subtle" aria-disabled={!canAdd || undefined}>
+              <Button type="submit" variant="secondary" aria-disabled={!canAdd || undefined}>
                 Add
               </Button>
             </form>
