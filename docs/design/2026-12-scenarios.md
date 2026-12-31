@@ -135,10 +135,13 @@ over a hundred `useStore.getState().<action>` call sites — so the editors are
 reused by loading the scenario's plan **into that store**, in a **separate
 document** that never boots the live plan.
 
-- The editor is `/scenarios/<id>/edit`, in its own route group
-  `app/(scenario)/`. Its layout reads the scenario server-side (as `BootGate`
-  reads the snapshot), and its client tree marks the document as a scenario
-  document, adopts the plan, and saves only to `PUT /api/scenarios/<id>`. It
+- The editor is `/scenarios/<id>/edit` (Quotations) and
+  `/scenarios/<id>/edit/team` (Team), in their own route group
+  `app/(scenario)/`. The layout checks Quotations View and renders a client
+  tree that reads the scenario (`GET /api/scenarios/<id>`), marks the document
+  as a scenario document, adopts the plan with no undo history, and saves only
+  to `PUT /api/scenarios/<id>/plan`, debounced like autosave, with `If-Match`
+  on the scenario's `rev`; a 409 adopts the stored scenario and says so. It
   never mounts `StateProvider`, never calls `initAutosave`, never starts the
   cross-tab sync.
 - The mark is **sticky for the life of the document** (`src/state/scenarioMode.ts`).
@@ -146,12 +149,15 @@ document** that never boots the live plan.
   `createInitialSnapshot` and the remote adoption refuse without sending
   anything. That is the guarantee the unit tests pin: with the mark set, no code
   path issues a `PUT` to `/api/state`.
-- Every way in and out is a **full page load**. Links between the editor and
-  the cockpit are plain anchors, and both sides refuse a soft navigation from
-  the other: `StateProvider` in a scenario document reloads the page, and the
-  scenario tree in a document whose live store is armed reloads too. So a stray
-  `<Link>` in a reused editor cannot carry scenario data into a live document,
-  or live autosave into a scenario.
+- Every way in and out is a **full page load**. The editor intercepts link
+  clicks in the capture phase, before Next's own handler: the two cockpit links
+  the editors carry to each other (`/demand`, `/`) are rewritten to their
+  scenario twins, and every other target is reached by flushing the pending
+  edit and loading it as a new document (`src/features/scenarios/editorTarget.ts`).
+  Both sides also refuse a soft navigation that gets through: `StateProvider`
+  in a scenario document reloads the page, and the scenario tree in a document
+  whose live store is armed reloads too. `beforeunload` asks before a tab with
+  an unsaved scenario edit closes.
 - The e2e test edits a scenario, fails on any `PUT /api/state`, and asserts the
   live snapshot is byte-for-byte unchanged afterwards.
 
@@ -162,11 +168,15 @@ records `useStore` steps, and the scenario's autosave saves them.
 
 `/scenarios/<id>` in the cockpit group, with the live store loaded. Figures:
 
-- **Euro by quarter**: contracted, net pipeline and total, live vs scenario vs
-  delta, for every quarter either plan spans.
-- **FTE by skill × month**: supply, demand and gap for both, and the gap delta,
-  over the union of both horizons. A heatmap of the gap delta is the dominant
-  element; supply and demand deltas sit behind a toggle.
+- **The headline** is the priced total's change as a claim ("<name> adds €X to
+  the priced portfolio").
+- **Euro by quarter**: priced cost live, scenario and change, then the change
+  in the official contracted value and net pipeline, for every quarter either
+  plan spans, footed.
+- **FTE by skill × month**: the change in the gap over the union of both
+  horizons, on the house divergent ramp read as the effect on the gap; supply
+  and demand changes sit behind the view switch. Each cell's title gives both
+  plans' values.
 - **Per project**: cost and man-days, live vs scenario, with added / removed /
   changed / unchanged status, sorted by absolute euro delta.
 
@@ -187,8 +197,10 @@ records `useStore` steps, and the scenario's autosave saves them.
    server's write scope all apply unchanged.
 5. When that save settles `saved`, the page calls
    `POST /api/scenarios/<id>/applied` with the revision it produced; the server
-   records `applied_at` / `applied_by` and writes a structured audit log line
-   (`scenario.applied`, id, sub, revision, counts). No money figure is logged.
+   records `applied_at` / `applied_by` / `applied_revision` and writes one
+   audit line, `[scenarios] applied {"event":"scenario-applied","actor":<sub>,
+"scenario":<id>,"revision":<n>}`. Identifiers only: no name, email or money
+   figure is logged. A refused or failed live save records nothing.
 
 ## Access
 
@@ -213,9 +225,10 @@ opens the editor read-only.
 
 ## Where it lives
 
-Proposal (not built as a nav change): a **Scenarios** link in the Quotations
-page toolbar, next to the existing export actions, opening `/scenarios`. Moving
-it into the workspace bar is a nav decision for the owner.
+Built as proposed, with no nav change: a **Scenarios** link in the Quotations
+page toolbar, before Collapse all, opening `/scenarios`. The workspace bar does
+not mark Quotations current on `/scenarios`; moving Scenarios into the bar, or
+under `/demand/`, is a nav decision for the owner.
 
 ## Phasing
 
