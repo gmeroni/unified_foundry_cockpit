@@ -79,6 +79,10 @@ mock the store and assert the mock. Not worth it.
      when the real one arrived. Fix: `mount()` now waits until the access body has been read. **Product note:** a
      real user who clicks Tabular within a few milliseconds of load hits the same window and loses the click;
      ux-planning could disable the mode switch until access has loaded.
+- **Load sensitivity, not flakes:** a fourth full run, made while ten sessions shared the laptop, timed out in
+  `db/store.test.ts` ("does not re-bootstrap"), `archiveAndShift.test.tsx` ("still found by search") and the first
+  test of this PR's new `persistence.paths.test.ts` (given a 30 s timeout). All pass alone and in CI. They fail on
+  the 5 s default under CPU starvation, so a loaded local run is not a signal.
 - **CI history** (`gh run list`, 12 most recent `ci.yml` runs): the only red runs are PR-specific (three on
   `sec/session`, two Dependabot bumps), each failing the same jobs on every attempt: real breakage, not flakes.
   `retries` is `0` in `playwright.config.ts`, so a flaky e2e spec would show as a red run; none did on `main`.

@@ -11,6 +11,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppState } from '@/domain/types';
 
+// Every test re-imports the persistence module, the store and the seed, and the
+// FIRST import in a file is a cold transform: under a loaded machine that alone
+// took longer than the 5 s default once.
+vi.setConfig({ testTimeout: 30_000 });
+
 type Persistence = typeof import('./persistence');
 type Store = typeof import('./store');
 type Seed = typeof import('./seed');
