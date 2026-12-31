@@ -35,7 +35,9 @@
    gives it the hero's left edge. The gap ABOVE the banner is the Team head's own
    bottom margin (cockpit.css), since the head and not the hero is what sits over
    it now; adding a top margin here would double it. */
-.cap-orphan-slot + .capacity-layout {
+/* `*`, NOT `.capacity-layout`: the slot is the Team page's now, so what follows
+   it is the roster's layout, the gap view's layout or its unstaffed panel. */
+.cap-orphan-slot + * {
   margin-top: clamp(var(--sp-5), 2.2vw, var(--sp-7));
 }
 

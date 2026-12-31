@@ -52,6 +52,15 @@
 // switch is one row, directly under the compact hero, and the instrument
 // follows it. The month table that used to sit between them is a card in the
 // gap view's rail.
+//
+// THE ORPHAN WARNING BELONGS TO THE PAGE, NOT TO ONE VIEW. It lived in the
+// roster body, so the landing view -- the gap heatmap -- said nothing while the
+// cells it filters out of supply sat in the file. On the 2026-09-11 incident
+// shape (cells in Q3.26, membership only in Q4.26) that was worse than silence:
+// the gap view opened on "Nobody is staffed in Q3.26" beside 320 cells that
+// staffed it. It sits under the head in both views, where the roster always
+// had it, so switching views does not move it. Its action opens the roster
+// view as well as the quarter, because the repair is a roster row.
 
 import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -59,6 +68,8 @@ import { QuarterScope } from '@/components/QuarterScope';
 import { SectionHead, SegSwitch } from '@/components/ui';
 import { CapacityRosterBody } from '@/features/team/roster';
 import { useCapacityModel } from '@/features/team/roster/useCapacityModel';
+import { OrphanBanner } from '@/features/team/roster/OrphanBanner';
+import { useSelectedQuarter } from '@/state/quarter';
 import { CockpitGapBody } from '@/features/team/gap';
 import { useCockpitModel } from '@/features/team/gap/useCockpitModel';
 import { TOLERANCE } from '@/features/team/gap/cockpitModel';
@@ -89,6 +100,7 @@ export function Team() {
 
   const { model: cockpit, lastStaffedQuarter } = useCockpitModel();
   const capacity = useCapacityModel();
+  const { setSelectedQuarter } = useSelectedQuarter();
 
   // A quarter with no skill profiles has nothing to switch between: the gap
   // view says so, and a hero over it would assert a quarter claim about nothing.
@@ -149,6 +161,20 @@ export function Team() {
           onChange={(v) => setView(parseTeamView(v))}
         />
       </div>
+
+      {capacity.orphans ? (
+        <div className="cap-orphan-slot page-inset">
+          <OrphanBanner
+            report={capacity.orphans}
+            onGoToQuarter={(q) => {
+              // "Open the Q3.26 roster" means the roster: the repair is adding
+              // membership rows, and only that view can.
+              setSelectedQuarter(q);
+              setView('roster');
+            }}
+          />
+        </div>
+      ) : null}
 
       {view === 'gap' ? (
         <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
