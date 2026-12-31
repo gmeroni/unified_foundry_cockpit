@@ -860,11 +860,16 @@ test.describe('editing in the table', () => {
     await page.getByRole('textbox', { name: 'Name' }).fill('Kickoff renamed');
     await page.keyboard.press('Enter');
     await expect(name).toHaveText('Kickoff renamed');
-    await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeEnabled();
+    // The toolbar names the step it would undo (docs/design/2026-12-undo-redo-timelines.md).
+    await expect(
+      page.getByRole('button', { name: `Undo rename \u201c${SEEDED_ROW_NAMES.kickoff}\u201d` }),
+    ).toBeEnabled();
 
     await page.keyboard.press('Control+z');
     await expect(name).toHaveText(SEEDED_ROW_NAMES.kickoff);
-    await expect(page.getByRole('button', { name: 'Redo', exact: true })).toBeEnabled();
+    await expect(
+      page.getByRole('button', { name: `Redo rename \u201c${SEEDED_ROW_NAMES.kickoff}\u201d` }),
+    ).toBeEnabled();
 
     await page.keyboard.press('Control+Shift+z');
     await expect(name).toHaveText('Kickoff renamed');

@@ -33,6 +33,15 @@
 // "TODAY" IS THE CLIENT'S LOCAL DATE (plan D20), read from the injected clock on
 // every publish, so an open board flips to the next day by itself.
 //
+// UNDO NEVER CLOBBERS (docs/design/2026-12-undo-redo-timelines.md). undo() and
+// redo() first ask undoCheck.ts whether everything the step changed still
+// stands as the step left it; if not, nothing is sent, the step and the steps
+// behind it that overlap it are dropped, and a `not-undone` event names the
+// person from the row's activity. A conflict the server finds on an undo or
+// redo batch (a change that landed after our last poll) says the same thing,
+// never the ordinary conflict toast's "Use mine". History lives only while the
+// tab can write: a drop to View clears it.
+//
 // WHAT A VIEW SEES FROM A REFUSAL. Commands return CommandResult and never throw
 // and never toast; the view shows the sentence. addRow is the exception (it
 // returns an id): a refusal returns '' and emits `rejected` so the toast still
@@ -98,8 +107,11 @@ import type { BuildResult, Built, OpsContext } from './ops';
 import { createOpQueue } from './queue';
 import type { QueueItem } from './queue';
 import type { BoardCommands, BoardState, BoardStore, CommandResult } from './types';
-import { BATCH_LIMIT, chunk, createHistory, inverseOf } from './undo';
+import { BATCH_LIMIT, afterOf, chunk, createHistory, inverseOf, keysOf } from './undo';
 import type { HistoryStep } from './undo';
+import { afterImageOf, checkInverse } from './undoCheck';
+import type { Blocked } from './undoCheck';
+import { depLabel, fieldsLabel, rowsLabel } from './stepLabels';
 
 export interface BoardStoreDeps {
   /** Replaces the whole API (tests). Wins over `fetch`. */
@@ -148,6 +160,8 @@ const DEFAULT_ACCESS: TlAccess = {
   sub: '',
 };
 const OWN_OP_MEMORY = 500;
+/** How long a refused undo waits for the activity feed to name the person. */
+export const NAME_LOOKUP_MS = 1500;
 
 const pad = (n: number): string => String(n).padStart(2, '0');
 
@@ -165,6 +179,14 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
   const bus = deps.bus ?? timelinesEvents;
   const clipboard = createClipboard(deps.clipboard);
   const history = createHistory();
+  /** The undo and redo batches in flight: their conflicts read "Not undone". */
+  const historyBatches = new Map<string, 'undo' | 'redo'>();
+  const historyState = (): Pick<BoardState, 'canUndo' | 'canRedo' | 'undoLabel' | 'redoLabel'> => ({
+    canUndo: history.canUndo(),
+    canRedo: history.canRedo(),
+    undoLabel: history.undoLabel(),
+    redoLabel: history.redoLabel(),
+  });
 
   let entities: Entities = emptyEntities();
   let held: TlChange[] = [];
@@ -281,8 +303,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         selection: prune(s.selection),
         focusedId: s.focusedId !== null && !d.tree.byId.has(s.focusedId) ? null : s.focusedId,
         anchorId: s.anchorId !== null && !d.tree.byId.has(s.anchorId) ? null : s.anchorId,
-        canUndo: history.canUndo(),
-        canRedo: history.canRedo(),
+        ...historyState(),
         ...extra,
         critical: d.critical,
       });
@@ -321,6 +342,14 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         const r = resolveBatch(entities, batch, result, applyCtx());
         entities = r.entities;
         if (r.failed.size > 0) history.prune(batch.opId, r.failed);
+        const mode = historyBatches.get(batch.opId);
+        historyBatches.delete(batch.opId);
+        if (mode && r.failed.size > 0) {
+          // What the server refused of an undo stays as it was: the steps
+          // behind it that touch the same things go too, as they would have
+          // had the local check caught it.
+          history.dropBlocked(mode, pendingKeys(batch.ops.filter((_, i) => r.failed.has(i))));
+        }
 
         const rev = get().rev;
         let nextRev = rev;
@@ -341,7 +370,16 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
 
         publish({ rev: nextRev });
         for (const n of r.notes) {
-          if (n.kind === 'conflict') {
+          if (n.kind === 'conflict' && mode) {
+            announceBlocked(
+              {
+                rowId: n.rowId ?? null,
+                field: n.field,
+                itemName: n.rowName !== null ? `\u201c${n.rowName}\u201d` : 'an item',
+              },
+              mode === 'redo',
+            );
+          } else if (n.kind === 'conflict') {
             const { rowId, field, mine } = n;
             bus.emit({
               kind: 'conflict',
@@ -367,6 +405,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         }
       },
       onDropped(batch, failure) {
+        historyBatches.delete(batch.opId);
         entities = applyOps(entities, flattenInverses(batch.inverses), applyCtx()).entities;
         history.prune(batch.opId, new Set(batch.ops.map((_, i) => i)));
         publish();
@@ -417,11 +456,18 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     });
 
     // ----- committing a built batch ----------------------------------------
-    function commit(built: Built, mode: 'edit' | 'undo' | 'redo' | 'plain'): void {
+    function commit(built: Built, mode: 'edit' | 'undo' | 'redo' | 'plain', label?: string): void {
       if (built.ops.length === 0) return;
       const chunks = chunk(built.ops);
       const opIds = chunks.map(() => newId());
-      const step: HistoryStep = { opIds, ops: built.ops, inverses: built.inverses };
+      const step: HistoryStep = {
+        opIds,
+        ops: built.ops,
+        inverses: built.inverses,
+        label,
+        after: mode === 'plain' ? undefined : afterImageOf(built.state, built.inverses),
+      };
+      if (mode === 'undo' || mode === 'redo') for (const id of opIds) historyBatches.set(id, mode);
       entities = built.state;
       if (mode === 'edit') history.record(step);
       else if (mode === 'undo') history.recordRedo(step);
@@ -463,18 +509,74 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       if (built.depsRemoved > 0) bus.emit({ kind: 'deps-removed', count: built.depsRemoved });
     }
 
-    /** guard + build + commit, as a CommandResult. */
+    /** guard + build + commit, as a CommandResult. `label` names the history step. */
     function run(
       build: (ctx: OpsContext) => BuildResult,
       after?: (b: Built) => void,
+      label?: string | ((b: Built) => string),
     ): CommandResult {
       const g = guard();
       if (g) return g;
       const built = build(opsCtx());
       if (!built.ok) return fail(built.reason);
-      commit(built, 'edit');
+      commit(built, 'edit', typeof label === 'function' ? label(built) : label);
       after?.(built);
       return OK;
+    }
+
+    /** The newest change to `rowId` (and `field`) that this tab did not make, by name. */
+    async function whoChanged(rowId: string, field: string | null): Promise<string | null> {
+      if (!api.fetchRowActivity) return null;
+      const entries = await api.fetchRowActivity(boardId, rowId);
+      const hit = entries.find(
+        (e) =>
+          !ownOpIds.has(e.opId) &&
+          (field === null || e.op !== 'update' || Object.hasOwn(e.fields, field)),
+      );
+      return hit?.actorName ?? null;
+    }
+
+    /** Says "Not undone: <item> was changed by <person> since", naming them if the feed answers in time. */
+    function announceBlocked(b: Blocked, redo: boolean): void {
+      const say = (person: string | null): void => {
+        bus.emit({ kind: 'not-undone', itemName: b.itemName, person, redo });
+      };
+      if (b.rowId === null || !api.fetchRowActivity) return say(null);
+      let done = false;
+      const timer = setTimeout(() => {
+        if (!done) {
+          done = true;
+          say(null);
+        }
+      }, NAME_LOOKUP_MS);
+      whoChanged(b.rowId, b.field)
+        .catch(() => null)
+        .then((person) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          say(person);
+        });
+    }
+
+    /** undo() and redo(): check, then send the step's inverse as a new batch, or refuse. */
+    function replay(which: 'undo' | 'redo'): void {
+      if (guard()) return;
+      const step = which === 'undo' ? history.takeUndo() : history.takeRedo();
+      if (!step) return;
+      const inverse = inverseOf(step);
+      const blocked = checkInverse(entities, inverse, afterOf(step), applyCtx());
+      if (blocked) {
+        history.dropBlocked(which, keysOf(step));
+        publish();
+        announceBlocked(blocked, which === 'redo');
+        return;
+      }
+      const built = buildRaw(opsCtx(), inverse);
+      commit(built, which, step.label);
+      const label = step.label ?? null;
+      if (which === 'undo') bus.emit({ kind: 'undone', label, redo: () => get().redo() });
+      else bus.emit({ kind: 'redone', label, undo: () => get().undo() });
     }
 
     function plain(ops: TlBoardOp[], allowArchived = false): CommandResult {
@@ -566,6 +668,8 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       live: false,
       canUndo: false,
       canRedo: false,
+      undoLabel: null,
+      redoLabel: null,
     };
 
     const commands: BoardCommands = {
@@ -661,26 +765,57 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       },
 
       // -- rows --------------------------------------------------------------
-      updateField: (rowId, field, value) => run((c) => buildUpdateField(c, rowId, field, value)),
-      setDates: (rowId, start, end) => run((c) => buildSetDates(c, rowId, start, end)),
-      shiftDates: (ids, n) => run((c) => buildShiftDates(c, ids, n)),
-      bulkSet: (ids, fields: Partial<TlRowEditable>) => run((c) => buildBulkSet(c, ids, fields)),
+      updateField: (rowId, field, value) =>
+        run(
+          (c) => buildUpdateField(c, rowId, field, value),
+          undefined,
+          fieldsLabel(entities, [rowId], [field]),
+        ),
+      setDates: (rowId, start, end) =>
+        run(
+          (c) => buildSetDates(c, rowId, start, end),
+          undefined,
+          rowsLabel(entities, 'Change dates of', [rowId]),
+        ),
+      shiftDates: (ids, n) =>
+        run(
+          (c) => buildShiftDates(c, ids, n),
+          undefined,
+          ids.length === 1
+            ? rowsLabel(entities, 'Shift', ids)
+            : `Shift dates of ${ids.length} rows`,
+        ),
+      bulkSet: (ids, fields: Partial<TlRowEditable>) =>
+        run(
+          (c) => buildBulkSet(c, ids, fields),
+          undefined,
+          fieldsLabel(entities, ids, Object.keys(fields)),
+        ),
       addRow(input) {
         const g = guard();
         const built = g ? null : buildAddRow(opsCtx(), input);
         if (built?.ok) {
-          commit(built, 'edit');
+          commit(built, 'edit', rowsLabel(built.state, 'Add', built.createdIds.slice(0, 1)));
           return built.createdIds[0];
         }
         const reason = g ? (g.ok ? '' : g.reason) : built && !built.ok ? built.reason : '';
         bus.emit({ kind: 'rejected', reason });
         return '';
       },
-      moveRow: (rowId, target) => run((c) => buildMoveRow(c, rowId, target)),
-      moveUp: (rowId) => run((c) => buildMoveUp(c, rowId)),
-      moveDown: (rowId) => run((c) => buildMoveDown(c, rowId)),
-      indent: (rowId) => run((c) => buildIndent(c, rowId)),
-      outdent: (rowId) => run((c) => buildOutdent(c, rowId)),
+      moveRow: (rowId, target) =>
+        run((c) => buildMoveRow(c, rowId, target), undefined, rowsLabel(entities, 'Move', [rowId])),
+      moveUp: (rowId) =>
+        run((c) => buildMoveUp(c, rowId), undefined, rowsLabel(entities, 'Move', [rowId], 'up')),
+      moveDown: (rowId) =>
+        run(
+          (c) => buildMoveDown(c, rowId),
+          undefined,
+          rowsLabel(entities, 'Move', [rowId], 'down'),
+        ),
+      indent: (rowId) =>
+        run((c) => buildIndent(c, rowId), undefined, rowsLabel(entities, 'Indent', [rowId])),
+      outdent: (rowId) =>
+        run((c) => buildOutdent(c, rowId), undefined, rowsLabel(entities, 'Outdent', [rowId])),
       deleteRows(ids) {
         const before = entities.rows.size;
         return run(
@@ -692,10 +827,13 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
               undo: () => get().undo(),
             });
           },
+          rowsLabel(entities, 'Delete', ids),
         );
       },
-      restoreRows: (ids) => run((c) => buildRestoreRows(c, ids)),
-      duplicateRows: (ids) => run((c) => buildDuplicateRows(c, ids)),
+      restoreRows: (ids) =>
+        run((c) => buildRestoreRows(c, ids), undefined, rowsLabel(entities, 'Restore', ids)),
+      duplicateRows: (ids) =>
+        run((c) => buildDuplicateRows(c, ids), undefined, rowsLabel(entities, 'Duplicate', ids)),
       async copy(ids) {
         const clip = collectClip(opsCtx(), ids);
         if (!clip) return fail('Select at least one row to copy.');
@@ -718,8 +856,10 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         const payload = await clipboard.read();
         if (!payload) return fail('The clipboard has no rows to paste.');
         const cut = cutIds;
-        const result = run((c) =>
-          buildPaste(c, payload, targetId, { cutIds: cut ?? [], keepAdo: cut !== null }),
+        const result = run(
+          (c) => buildPaste(c, payload, targetId, { cutIds: cut ?? [], keepAdo: cut !== null }),
+          undefined,
+          (b) => rowsLabel(b.state, 'Paste', b.createdIds),
         );
         if (result.ok) cutIds = null;
         return result;
@@ -727,9 +867,27 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
 
       // -- dependencies ------------------------------------------------------
       addDependency: (p, s, type?: TlDepType, lag?: number, strictness?: TlDepStrictness) =>
-        run((c) => buildAddDependency(c, p, s, type, lag, strictness)),
-      updateDependency: (id, fields) => run((c) => buildUpdateDependency(c, id, fields)),
-      removeDependency: (id) => run((c) => buildRemoveDependency(c, id)),
+        run(
+          (c) => buildAddDependency(c, p, s, type, lag, strictness),
+          undefined,
+          depLabel(entities, 'Link', p, s),
+        ),
+      updateDependency: (id, fields) => {
+        const d = entities.deps.get(id);
+        return run(
+          (c) => buildUpdateDependency(c, id, fields),
+          undefined,
+          d ? depLabel(entities, 'Change the link', d.predId, d.succId) : 'Change a link',
+        );
+      },
+      removeDependency: (id) => {
+        const d = entities.deps.get(id);
+        return run(
+          (c) => buildRemoveDependency(c, id),
+          undefined,
+          d ? depLabel(entities, 'Remove the link', d.predId, d.succId) : 'Remove a link',
+        );
+      },
 
       // -- baselines ---------------------------------------------------------
       saveBaseline(name) {
@@ -791,22 +949,8 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       unlinkQuotation: (projectId) => plain([{ kind: 'link.remove', projectId }]),
 
       // -- history -----------------------------------------------------------
-      undo() {
-        if (guard()) return;
-        const step = history.takeUndo();
-        if (!step) return;
-        const built = buildRaw(opsCtx(), inverseOf(step));
-        commit(built, 'undo');
-        publish();
-      },
-      redo() {
-        if (guard()) return;
-        const step = history.takeRedo();
-        if (!step) return;
-        const built = buildRaw(opsCtx(), inverseOf(step));
-        commit(built, 'redo');
-        publish();
-      },
+      undo: () => replay('undo'),
+      redo: () => replay('redo'),
 
       // -- selection and focus -----------------------------------------------
       select(rowId, mode) {
@@ -858,6 +1002,14 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       reselectTimer = null;
       if (inflight?.wait && inflight.row !== reportedRow(store.getState())) endHeld();
     }, reselectDelayMs);
+  });
+
+  // View-only has no history: when access drops below write, forget it.
+  store.subscribe((s, prev) => {
+    if (s.access === prev.access || s.access.level === 'write') return;
+    if (!history.canUndo() && !history.canRedo()) return;
+    history.clear();
+    store.setState(historyState());
   });
 
   return store;

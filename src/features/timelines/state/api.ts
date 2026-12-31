@@ -23,6 +23,7 @@
 
 import type {
   TlAccess,
+  TlActivityEntry,
   TlBaselineRow,
   TlBoardOp,
   TlBoardPayload,
@@ -107,6 +108,11 @@ export interface TimelinesApi {
   fetchWorkspace(): Promise<TlWorkspacePayload>;
   postWorkspaceOps(batch: TlOpBatch<TlWorkspaceOp>): Promise<TlOpResult>;
   fetchWorkspaceChanges(since: number): Promise<TlChangesResponse>;
+  /**
+   * The newest activity entries for one row, newest first: who changed it. Used
+   * to name the person when an undo is refused. Optional so test fakes can omit it.
+   */
+  fetchRowActivity?(boardId: string, rowId: string): Promise<TlActivityEntry[]>;
 }
 
 export function createTimelinesApi(fetchFn: FetchFn = lateFetch): TimelinesApi {
@@ -174,5 +180,11 @@ export function createTimelinesApi(fetchFn: FetchFn = lateFetch): TimelinesApi {
     fetchWorkspace: () => send<TlWorkspacePayload>('/workspace'),
     postWorkspaceOps: (batch) => send<TlOpResult>('/workspace/ops', post(batch)),
     fetchWorkspaceChanges: (since) => send<TlChangesResponse>(`/workspace/changes?since=${since}`),
+    fetchRowActivity: async (id, rowId) =>
+      (
+        await send<{ entries: TlActivityEntry[] }>(
+          `${board(id)}/activity?row=${encodeURIComponent(rowId)}`,
+        )
+      ).entries,
   };
 }
