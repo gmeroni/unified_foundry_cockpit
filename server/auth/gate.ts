@@ -76,8 +76,8 @@
 // and the single pair `screen_hint=signup`, which /sign-in's "Create your
 // account" door sends; its comment argues why that one value is safe.
 //
-// WRITES TO /api/ ARE ALSO REFUSED WHEN `Sec-Fetch-Site` SAYS `cross-site` (403,
-// before any session is read); see `isCrossSiteWrite`.
+// WRITES TO /api/ ARE ALSO REFUSED WHEN `Sec-Fetch-Site` SAYS `cross-site` OR
+// `same-site` (403, before any session is read); see `isCrossSiteWrite`.
 //
 // `/auth/logout` IS REFUSED UNLESS IT IS SAME-ORIGIN (`isSameOriginNavigation`),
 // and its `returnTo` must be a same-origin relative path (`safeReturnTo`): a link
@@ -366,13 +366,18 @@ export function hasOnlyAllowedAuthParams(url: URL): boolean {
 const MUTATING_METHODS: readonly string[] = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 /**
- * Fetch Metadata: is this a cross-site write to the API?
+ * Fetch Metadata: is this a write to the API from another origin?
  *
- * Only `Sec-Fetch-Site: cross-site` is refused. `same-origin`, `same-site` and
+ * `Sec-Fetch-Site: cross-site` AND `same-site` are refused; `same-origin` and
  * `none` pass, and so does an ABSENT header, which is a client that is not a
  * browser (curl, the tests) -- a cross-site forgery needs a browser, and a
  * browser that implements the header always sends it. The session cookie is the
  * authentication; this is the check that a third-party page cannot ride it.
+ *
+ * `same-site` IS REFUSED TOO. The app's own pages call the API from its own
+ * origin, so `same-site` is never this app. On `*.vercel.app` (a public suffix)
+ * no other deployment is same-site anyway, but on a custom domain every sibling
+ * subdomain is, and the `Lax` session cookie rides a same-site request.
  */
 export function isCrossSiteWrite(
   method: string,
@@ -382,7 +387,7 @@ export function isCrossSiteWrite(
   return (
     isApiPath(pathname) &&
     MUTATING_METHODS.includes(method.toUpperCase()) &&
-    secFetchSite?.toLowerCase() === 'cross-site'
+    (secFetchSite?.toLowerCase() === 'cross-site' || secFetchSite?.toLowerCase() === 'same-site')
   );
 }
 
@@ -488,7 +493,10 @@ function newNonce(): string {
  * is the right one. `'report-sample'` on script-src and style-src puts the first
  * 40 characters of a blocked inline script or style in the report, which is what
  * makes a violation diagnosable; /api/csp-report truncates it again. `report-to`
- * names the endpoint `securityHeaders` declares in `Reporting-Endpoints`.
+ * names the endpoint `securityHeaders` declares in `Reporting-Endpoints`;
+ * `report-uri` names the same route for browsers that do not implement
+ * `report-to` (Firefox, Safari), which post `application/csp-report`. A browser
+ * that implements `report-to` ignores `report-uri`, so nothing is reported twice.
  *
  * `style-src-attr 'unsafe-inline'` IS IN BOTH, and it is not laziness: React
  * sets `style` ATTRIBUTES (the funding split bars, the boot panel), and a nonce
@@ -508,6 +516,7 @@ export function contentSecurityPolicy(nonce: string, isDev: boolean): string {
     "img-src 'self' data:",
     "font-src 'self'",
     `connect-src 'self'${isDev ? ' ws:' : ''}`,
+    `report-uri ${CSP_REPORT_PATH}`,
     'report-to csp-endpoint',
     ...(isDev ? [] : ['upgrade-insecure-requests']),
   ].join('; ');
@@ -708,6 +717,21 @@ export async function gate(
     // nothing else.
     if (!hasOnlyAllowedAuthParams(url)) {
       return refuse(request, pathname, csp, headers);
+    }
+    if (normalise(pathname) === AUTH_ROUTES.login) {
+      // A login's `returnTo` obeys the rule every other one does: a same-origin
+      // path that is not the sign-in round trip itself. The SDK checks only the
+      // origin, so `returnTo=/auth/login` would sign a person in and then start
+      // another login. Our own doors never send anything else; a link that does
+      // goes to /sign-in, which offers clean doors.
+      const wanted = url.searchParams.get('returnTo');
+      if (wanted !== null && safeReturnTo(wanted) !== wanted) {
+        return withHeaders(
+          NextResponse.redirect(new URL(SIGN_IN_PATH, request.url), 303),
+          csp,
+          headers,
+        );
+      }
     }
     if (normalise(pathname) === AUTH_ROUTES.logout) {
       // Same-origin only, and a same-origin relative `returnTo` only. The home

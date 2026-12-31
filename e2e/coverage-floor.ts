@@ -86,6 +86,7 @@
 // `--shard` along with every other flag it has not vetted.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
+
 import path from 'node:path';
 import type {
   FullConfig,
@@ -124,6 +125,21 @@ export interface CoverageFloorOptions {
 
 /** Where shards write when the config names no `shardDir`. Gitignored. */
 export const DEFAULT_SHARD_DIR = 'e2e-floor-shards';
+
+/**
+ * `E2E_SHARD=i/n`: a shard chosen by spec file (scripts/e2e-shard-files.mjs)
+ * rather than by `--shard`, which cuts by test count and left one slice twice as
+ * slow as an even split. Same meaning as `--shard` for this reporter: the run is
+ * one slice, its floor is deferred to scripts/check-e2e-floors.mjs. Anything that
+ * is not `i/n` with 1 <= i <= n is ignored.
+ */
+function shardFromEnv(): FullConfig['shard'] {
+  const m = /^(\d+)\/(\d+)$/.exec(process.env['E2E_SHARD'] ?? '');
+  if (!m) return null;
+  const current = Number(m[1]);
+  const total = Number(m[2]);
+  return current >= 1 && current <= total ? { current, total } : null;
+}
 
 /**
  * What one shard writes, and what scripts/check-e2e-floors.mjs reads. That
@@ -198,7 +214,7 @@ export default class CoverageFloor implements Reporter {
     // "SHARDED RUNS" above). The counts are printed without the `/floor`, so
     // that nobody reads `chromium-authz=0/46` in a shard's log as a failure, or
     // `chromium=57/50` as the floor being met.
-    this.shard = config.shard;
+    this.shard = config.shard ?? shardFromEnv();
     this.configDir = config.configFile ? path.dirname(config.configFile) : process.cwd();
     if (this.shard) {
       const counts = Object.keys(floors)

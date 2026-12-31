@@ -23,7 +23,6 @@ import type { Axis } from './axis';
 
 export const BAR_H = 20;
 export const MS_SIZE = 14;
-export const BASELINE_H = 4;
 
 export type MarkKind = 'bar' | 'milestone' | 'group' | 'item';
 

@@ -1094,7 +1094,7 @@
    the list at one height and a short last line needs no rule under it. */
 .dpl {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
   column-gap: var(--sp-6);
   align-content: start;
   margin: 0;
