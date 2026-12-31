@@ -11,12 +11,7 @@ import { createContext, useContext } from 'react';
 import type { MonitorFeed, MonitorOp } from '@/domain/monitor';
 
 export type MonitorFailureCode =
-  | 'unauthenticated'
-  | 'forbidden'
-  | 'invalid'
-  | 'unavailable'
-  | 'server'
-  | 'network';
+  'unauthenticated' | 'forbidden' | 'invalid' | 'unavailable' | 'server' | 'network';
 
 export class MonitorFailure extends Error {
   code: MonitorFailureCode;

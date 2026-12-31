@@ -20,18 +20,9 @@
  * here.
  */
 
-/* TWO SOFT BANDS IN A ROW SHARE ONE HAIRLINE. `.band--soft` draws a rule above
-   and below, and `:is(.hero, .band) + .band` (page.css) adds a margin between
-   siblings, so the funding band and the portfolio band under it showed two
-   rules thirty pixels apart with nothing between them. The seam closes up: the
-   lower band gives up its top rule and its top margin, and the funding band's
-   own bottom rule is the one line between them.
-   COUNTED, `section.ct-fund + .band` is (0,2,1) and page.css's rule is (0,2,0),
-   so this wins without leaning on import order. */
-section.ct-fund + .band {
-  margin-top: 0;
-  border-top: 0;
-}
+/* Two soft bands in a row share one hairline: `.band--soft + .band--soft` in
+   components/ui/page.css. It was declared here for the funding band alone, and
+   the year band that later went in under it showed the double rule again. */
 
 /* ---- the segmented bar ---------------------------------------------------
  *

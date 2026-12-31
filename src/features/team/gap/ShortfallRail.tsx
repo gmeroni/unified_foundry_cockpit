@@ -49,7 +49,7 @@ function railClaim(model: CockpitModel): { title: string; detail: string } {
   if (repeats > 0) {
     return {
       title: `${countWord(distinct).replace(/^\w/, (c) => c.toUpperCase())} ${distinct === 1 ? 'role carries' : 'roles carry'} the worst ${countWord(ranking.length)} cells`,
-      detail: `Ranked by single-month gap, worst first. ${countWord(repeats).replace(/^\w/, (c) => c.toUpperCase())} of them ${repeats === 1 ? 'is' : 'are'} the same role short again the month after — so the fix is ${countWord(distinct)} ${distinct === 1 ? 'hire' : 'hires'}, not ${countWord(ranking.length)}.`,
+      detail: `Ranked by single-month gap, worst first. ${countWord(repeats).replace(/^\w/, (c) => c.toUpperCase())} of them ${repeats === 1 ? 'is' : 'are'} the same role short again the month after — so it is ${countWord(distinct)} ${distinct === 1 ? 'role' : 'roles'} to staff, not ${countWord(ranking.length)} separate gaps.`,
     };
   }
   return {
