@@ -21,6 +21,7 @@ export interface DbAppUser {
   updated_by: string | null;
   last_seen_at: string | null;
   revoked_at: string | null;
+  email_verified: boolean;
 }
 
 export interface DbBurnArchive {

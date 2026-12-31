@@ -116,6 +116,11 @@ export function atLeast(role: unknown, required: Requirement): boolean {
 export interface AppUser {
   readonly sub: string;
   readonly email: string | null;
+  /**
+   * Whether the identity provider verified `email` (migration 0020). Display
+   * evidence only: nothing authorises on it, or on `email`.
+   */
+  readonly emailVerified: boolean;
   readonly role: Role;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -149,12 +154,16 @@ export function isRevoked(user: AppUser): boolean {
 type AppUserRow = DbAppUser;
 
 /** Every column, in one place, so the four statements below cannot select different shapes. */
-const COLUMNS = 'sub, email, role, created_at, updated_at, updated_by, last_seen_at, revoked_at';
+const COLUMNS =
+  'sub, email, role, created_at, updated_at, updated_by, last_seen_at, revoked_at, email_verified';
 
 function toAppUser(row: AppUserRow): AppUser {
   return {
     sub: row.sub,
     email: row.email,
+    // `=== true`: PGlite and node-postgres both hand back a boolean, and
+    // anything else is read as the safe answer, unverified.
+    emailVerified: row.email_verified === true,
     // NARROWED, NOT CAST, AND NARROWED DOWNWARDS. The CHECK constraint means
     // the database cannot hold anything else -- but this code also runs against
     // a database somebody could have altered, and `role as Role` would let that
@@ -204,6 +213,12 @@ export interface EnsureOptions {
   readonly now?: string;
   /** The identity that becomes an admin AT CREATION. See `bootstrapSubFromEnv`. */
   readonly bootstrapSub?: string | null;
+  /**
+   * Whether the identity provider verified `email`, from the session's
+   * `email_verified` claim. Absent means unverified. Stored with the address it
+   * describes, and kept with the stored address when the session carries none.
+   */
+  readonly emailVerified?: boolean;
 }
 
 /**
@@ -228,6 +243,10 @@ export interface EnsureOptions {
  * know; bumping it on every sign-in would turn it into a last-seen timestamp
  * that looks like an authorisation change. `last_seen_at` is the column for
  * that, and it IS bumped.
+ *
+ * `email_verified` TRAVELS WITH `email`. The flag describes the address, so it
+ * is replaced whenever the address is, and kept (with the stored address) when
+ * the session carries none. A flag without an address is stored as false.
  *
  * THE BOOTSTRAP IS IN THE `VALUES` LIST AND NOWHERE ELSE. `$3` is computed
  * here, in TypeScript, and only reaches the INSERT branch -- so the env var
@@ -259,16 +278,26 @@ export async function ensureAppUser(
   // its key space holds no admin row at all, revoked ones included. See the
   // docblock: the row of a deleted bootstrap admin must not come back as admin.
   const rows = await db.query<AppUserRow>(
-    `INSERT INTO app_user (sub, email, role, created_at, updated_at, updated_by, last_seen_at, revoked_at)
+    `INSERT INTO app_user (sub, email, role, created_at, updated_at, updated_by, last_seen_at, revoked_at, email_verified)
           VALUES ($1, $2,
                   CASE WHEN $3 = 'admin' AND NOT EXISTS (
                          SELECT 1 FROM app_user WHERE role = 'admin' AND ${KEY_SPACE_SQL} = $5
                        ) THEN 'admin' ELSE '${DEFAULT_ROLE}' END,
-                  $4, $4, NULL, $4, NULL)
+                  $4, $4, NULL, $4, NULL, $6)
      ON CONFLICT (sub) DO UPDATE SET email = COALESCE(EXCLUDED.email, app_user.email),
+                                     email_verified = CASE WHEN EXCLUDED.email IS NULL
+                                                           THEN app_user.email_verified
+                                                           ELSE EXCLUDED.email_verified END,
                                      last_seen_at = EXCLUDED.last_seen_at
        RETURNING ${COLUMNS}`,
-    [sub, email, initialRole, now, keySpaceOf(sub)],
+    [
+      sub,
+      email,
+      initialRole,
+      now,
+      keySpaceOf(sub),
+      email !== null && options.emailVerified === true,
+    ],
   );
   const row = rows[0];
   if (row === undefined) {

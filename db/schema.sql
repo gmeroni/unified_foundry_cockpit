@@ -412,7 +412,11 @@ CREATE TABLE app_user (
   -- db/migrations/0003_app_user.sql has why. A revoked row survives every later
   -- sign-in, so revocation is not undone by signing in again, and it is a
   -- SECOND independent reason the authorisation check can refuse.
-  revoked_at   text
+  revoked_at   text,
+  -- Whether the identity provider verified `email` (migration 0020). Display
+  -- evidence for the admin panel only; it decides no access. False until the
+  -- owner's next request stores the session's value.
+  email_verified boolean NOT NULL DEFAULT false
 );
 
 -- ---------------------------------------------------------------------------

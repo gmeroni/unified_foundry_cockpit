@@ -194,6 +194,7 @@ export async function currentAccess(
     const key = identityKey(session.user.sub, auth.config.domain, source);
     const user = await ensureAppUser(db, key, email, {
       bootstrapSub: bootstrapSubFromEnv(),
+      emailVerified: session.user['email_verified'] === true,
     });
     // REVOKED IS ITS OWN OUTCOME, not a role comparison. A role check can be
     // widened by a future edit -- a grant check loosened in somebody's
