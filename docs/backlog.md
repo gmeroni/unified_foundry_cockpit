@@ -441,11 +441,6 @@ building it.
 
 ### Found while building
 
-- **The op queue is not persisted across reloads.** Edits made offline are held in
-  memory with retry and backoff, and are lost if the tab closes before they send.
-  _Fix:_ write the queue to
-  IndexedDB keyed by board and `opId`, replay on load. The ops are already
-  idempotent, so replay is safe.
 - **`(board_id, ado_id)` is unique only in the applier.** The database does not
   enforce it.
   _Fix:_ migration `0012` adding a partial unique index
