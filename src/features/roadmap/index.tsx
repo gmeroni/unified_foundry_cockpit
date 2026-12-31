@@ -249,7 +249,7 @@ export function Roadmap() {
               disabled={archivedCount === 0}
             />
             <Button
-              variant="subtle"
+              variant="secondary"
               onClick={exportImage}
               aria-disabled={exporting || undefined}
               title="Download this roadmap as a PNG, sized for a 1280x720 slide"

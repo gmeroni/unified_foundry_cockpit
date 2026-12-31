@@ -33,7 +33,7 @@ export function ConfirmDialog({
           <Button variant="ghost" onClick={onCancel}>
             {cancelLabel}
           </Button>
-          <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
+          <Button variant={danger ? 'destructive' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </>

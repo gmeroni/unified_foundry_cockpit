@@ -146,7 +146,7 @@ export function WeeklyCapacityGrid({ section, months, quarterKey }: WeeklyCapaci
           <div className="capacity-grid__resource">
             <ResourceNameCell id={r.id} name={r.name} />
             <Button
-              variant="danger-ghost"
+              variant="destructive-ghost"
               size="sm"
               className="capacity-grid__remove"
               aria-label={`Remove ${r.name}`}
