@@ -214,11 +214,19 @@ export const MIN_SECRET_LENGTH = 32;
  * length -- and not a strength meter. The estimate is the string's Shannon
  * entropy per character times its length, which is what a random string of
  * that alphabet would carry. `openssl rand -hex 32` (what Auth0 documents)
- * scores about 240; a 32-character hex string about 110; 32 copies of one
+ * scores about 240; a 32-character hex string about 116; 32 copies of one
  * character scores 0. A passphrase can score high and still be guessable,
  * which is why the published values are refused by name as well.
+ *
+ * WHY 64, WELL UNDER A RANDOM VALUE'S SCORE. The estimate of a SHORT random
+ * string varies: across two million random 32-character hex strings the
+ * lowest scored about 86, and about one in ten thousand scored under 96. A
+ * floor that close refuses real secrets, at boot, by chance. 64 sits far
+ * below anything a random 32-character value scores and still far above the
+ * degenerate shapes it exists for (one character with one odd one out scores
+ * under 10; two runs of sixteen score 32).
  */
-export const MIN_SECRET_ENTROPY_BITS = 96;
+export const MIN_SECRET_ENTROPY_BITS = 64;
 
 /**
  * Shannon entropy per character times length: an upper bound, for a floor.

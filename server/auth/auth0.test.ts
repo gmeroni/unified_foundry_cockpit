@@ -20,7 +20,7 @@
 //     "nobody can log in" rather than "everybody can", but it is still a
 //     deployment nobody can use and the cause is three layers down.
 
-import { randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { generateSessionCookie } from '@auth0/nextjs-auth0/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,6 +32,7 @@ import {
   extendSession,
   finishCallback,
   keepPasskeyEvidence,
+  MIN_SECRET_ENTROPY_BITS,
   MIN_SECRET_LENGTH,
   projectSessionUser,
   readAuth0Config,
@@ -54,6 +55,14 @@ function silenceLog(): void {
   logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 }
 
+/**
+ * The i-th of a fixed sequence of 32-byte values that look random: SHA-256 of
+ * a counter. Deterministic, unlike `randomBytes`, so the tests below give the
+ * same answer on every run.
+ */
+function drawn(i: number, encoding: 'hex' | 'base64'): string {
+  return createHash('sha256').update(`auth0-secret-draw-${i}`).digest(encoding);
+}
 describe('readAuth0Config accepts', () => {
   it('the fixture environment', () => {
     const result = readAuth0Config(FIXTURE_AUTH0_ENV);
@@ -109,13 +118,20 @@ describe('readAuth0Config refuses', () => {
   });
 
   it('exactly the floor is accepted, so the boundary is where it says it is', () => {
-    const exact = randomBytes(MIN_SECRET_LENGTH / 2).toString('hex');
+    const exact = drawn(0, 'hex').slice(0, MIN_SECRET_LENGTH);
     expect(exact).toHaveLength(MIN_SECRET_LENGTH);
     expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: exact }).ok).toBe(true);
   });
 
   it('a degenerate AUTH0_SECRET, however long', () => {
-    for (const secret of ['x'.repeat(64), 'ab'.repeat(32), 'abcd'.repeat(16), '0123'.repeat(20)]) {
+    for (const secret of [
+      'x'.repeat(64),
+      'ab'.repeat(32),
+      'abcd'.repeat(16),
+      '0123'.repeat(20),
+      'x'.repeat(63) + 'y',
+      'a'.repeat(16) + 'b'.repeat(16),
+    ]) {
       const result = readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: secret });
       expect(result.ok, secret).toBe(false);
       if (result.ok) throw new Error('unreachable');
@@ -125,24 +141,31 @@ describe('readAuth0Config refuses', () => {
 
   it('accepts real random secrets in the shapes people generate', () => {
     // `openssl rand -hex 32` is what Auth0 documents; base64 is the other
-    // common shape. Many draws, so the floor is not passing by luck.
-    for (let i = 0; i < 200; i += 1) {
-      for (const secret of [randomBytes(32).toString('hex'), randomBytes(32).toString('base64')]) {
+    // common shape. Fixed draws, not fresh random bytes, so a run can never
+    // fail by luck; many of them, so the floor is not passing by luck either.
+    for (let i = 0; i < 2000; i += 1) {
+      for (const secret of [
+        drawn(i, 'hex'),
+        drawn(i, 'base64'),
+        drawn(i, 'hex').slice(0, MIN_SECRET_LENGTH),
+      ]) {
         expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: secret }).ok, secret).toBe(
           true,
         );
       }
     }
-    // The shortest secret the length floor allows, `openssl rand -hex 16`, is
-    // FIXED here and not drawn. A random 32-character hex string scores below the
-    // 96-bit floor about once in 10 000 (measured over 200 000 draws), so drawing
-    // 200 of them made this test fail one run in fifty. The floor refusing that
-    // one-in-10 000 secret is by design (it fails closed, with a message); the
-    // test's claim is only that the ordinary shape passes.
-    for (const fixed of ['3f9a1c7e5b20d84a6e0f9c3b7a15d28e', 'c41e08b7d5a29f6310ea7b4c8d29f5a0']) {
-      expect(readAuth0Config({ ...FIXTURE_AUTH0_ENV, AUTH0_SECRET: fixed }).ok, fixed).toBe(true);
+    expect(estimatedEntropyBits(drawn(0, 'hex'))).toBeGreaterThan(200);
+  });
+
+  it('leaves a wide margin under the lowest-scoring short random secret', () => {
+    // The estimate of a 32-character random string varies by tens of bits; a
+    // floor near its typical score refuses real secrets now and then. Across
+    // these draws the lowest must clear the floor by 16 bits or more.
+    let lowest = Infinity;
+    for (let i = 0; i < 20000; i += 1) {
+      lowest = Math.min(lowest, estimatedEntropyBits(drawn(i, 'hex').slice(0, MIN_SECRET_LENGTH)));
     }
-    expect(estimatedEntropyBits(randomBytes(32).toString('hex'))).toBeGreaterThan(200);
+    expect(lowest).toBeGreaterThanOrEqual(MIN_SECRET_ENTROPY_BITS + 16);
   });
 
   // THE PUBLISHED SECRETS. Both are in this public repository, so a
