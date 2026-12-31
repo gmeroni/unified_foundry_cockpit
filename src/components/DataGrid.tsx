@@ -60,6 +60,8 @@ export interface DataGridProps<T> {
   rows: T[];
   rowKey: (row: T, i: number) => string;
   caption?: string;
+  /** Accessible name when no visible caption is wanted. */
+  ariaLabel?: string;
   /** Title shown in the empty-state when there are no rows. */
   emptyTitle?: string;
   /** Supporting hint shown under the empty-state title. */
@@ -141,6 +143,7 @@ export function DataGrid<T>({
   rows,
   rowKey,
   caption,
+  ariaLabel,
   emptyTitle = 'Nothing here yet',
   emptyHint,
   dense = false,
@@ -423,6 +426,7 @@ export function DataGrid<T>({
       >
         <table
           role="grid"
+          aria-label={caption ? undefined : ariaLabel}
           className="dg__table"
           aria-rowcount={headRowCount + rowCount + footRowCount}
         >
