@@ -1314,8 +1314,12 @@
   inset-inline: 0;
 }
 
+/* CLIP, NOT HIDDEN. `overflow: hidden` makes each chunk a scroll container, and a
+   sticky name cell sticks to its nearest scroll container: the chunk, which never
+   scrolls. So once the timeline was wider than the frame the names slid away with the
+   bars. `clip` cuts the same overflow without being a scroll container. */
 .tl-root .tl-pf__chunk {
-  overflow: hidden;
+  overflow: clip;
 }
 
 .tl-root .tl-pf__row {
@@ -1887,4 +1891,14 @@
   .tl-root .tl-tmp {
     display: none;
   }
+}
+
+/* Portfolio zoom, scale, Today and Fit (design §3.2): the board's controls, one group
+   after a seam, so they wrap together when the bar is narrow. */
+.tl-root .tl-pf__zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-inline-start: var(--sp-3);
+  border-inline-start: 1px solid var(--c-border);
 }

@@ -627,6 +627,8 @@ export function buildPortfolioAxis(
   lines: readonly PLine[],
   today: IsoDate,
   ppd = PX_PER_DAY,
+  /** The visible timeline width: a short span runs on to fill it, as the board's axis does. */
+  minWidth = 0,
 ): PAxis | null {
   let min: number | null = null;
   let max: number | null = null;
@@ -641,7 +643,7 @@ export function buildPortfolioAxis(
   }
   if (min === null || max === null) return null;
   const day0 = mondayOn(min);
-  const days = Math.ceil((max - day0 + 1) / 7) * 7;
+  const days = Math.ceil(Math.max(max - day0 + 1, minWidth / ppd) / 7) * 7;
   const weeks: PAxis['weeks'] = [];
   for (let i = 0; i < days; i += 7) {
     const iso = fromDay(day0 + i);
