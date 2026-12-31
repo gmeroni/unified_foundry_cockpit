@@ -79,7 +79,7 @@ export function CockpitGapBody({ model, lastStaffedQuarter }: CockpitGapBodyProp
           however low the percentage looks — 0% of 0.3 FTE is not a decision.
         </SectionCaption>
       </div>
-      <aside>
+      <aside className="print-hide">
         <QuarterRead model={model} />
         <ShortfallRail model={model} />
       </aside>

@@ -316,6 +316,10 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       PORT: String(new URL(BASE_URL).port),
+      // Own Next build directory (see next.config.ts): a developer's `next dev`
+      // or `next build` in this folder can no longer corrupt the e2e server's
+      // HMR state. Gitignored, and safe to delete.
+      COCKPIT_DIST_DIR: '.next-e2e',
       ...DISPOSABLE_STORE,
       ...DISPOSABLE_AUTH,
     },

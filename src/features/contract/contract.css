@@ -236,6 +236,7 @@
 .ct-card {
   padding: 0;
   overflow: hidden;
+  position: relative; /* contain the abspos spans so the page does not widen (1.4.10) */
 }
 
 .ct-led {

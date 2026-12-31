@@ -305,6 +305,7 @@ export function WeeklyCapacityGrid({ section, months, quarterKey }: WeeklyCapaci
         rows={rows}
         rowKey={(r) => r.id}
         rowGroupLabel={(r) => r.skillName}
+        ariaLabel={`${section.area} weekly capacity`}
         fit
         dense
       />
