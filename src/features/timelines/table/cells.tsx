@@ -22,6 +22,8 @@ import {
   sprintLabel,
 } from '@/features/timelines/engine';
 import type { ColumnKey } from '@/features/timelines/state';
+import { useFindMarks } from '../board/findContext';
+import { findSegments } from '../board/findModel';
 import type { RowEntry } from '../board/rowModel';
 import { Avatar } from '../ui/Avatar';
 import { FlagIcon, StatusBadge } from '../ui/StatusBadge';
@@ -40,10 +42,21 @@ import type { PredecessorItem } from './columns';
 import type { GridCtx } from './gridTypes';
 
 function Highlight({ text, needle }: { text: string; needle: string }) {
-  const parts = highlightSegments(text, needle);
+  // In-app find (board/findModel.ts) marks over the toolbar filter's marks.
+  const find = useFindMarks();
+  const finding = find.needle !== '';
+  const parts = finding ? findSegments(text, find.needle) : highlightSegments(text, needle);
   return (
     <>
-      {parts.map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
+      {parts.map((p, i) =>
+        p.hit ? (
+          <mark key={i} className={finding ? 'tl-find-hit' : undefined}>
+            {p.text}
+          </mark>
+        ) : (
+          <span key={i}>{p.text}</span>
+        ),
+      )}
     </>
   );
 }
@@ -125,7 +138,7 @@ function PersonCell({ id, ctx }: { id: string | null; ctx: GridCtx }) {
     <span className="tl-person">
       <Avatar person={p} size={20} />
       <span className="tl-person__name" title={full}>
-        {full}
+        <Highlight text={full} needle="" />
       </span>
     </span>
   );
@@ -220,7 +233,11 @@ export function CellView({
   const { row, d } = entry;
   switch (col) {
     case 'num':
-      return <span className="tl-num">#{row.num}</span>;
+      return (
+        <span className="tl-num">
+          <Highlight text={`#${row.num}`} needle="" />
+        </span>
+      );
     case 'name':
       return <NameCell entry={entry} ctx={ctx} collapsible={collapsible} />;
     case 'owner':
@@ -291,7 +308,7 @@ export function CellView({
           aria-label={`ADO ${row.adoId}, opens in a new tab`}
           onClick={(e) => e.stopPropagation()}
         >
-          {row.adoId}
+          <Highlight text={String(row.adoId)} needle="" />
           <svg width="10" height="10" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
             <path
               d="M6 3H3v10h10v-3M9 2.5h4.5V7M13.5 2.5L7.5 8.5"
@@ -304,7 +321,9 @@ export function CellView({
           </svg>
         </a>
       ) : (
-        <span>{row.adoId}</span>
+        <span>
+          <Highlight text={String(row.adoId)} needle="" />
+        </span>
       );
     }
     case 'sprint': {

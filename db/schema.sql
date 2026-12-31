@@ -412,7 +412,11 @@ CREATE TABLE app_user (
   -- db/migrations/0003_app_user.sql has why. A revoked row survives every later
   -- sign-in, so revocation is not undone by signing in again, and it is a
   -- SECOND independent reason the authorisation check can refuse.
-  revoked_at   text
+  revoked_at   text,
+  -- Whether the identity provider verified `email` (migration 0020). Display
+  -- evidence for the admin panel only; it decides no access. False until the
+  -- owner's next request stores the session's value.
+  email_verified boolean NOT NULL DEFAULT false
 );
 
 -- ---------------------------------------------------------------------------
@@ -622,6 +626,8 @@ CREATE TABLE tl_row (
 
 CREATE UNIQUE INDEX tl_row_board_num_key ON tl_row (board_id, num) WHERE deleted_at IS NULL;
 CREATE UNIQUE INDEX tl_row_board_legacy_key ON tl_row (board_id, legacy_id) WHERE legacy_id IS NOT NULL;
+-- One live row per DevOps work item per board (migration 0019).
+CREATE UNIQUE INDEX tl_row_board_ado_key ON tl_row (board_id, ado_id) WHERE ado_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX tl_row_board_parent_idx ON tl_row (board_id, parent_id, position);
 CREATE INDEX tl_row_parent_idx ON tl_row (parent_id);
 

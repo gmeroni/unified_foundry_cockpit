@@ -2,16 +2,16 @@
 
 // The bulk-action bar that appears when rows are selected (design.md §3.3):
 // "{N} selected", Copy, and for writers Cut, Duplicate, Delete, Owner, Co-owner,
-// Status and Shift dates, then a close button.
+// Status, Add tag and Shift dates, then a close button.
 //
 // IN THE TOP LAYER (`popover="manual"`), centred at the bottom of the viewport so a
 // drawer or the scroller's clip never covers it; where the Popover API is absent it
 // is a fixed box. Each bulk action is ONE store command and so one undo step.
 // Readers see "{N} selected", Copy and the close button only.
 //
-// TAGS ARE NOT HERE. A bulk "add tag" must union per row, and `bulkSet` writes one
-// value to every row, so a bar button would overwrite tags; it waits for a store
-// command that adds (reported to the lead).
+// ADD TAG ADDS. It runs `addTags`, which keeps each row's own tags and appends the
+// new ones (deduplicated, case-insensitively); `bulkSet` would overwrite them.
+// Removing a tag from many rows is not here.
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -114,6 +114,44 @@ function ShiftForm({ count, onShift }: { count: number; onShift(days: number): v
       </div>
       <button type="submit" className="ui-btn ui-btn--primary ui-btn--sm" disabled={days === null}>
         Shift dates
+      </button>
+    </form>
+  );
+}
+
+function TagForm({ count, onAdd }: { count: number; onAdd(tags: string[]): void }) {
+  const [text, setText] = useState('');
+  const tags = text
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t !== '');
+  return (
+    <form
+      className="tl-shift"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (tags.length > 0) onAdd(tags);
+      }}
+    >
+      <p className="tl-shift__lead">Add to {plural(count, 'row')}, keeping their tags</p>
+      <input
+        type="text"
+        className="ui-field ui-field--sm ui-field--block"
+        aria-label="Tags, separated by commas"
+        placeholder="Tags, separated by commas"
+        autoComplete="off"
+        spellCheck={false}
+        // eslint-disable-next-line jsx-a11y/no-autofocus
+        autoFocus
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button
+        type="submit"
+        className="ui-btn ui-btn--primary ui-btn--sm"
+        disabled={tags.length === 0}
+      >
+        Add tag
       </button>
     </form>
   );
@@ -261,6 +299,31 @@ export function SelectionBar({ ids, canEdit }: SelectionBarProps) {
                   </li>
                 ))}
               </PickList>
+            )}
+          </ToolPopover>
+          <ToolPopover
+            label="Add tag"
+            trigger="Add tag"
+            triggerClassName="ui-btn ui-btn--ghost ui-btn--sm"
+            placement="above"
+            width={260}
+          >
+            {(close) => (
+              <TagForm
+                count={ids.length}
+                onAdd={(tags) => {
+                  const r = s().addTags(ids, tags);
+                  close();
+                  if (r.ok) {
+                    toasts.push({
+                      key: 'tagged',
+                      tone: 'info',
+                      message: `Tagged ${plural(ids.length, 'row')} ${tags.map((t) => `\u201c${t}\u201d`).join(', ')}.`,
+                      action: { label: 'Undo', run: () => s().undo() },
+                    });
+                  } else fail(r);
+                }}
+              />
             )}
           </ToolPopover>
           <ToolPopover

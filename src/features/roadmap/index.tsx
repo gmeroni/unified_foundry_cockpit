@@ -48,7 +48,9 @@ import { CoverRail } from './CoverRail';
 import { RoadmapField } from './RoadmapField';
 import { StatesBand } from './StatesBand';
 import { heroFigures } from './roadmapHero';
-import { buildRoadmapRead } from './roadmapRead';
+import { buildRoadmapRead, FUND_CODE } from './roadmapRead';
+import { FUND_MOD } from '@/domain/funding';
+import type { FundingSource } from '@/domain/generated';
 import {
   buildRoadmap,
   captionText,
@@ -151,6 +153,14 @@ export function Roadmap() {
   // The pause between the parts of ONE merged bar. There is no dotted run
   // BETWEEN bars any more: nothing shares a row, so nothing needs joining.
   const hasPause = model.rows.some((row) => row.segments.some((s) => s.kind === 'gap'));
+  // THE GUTTER'S TWO-LETTER CODES GET A KEY. Each row's name carries its
+  // funding source as CO / GR / VA / DA in the funding colour, and the only
+  // place that said what the letters meant was a hover title. Only the sources
+  // some row actually wears, in the order the rows meet them.
+  const fundingKey: FundingSource[] = [];
+  for (const row of model.rows)
+    if (!row.mixedFunding && !fundingKey.includes(row.fundingSource))
+      fundingKey.push(row.fundingSource);
 
   const woTitleFor = useCallback(
     (row: RoadmapRow) => row.wos.map((code) => labelWo(code)).join(' · '),
@@ -319,6 +329,20 @@ export function Roadmap() {
               <i className="rm-legend__s rm-legend__s--cut" aria-hidden="true" />
               <b className="rm-legend__k">Cover ends</b>
               <span className="rm-legend__x">{read.coverEndsMonth}</span>
+            </span>
+          )}
+          {fundingKey.length > 0 && (
+            <span className="rm-legend__i rm-legend__i--fund">
+              <b className="rm-legend__k">Funding</b>
+              {fundingKey.map((source) => (
+                <span
+                  key={source}
+                  className="rm-legend__x"
+                  style={{ ['--fund' as string]: `var(--c-fund-${FUND_MOD[source]})` }}
+                >
+                  <span className="rm-fund">{FUND_CODE[FUND_MOD[source]]}</span> {source}
+                </span>
+              ))}
             </span>
           )}
         </div>

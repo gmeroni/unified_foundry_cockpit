@@ -356,10 +356,7 @@ export const ROLE_PAGES: Readonly<Record<Exclude<Role, 'admin'>, PersonaPages>> 
  * the four roles.
  */
 export type ModulePersona =
-  | 'tlWriterViewer'
-  | 'tlReaderPending'
-  | 'monitorOnly'
-  | 'estimatesEditor';
+  'tlWriterViewer' | 'tlReaderPending' | 'monitorOnly' | 'estimatesEditor';
 
 export interface ModulePersonaSpec {
   readonly sub: string;

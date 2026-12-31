@@ -538,7 +538,7 @@ function movedItems(a, b) {
   }
   const keptLeft = new Set();
   const keptRight = new Set();
-  for (let i = 0, j = 0; i < a.length && j < b.length; ) {
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
     if (a[i] === b[j]) {
       keptLeft.add(i);
       keptRight.add(j);

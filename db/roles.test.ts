@@ -659,3 +659,46 @@ describe('key spaces: production and preview tenants share the table', () => {
     expect((await setAppUserRole(db, 'auth0|prod', 'pending', 'auth0|prod2')).ok).toBe(true);
   });
 });
+
+describe('email_verified travels with the address it describes', () => {
+  const S = 'auth0|mail';
+  it('stores the session value with the address', async () => {
+    const u = await ensureAppUser(db, S, 'a@example.test', { emailVerified: true });
+    expect(u.emailVerified).toBe(true);
+  });
+
+  it('defaults to unverified when the session says nothing', async () => {
+    const u = await ensureAppUser(db, S, 'a@example.test');
+    expect(u.emailVerified).toBe(false);
+  });
+
+  it('keeps address and flag together when a later session carries no address', async () => {
+    await ensureAppUser(db, S, 'a@example.test', { emailVerified: true });
+    const again = await ensureAppUser(db, S, null);
+    expect(again.email).toBe('a@example.test');
+    expect(again.emailVerified).toBe(true);
+  });
+
+  it('drops the flag when the address changes to one that is not verified', async () => {
+    await ensureAppUser(db, S, 'a@example.test', { emailVerified: true });
+    const changed = await ensureAppUser(db, S, 'b@example.test', { emailVerified: false });
+    expect(changed.email).toBe('b@example.test');
+    expect(changed.emailVerified).toBe(false);
+  });
+
+  it('never stores a verified flag without an address', async () => {
+    const u = await ensureAppUser(db, S, null, { emailVerified: true });
+    expect(u.email).toBeNull();
+    expect(u.emailVerified).toBe(false);
+  });
+
+  it('lists the flag for the admin panel', async () => {
+    await ensureAppUser(db, S, 'a@example.test', { emailVerified: true });
+    await ensureAppUser(db, 'auth0|other', 'o@example.test');
+    const listed = await listAppUsers(db);
+    expect(listed.map((u) => [u.sub, u.emailVerified])).toEqual([
+      [S, true],
+      ['auth0|other', false],
+    ]);
+  });
+});

@@ -214,6 +214,9 @@ export interface BoardState {
 
   canUndo: boolean;
   canRedo: boolean;
+  /** What an undo / a redo would undo or redo now ("Change status of “Design”"); null when unnamed or none. */
+  undoLabel: string | null;
+  redoLabel: string | null;
 }
 
 export type CommandResult = { ok: true } | { ok: false; reason: string };
@@ -256,6 +259,8 @@ export interface BoardCommands {
   /** Shift leaves by N working days (bulk). */
   shiftDates(rowIds: readonly string[], workingDays: number): CommandResult;
   bulkSet(rowIds: readonly string[], fields: Partial<TlRowEditable>): CommandResult;
+  /** Adds tags to every row, keeping each row's own (one undo step). */
+  addTags(rowIds: readonly string[], tags: readonly string[]): CommandResult;
   /** Returns the new row id. `afterId` null = first among siblings; undefined = last. */
   addRow(input: {
     parentId: string | null;
@@ -378,6 +383,15 @@ export type TimelinesEvent =
   | { kind: 'end-shifted'; rowName: string | null; end: string; days: number; undo: () => void }
   | { kind: 'deps-removed'; count: number }
   | { kind: 'deleted'; count: number; undo: () => void }
+  /** An undo went out; `label` names the step (null when unnamed). */
+  | { kind: 'undone'; label: string | null; redo: () => void }
+  | { kind: 'redone'; label: string | null; undo: () => void }
+  /**
+   * An undo or redo was not sent (or the server refused part of it) because
+   * someone changed what it would put back. `person` is from the board's
+   * activity; null when it could not be found in time.
+   */
+  | { kind: 'not-undone'; itemName: string; person: string | null; redo: boolean }
   | { kind: 'saved' }
   | { kind: 'offline'; pending: number }
   | { kind: 'signed-out' }

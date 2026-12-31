@@ -6,6 +6,10 @@
 // Columns (Table and Split only), the sort chip, Levels 1 2 3 (ui/LevelButtons.tsx,
 // shared with Portfolio) and New item (writers).
 //
+// UNDO AND REDO NAME THEIR STEP. The accessible name (and tooltip) is "Undo
+// change status of “Design”", from the store's undoLabel; plain "Undo" when the
+// step is unnamed or there is none (docs/design/2026-12-undo-redo-timelines.md).
+//
 // COLUMNS IS A LABELLED BUTTON, NOT ONLY THE HEADER ICON (RQ-0007). It opens the
 // board's one Columns menu (BoardPage owns it). The table header's corner icon
 // scrolls away with the split pane's columns; this one never does. It is absent
@@ -66,7 +70,7 @@ import {
   legendGroups,
 } from '@/features/timelines/engine';
 import type { ColourMode, DateFormat, TlTree } from '@/features/timelines/engine';
-import { useBoard, useBoardApi } from '@/features/timelines/state';
+import { stepName, useBoard, useBoardApi } from '@/features/timelines/state';
 import { presenceChips } from './presence';
 import type { TimeScale, ViewMode, ViewPrefs } from '@/features/timelines/state';
 import { useElementWidth } from '../hooks/useElementWidth';
@@ -172,6 +176,7 @@ function FiltersPanel({
         <span className="tl-filters__label">Owner</span>
         <PeopleFilter
           label="Owner"
+          trigger="selection"
           value={f.owners ?? []}
           onChange={(owners) => setFilter({ owners })}
         />
@@ -180,6 +185,7 @@ function FiltersPanel({
         <span className="tl-filters__label">Co-owner</span>
         <PeopleFilter
           label="Co-owner"
+          trigger="selection"
           value={f.coOwners ?? []}
           onChange={(coOwners) => setFilter({ coOwners })}
         />
@@ -299,6 +305,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
   const api = useBoardApi();
   const canUndo = useBoard((s) => s.canUndo);
   const canRedo = useBoard((s) => s.canRedo);
+  const undoLabel = useBoard((s) => s.undoLabel);
+  const redoLabel = useBoard((s) => s.redoLabel);
   const [measure, width] = useElementWidth<HTMLDivElement>(1600);
   const searchInput = useRef<HTMLInputElement>(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -428,8 +436,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
         <button
           type="button"
           className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
-          aria-label="Undo"
-          title="Undo (Ctrl+Z)"
+          aria-label={stepName('Undo', undoLabel)}
+          title={`${stepName('Undo', undoLabel)} (Ctrl+Z)`}
           disabled={disabled || !canUndo}
           onClick={() => api.getState().undo()}
         >
@@ -438,8 +446,8 @@ export function BoardToolbar(props: BoardToolbarProps) {
         <button
           type="button"
           className="ui-btn ui-btn--ghost ui-btn--icon tl-iconbtn"
-          aria-label="Redo"
-          title="Redo (Ctrl+Shift+Z)"
+          aria-label={stepName('Redo', redoLabel)}
+          title={`${stepName('Redo', redoLabel)} (Ctrl+Shift+Z)`}
           disabled={disabled || !canRedo}
           onClick={() => api.getState().redo()}
         >

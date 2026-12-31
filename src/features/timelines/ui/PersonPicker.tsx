@@ -31,6 +31,12 @@ export interface PersonPickerProps {
   /** Open on mount (the grid opens the editor on Enter). */
   defaultOpen?: boolean;
   onClosed?(): void;
+  /**
+   * A person the list leaves out: the co-owner picker passes the owner, who
+   * cannot also be their own co-owner (backlog, "Smaller gaps"). The current
+   * value still shows on the trigger even if it is this person.
+   */
+  exclude?: string | null;
 }
 
 function emptyLabel(label: string): string {
@@ -78,8 +84,16 @@ export function PersonPicker({
   disabled = false,
   defaultOpen = false,
   onClosed,
+  exclude = null,
 }: PersonPickerProps) {
   const people = useWorkspace((s) => s.people);
+  const listed = useMemo(
+    () =>
+      exclude && people.has(exclude)
+        ? new Map([...people].filter(([id]) => id !== exclude))
+        : people,
+    [people, exclude],
+  );
   const areas = useWorkspace((s) => s.areas);
   const wsStatus = useWorkspace((s) => s.status);
   const [open, setOpen] = useState(defaultOpen);
@@ -154,7 +168,7 @@ export function PersonPicker({
                 onChange(id);
                 close();
               }}
-              people={people}
+              people={listed}
               areas={areas}
             />
           ) : (
@@ -292,9 +306,22 @@ export interface PeopleFilterProps {
   value: string[];
   onChange(ids: string[]): void;
   label: string;
+  /**
+   * What the trigger says. 'label' (Portfolio, where the trigger is the only
+   * label): "Owner · 2". 'selection' (the board's Filters popover, which already
+   * shows the label beside it): "Anyone", the one name, or "3 people"; the
+   * label stays in the accessible name.
+   */
+  trigger?: 'label' | 'selection';
 }
 
-export function PeopleFilter({ value, onChange, label }: PeopleFilterProps) {
+function selectionText(value: readonly string[], people: ReadonlyMap<string, TlPerson>): string {
+  if (value.length === 0) return 'Anyone';
+  if (value.length === 1) return people.get(value[0])?.name ?? '1 person';
+  return `${value.length} people`;
+}
+
+export function PeopleFilter({ value, onChange, label, trigger = 'label' }: PeopleFilterProps) {
   const people = useWorkspace((s) => s.people);
   const areas = useWorkspace((s) => s.areas);
   const wsStatus = useWorkspace((s) => s.status);
@@ -332,10 +359,19 @@ export function PeopleFilter({ value, onChange, label }: PeopleFilterProps) {
         size="sm"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-label={
+          trigger === 'selection' ? `${label}: ${selectionText(value, people)}` : undefined
+        }
         onClick={() => setOpen((o) => !o)}
       >
-        {label}
-        {value.length > 0 ? ` · ${value.length}` : ''}
+        {trigger === 'selection' ? (
+          selectionText(value, people)
+        ) : (
+          <>
+            {label}
+            {value.length > 0 ? ` · ${value.length}` : ''}
+          </>
+        )}
       </Button>
       {open && anchor ? (
         <Popup

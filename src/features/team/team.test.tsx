@@ -154,6 +154,17 @@ describe('the Team page', () => {
   });
 });
 
+describe("the gap table's trend footer", () => {
+  it('states a direction and a size, not a verdict', () => {
+    // The seed's net gap runs -4.65, -3.15, -4.15: still four people short at
+    // the end. It used to read "Better by the end".
+    renderTeam();
+    const grid = screen.getByRole('table', { name: /Supply minus demand gap/ });
+    expect(grid.textContent).toContain('Up 0.5 by the end');
+    expect(grid.textContent).not.toMatch(/Better by the end|Worse by the end/);
+  });
+});
+
 describe('the orphan warning, on the 2026-09-11 incident shape', () => {
   // Cells in Q3.26, membership only in Q4.26: every roster row moved a quarter
   // and the allocations stayed. Supply is roster-scoped, so Q3.26's heatmap

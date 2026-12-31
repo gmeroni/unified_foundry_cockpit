@@ -111,7 +111,7 @@ const harbour = (m: PlansModel) => m.groups.find((g) => g.label === 'Harbour')!;
 /** Markup to text; repeated so no tag can be spliced together by a removal. */
 function stripTags(html: string): string {
   let out = html;
-  for (let prev = ''; prev !== out; ) {
+  for (let prev = ''; prev !== out;) {
     prev = out;
     out = out.replace(/<[^>]*>/g, '');
   }
@@ -425,7 +425,12 @@ describe('estimate lines', () => {
   it('says used, remaining and the status: used up, then in use', () => {
     const m = trancheModel();
     expect(hasEstimates(m, harbour(m))).toBe(true);
-    expect(hasEstimates(m, m.groups.find((g) => g.label === 'Lumen')!)).toBe(false);
+    expect(
+      hasEstimates(
+        m,
+        m.groups.find((g) => g.label === 'Lumen')!,
+      ),
+    ).toBe(false);
     expect(estimateLines(harbour(m))).toEqual({
       lines: [
         {

@@ -201,8 +201,9 @@ function rollupOf(leaves: readonly TlRow[], derived: ReadonlyMap<string, TlDeriv
   };
 }
 
-export function buildRowModel(input: RowModelInput): RowModel {
-  const { tree, people, filter, collapsed, sort, canEdit } = input;
+/** Filter, derived values and sibling order: what buildRowModel and boardRows share. */
+function orderingOf(input: RowModelInput) {
+  const { tree, people, filter, sort } = input;
   const filterActive = isFilterActive(filter);
   const peopleMap = people as Map<string, TlPerson>;
 
@@ -233,6 +234,33 @@ export function buildRowModel(input: RowModelInput): RowModel {
       return compareValues(va, vb) * dir || a.position - b.position;
     });
   };
+  return { filterActive, derived, shows, ordered };
+}
+
+/**
+ * Every row the board has, in board order, collapsed groups included: the rows
+ * the filter shows, sorted as the table sorts, walked depth-first. In-app find
+ * (findModel.ts) searches this, not the entries, so it reaches rows that a
+ * collapsed group or the row window leaves out.
+ */
+export function boardRows(input: RowModelInput): { row: TlRow; d: TlDerived }[] {
+  const { derived, ordered } = orderingOf(input);
+  const out: { row: TlRow; d: TlDerived }[] = [];
+  const walk = (parentId: string | null): void => {
+    for (const row of ordered(parentId)) {
+      const d = derived.get(row.id);
+      if (!d) continue;
+      out.push({ row, d });
+      walk(row.id);
+    }
+  };
+  walk(null);
+  return out;
+}
+
+export function buildRowModel(input: RowModelInput): RowModel {
+  const { tree, collapsed, canEdit } = input;
+  const { filterActive, derived, shows, ordered } = orderingOf(input);
 
   const entries: Entry[] = [];
   const indexOf = new Map<string, number>();

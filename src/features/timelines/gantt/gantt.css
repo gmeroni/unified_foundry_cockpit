@@ -367,7 +367,8 @@
   border-bottom: 1px solid var(--tl-grid);
 }
 
-.tl-root .tl-gantt__row:hover {
+.tl-root .tl-gantt__row:hover,
+.tl-root .tl-gantt__row[data-hover] {
   background: var(--tl-row-hover);
 }
 
