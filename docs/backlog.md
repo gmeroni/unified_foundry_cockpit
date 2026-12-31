@@ -380,8 +380,7 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
   to `--c-border-strong`; ~7 per-view hand-rolled inputs still draw their boundary in the row
   rule at 1.23:1. Most are under `Demand/`.
 - ~~**26 call sites still say `variant="subtle"` / `"danger"`.**~~ DONE: six remained, all renamed, alias table deleted (PR #101).
-- **`/admin` is a fourth page width.** Inline `72rem`, outside the `(cockpit)` layout, so it
-  never had the shared container.
+- ~~**`/admin` is a fourth page width.**~~ Stale: `/admin` renders inside `ShellFrame` and takes `.shell__content` like every page; `app/states.css` records it. No `72rem` remains in the tree.
 - ~~**`.heat-cell__sd-tag` is improved, not solved.**~~ Stale: the selector went with the div-grid heatmap, which is now a table; no `sd-tag` exists in `src/`.
 - **`.ui-banner`, `Field`/`SearchField` and `.layout` have few consumers.** `.layout` got its
   first in the Cockpit and was broken on contact, which is what an unexercised branch does.
