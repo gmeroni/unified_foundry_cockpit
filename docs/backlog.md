@@ -430,8 +430,7 @@ building it.
   parser and the Delivery page's Timeline and Links views are already gone (W2b).
   `src/features/timelines/engine/commercial.ts` adopts `toManDays` and the burn archive. All
   burn coupling is in that one adapter, so this is the only file whose maths moves.
-- **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A
-  steering pack wants the bars.
+- ~~**F2 — XLSX export with a weekly Gantt grid.**~~ **Done 2026-12-31:** #114.
 - **F3 — In-app Excel and CSV import wizard.** The production import is a one-off CLI
   (`docs/timelines/import-runbook.md`). A second team arriving with a spreadsheet
   needs a screen.
@@ -455,11 +454,10 @@ building it.
 
 ### Found while building
 
-- **The op queue is not persisted across reloads.** Edits made offline are held in
-  memory with retry and backoff, and are lost if the tab closes before they send.
-  _Fix:_ write the queue to
-  IndexedDB keyed by board and `opId`, replay on load. The ops are already
-  idempotent, so replay is safe.
+- ~~**The op queue is not persisted across reloads.**~~ **Done 2026-12-31:** #123. Unsent
+  batches go to IndexedDB (`ufrm:timelines-queue`, keyed by board and `opId`, scoped to the
+  signed-in person) and are replayed once on load; Web Locks stop two tabs sending the same
+  batch. `src/features/timelines/state/persistQueue.ts`.
 - **`(board_id, ado_id)` is unique only in the applier.** The database does not
   enforce it.
   _Fix:_ migration `0012` adding a partial unique index
