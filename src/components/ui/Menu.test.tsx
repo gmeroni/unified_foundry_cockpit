@@ -24,7 +24,7 @@
 // non-zero rect, because a popover at 0,0 is fine for every role-and-name
 // assertion below.
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Menu, type MenuItem } from './Menu';
@@ -248,6 +248,51 @@ describe('the pointer', () => {
     expect(screen.queryByRole('menu')).toBeNull();
     // Deliberately NOT the trigger — Escape returns focus, a click does not.
     expect(trigger()).not.toHaveFocus();
+  });
+
+  // A scroll event lands a frame after the scroll. The browser bringing the
+  // trigger into view before the click is a scroll whose event arrives after
+  // the menu opened, with the page exactly where the menu was placed for.
+  it('stays open for a page scroll event that did not move the page since it opened', async () => {
+    const user = userEvent.setup();
+    const { items } = fixture({});
+    renderMenu(items);
+
+    await user.click(trigger());
+    fireEvent.scroll(document);
+
+    expect(screen.getByRole('menu')).toBeTruthy();
+  });
+
+  it('closes once the page has scrolled away from where it opened', async () => {
+    const user = userEvent.setup();
+    const { items } = fixture({});
+    renderMenu(items);
+
+    await user.click(trigger());
+    const scrollY = vi.spyOn(window, 'scrollY', 'get').mockReturnValue(120);
+    try {
+      fireEvent.scroll(document);
+    } finally {
+      scrollY.mockRestore();
+    }
+
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('closes when a scrolling ancestor moves, whatever the page did', async () => {
+    const user = userEvent.setup();
+    const { items } = fixture({});
+    render(
+      <div data-testid="pane">
+        <Menu items={items} label={LABEL} />
+      </div>,
+    );
+
+    await user.click(trigger());
+    fireEvent.scroll(screen.getByTestId('pane'));
+
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   it('activates a row on click', async () => {
