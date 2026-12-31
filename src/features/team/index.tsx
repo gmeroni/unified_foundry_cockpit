@@ -62,6 +62,8 @@ import { useCapacityModel } from '@/features/team/roster/useCapacityModel';
 import { CockpitGapBody } from '@/features/team/gap';
 import { useCockpitModel } from '@/features/team/gap/useCockpitModel';
 import { TOLERANCE } from '@/features/team/gap/cockpitModel';
+import { PrintButton } from '@/components/PrintButton';
+import { ViewActions } from '@/components/ViewActions';
 import { TeamHero } from './TeamHero';
 import { TEAM_VIEWS, parseTeamView, type TeamView } from './teamView';
 
@@ -151,7 +153,12 @@ export function Team() {
       </div>
 
       {view === 'gap' ? (
-        <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
+        <>
+          <ViewActions printScale={60}>
+            <PrintButton view="Capacity gap" quarter={cockpit.quarterKey} />
+          </ViewActions>
+          <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
+        </>
       ) : (
         <CapacityRosterBody model={capacity} />
       )}
