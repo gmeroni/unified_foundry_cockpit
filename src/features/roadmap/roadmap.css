@@ -303,7 +303,7 @@
 }
 
 .rm-head--cut {
-  border-left: 2px solid var(--c-deficit);
+  border-left: 2px solid var(--fill-deficit);
 }
 
 /* FY IS A ROW THE MOCKUP DOES NOT HAVE, and it is kept on purpose. FY ==
@@ -447,13 +447,12 @@
 }
 
 /* TEXT OWES 4.5:1 AND A RULE OWES 3:1, which is why the tag and the rule it
-   names take different tokens in DESIGN.md's scheme. The app has no `--fill-*`
-   tier yet (docs/history/2026-10-stripi-redesign.md carries it as the highest-value follow-up), so both
-   take `--c-deficit` — 7.06 light / 9.66 dark against the field ground, which
-   clears the stricter of the two thresholds with room. */
+   names take different tokens in DESIGN.md's scheme: the tag's word is
+   `--c-deficit` (7.06 light / 9.66 dark on the field), its outline and the
+   rule are `--fill-deficit`. */
 .rm-tag--cut {
   color: var(--c-deficit);
-  box-shadow: inset 0 0 0 1px var(--c-deficit);
+  box-shadow: inset 0 0 0 1px var(--fill-deficit);
 }
 
 /* A hairline on top of every row after the first, across the month columns.
@@ -886,7 +885,7 @@
    that scrolls sideways it cannot be drawn across the names. */
 .rm-cut {
   align-self: stretch;
-  border-left: 2px solid var(--c-deficit);
+  border-left: 2px solid var(--fill-deficit);
   pointer-events: none;
   z-index: 2;
 }
@@ -949,7 +948,7 @@
 .rm-legend__s--cut {
   width: 0;
   height: 16px;
-  border-left: 2px solid var(--c-deficit);
+  border-left: 2px solid var(--fill-deficit);
 }
 
 /* ---------------------------------------------------------------------- */
