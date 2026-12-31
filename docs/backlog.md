@@ -469,10 +469,6 @@ building it.
   what the logic implies. A plain critical-path-method pass (durations and links
   only, ignoring the placed dates) is the alternative, and the two answer different
   questions. Offer it as a switch if a lead asks.
-- **The server's cycle check is stricter than the client's `canDepend`.** The server
-  counts loops that run through groups; the client does not. A link the picker
-  offers can therefore be refused on send. _Fix:_ move the
-  group-aware rule into the shared engine so the picker stops offering it.
 - **XLSX export** is F2. **In-app import wizard** is F3. They are repeated here
   because the first thing a user asks is whether they exist.
 - **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
