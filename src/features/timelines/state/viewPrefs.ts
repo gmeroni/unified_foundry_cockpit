@@ -31,6 +31,9 @@
 // THE PORTFOLIO MODE (RQ-0019) is `portfolioMode`: 'hierarchy' unless the stored value is
 // exactly 'tabular', so records written before it existed read as hierarchy.
 //
+// THE PORTFOLIO'S SCALE is `portfolioScale`, a scale and zoom checked like the board's, or
+// null for Fit (the default, and what an unknown value reads as).
+//
 // THE PORTFOLIO'S COLUMNS (RQ-0020) are one more per-user list in UserPrefs,
 // `portfolioHiddenColumns`, in the same "list what is off" form and sanitised
 // against `PORTFOLIO_COLUMN_KEYS` (owner, coOwner, status, start, end, pct). The
@@ -136,6 +139,7 @@ export function defaultUserPrefs(): UserPrefs {
     portfolioColumnOrder: [],
     lastColumns: null,
     timeMachineExpanded: false,
+    portfolioScale: null,
   };
 }
 
@@ -299,7 +303,15 @@ export function sanitizeUserPrefs(raw: unknown): UserPrefs {
           }
         : null,
     timeMachineExpanded: raw.timeMachineExpanded === true,
+    portfolioScale: sanitizePortfolioScale(raw.portfolioScale),
   };
+}
+
+/** A stored Portfolio scale, or null (Fit) when it is absent or not a known scale and zoom. */
+function sanitizePortfolioScale(raw: unknown): UserPrefs['portfolioScale'] {
+  if (!isRecord(raw) || !SCALES.includes(raw.scale as TimeScale)) return null;
+  if (typeof raw.zoom !== 'number' || !Number.isFinite(raw.zoom)) return null;
+  return { scale: raw.scale as TimeScale, zoom: clamp(raw.zoom, ZOOM_MIN, ZOOM_MAX) };
 }
 
 export interface PrefsStorage {

@@ -6,15 +6,9 @@
 // are intensity variations rather than registers. ui.css carries the visual
 // argument for each, including why destructive is OUTLINED and not filled.
 //
-// THE OLD NAMES ARE ALIASES, IN ONE TABLE, AND THAT IS A STAGED RENAME RATHER
-// THAN A SYNONYM. `subtle`, `danger` and `danger-ghost` were the names before
-// this port. Twenty of the twenty-six call sites live under src/features/demand/,
-// which an unmerged branch owns, so renaming them at the call site would be a
-// merge conflict in a directory this change was told not to enter. The table
-// below is the only place the old names exist — the CSS knows nothing about
-// them — so when that branch lands, `git grep` finds every call site and this
-// object is deleted in one edit. An alias with no removal plan is drift; this
-// one has the plan and the blocking reason written next to it.
+// THE PRE-PORT NAMES (`subtle`, `danger`, `danger-ghost`) ARE GONE: every call site
+// says `secondary`, `destructive` or `destructive-ghost`, and the alias table
+// that staged the rename was deleted with the last of them.
 
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
@@ -27,21 +21,8 @@ export type ButtonRegister =
   | 'destructive-ghost'
   | 'icon';
 
-/** Pre-port spellings, accepted at the call site and never written to the DOM. */
-export type ButtonLegacyVariant = 'subtle' | 'danger' | 'danger-ghost';
-
-export type ButtonVariant = ButtonRegister | ButtonLegacyVariant;
+export type ButtonVariant = ButtonRegister;
 export type ButtonSize = 'sm' | 'md';
-
-const LEGACY: Record<ButtonLegacyVariant, ButtonRegister> = {
-  subtle: 'secondary',
-  danger: 'destructive',
-  'danger-ghost': 'destructive-ghost',
-};
-
-function register(variant: ButtonVariant): ButtonRegister {
-  return variant in LEGACY ? LEGACY[variant as ButtonLegacyVariant] : (variant as ButtonRegister);
-}
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -92,7 +73,7 @@ export function Button({
 }: ButtonProps) {
   const classes = [
     'ui-btn',
-    `ui-btn--${register(variant)}`,
+    `ui-btn--${variant}`,
     size !== 'md' ? `ui-btn--${size}` : '',
     loading ? 'is-loading' : '',
     invalid ? 'is-error' : '',
