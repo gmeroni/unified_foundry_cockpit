@@ -20,10 +20,25 @@ function Pusher() {
   );
 }
 
+function Holder() {
+  const toasts = useTlToasts();
+  return (
+    <>
+      <button type="button" onClick={() => toasts.setHeld(true)}>
+        hold
+      </button>
+      <button type="button" onClick={() => toasts.setHeld(false)}>
+        release
+      </button>
+    </>
+  );
+}
+
 function mount(signIn = () => {}) {
   render(
     <TlToasts context={{ signIn }} raised>
       <Pusher />
+      <Holder />
     </TlToasts>,
   );
   return screen.getByRole('region', { name: 'Notifications' });
@@ -96,5 +111,15 @@ describe('TlToasts', () => {
     expect(within(region).getByText('Copied 2 rows.')).toBeInTheDocument();
     await userEvent.click(within(region).getByRole('button', { name: 'Dismiss' }));
     expect(within(region).queryByText('Copied 2 rows.')).not.toBeInTheDocument();
+  });
+
+  it('holds toasts while a modal is open and shows them, fresh, on release', async () => {
+    const region = mount();
+    await userEvent.click(screen.getByRole('button', { name: 'hold' }));
+    await userEvent.click(screen.getByRole('button', { name: 'push' }));
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(region).toBeEmptyDOMElement();
+    await userEvent.click(screen.getByRole('button', { name: 'release' }));
+    expect(within(region).getByText('Copied 2 rows.')).toBeInTheDocument();
   });
 });
