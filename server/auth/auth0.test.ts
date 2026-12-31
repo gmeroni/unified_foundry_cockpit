@@ -568,6 +568,7 @@ describe('the session projection', () => {
     const projected = projectSessionUser({
       sub: 'auth0|1',
       email: 'someone@example.test',
+      email_verified: true,
       name: 'Someone',
       amr: ['swk'],
       [AUTHN_METHODS_CLAIM]: ['passkey'],
@@ -580,6 +581,7 @@ describe('the session projection', () => {
     expect(Object.keys(projected).sort()).toEqual([
       'amr',
       'email',
+      'email_verified',
       AUTHN_METHODS_CLAIM,
       'name',
       'sub',
@@ -604,6 +606,16 @@ describe('the session projection', () => {
 
     expect(projected[AUTHN_METHODS_CLAIM]).toEqual(['passkey']);
     expect(isPasskeyAuthentication(passkeyEvidence(projected))).toBe(true);
+  });
+
+  it('keeps email_verified only as a real boolean', () => {
+    expect(projectSessionUser({ sub: 'auth0|1', email_verified: false })['email_verified']).toBe(
+      false,
+    );
+    for (const odd of ['true', 1, null, undefined]) {
+      const projected = projectSessionUser({ sub: 'auth0|1', email_verified: odd });
+      expect('email_verified' in projected, String(odd)).toBe(false);
+    }
   });
 
   it('omits an absent email rather than storing undefined', () => {

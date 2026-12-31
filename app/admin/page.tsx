@@ -202,12 +202,13 @@ export default async function AdminPage() {
                 const revoked = isRevoked(user);
                 const isSelf = you === user.sub;
                 // THE `sub` IS THE LABEL. THE EMAIL IS EVIDENCE, AND WEAK
-                // EVIDENCE. Registration is open, `email_verified` is neither
-                // requested nor stored, and `ensureAppUser` refreshes the
-                // address on every request, so an attacker can register a
+                // EVIDENCE. Registration is open and `ensureAppUser` refreshes
+                // the address on every request, so an attacker can register a
                 // passkey carrying a colleague's address. Authorisation keys on
                 // `sub` throughout; the address is shown as a marked hint, and
                 // `/no-access` shows a visitor their own `sub` to hand over.
+                // An address the identity provider verified (migration 0020)
+                // says so; any other stays "self-asserted, unverified".
                 const identity = user.sub;
                 return (
                   <tr
@@ -218,7 +219,7 @@ export default async function AdminPage() {
                       <code className="state-admin__sub">{user.sub}</code>
                       {user.email === null ? null : (
                         <div className="state-admin__hint">
-                          self-asserted, unverified: {user.email}
+                          {`${user.emailVerified ? 'verified by sign-in provider' : 'self-asserted, unverified'}: ${user.email}`}
                         </div>
                       )}
                       <div className="state-admin__tags">

@@ -413,6 +413,12 @@ export function projectSessionUser(user: User): User {
   return {
     sub: user.sub,
     ...(user.email === undefined ? {} : { email: user.email }),
+    // Whether Auth0 verified that address (migration 0020 stores it for the
+    // admin panel). Kept only as a real boolean; anything else is dropped and
+    // reads as unverified.
+    ...(typeof user['email_verified'] === 'boolean'
+      ? { email_verified: user['email_verified'] }
+      : {}),
     ...(user.name === undefined ? {} : { name: user.name }),
     amr: user['amr'],
     // The Action's claim, and it MUST be listed here. This projection is an
