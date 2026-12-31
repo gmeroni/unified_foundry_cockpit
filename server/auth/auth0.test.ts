@@ -641,7 +641,11 @@ describe('the session projection', () => {
       false,
     );
     for (const odd of ['true', 1, null, undefined]) {
-      const projected = projectSessionUser({ sub: 'auth0|1', email_verified: odd });
+      // Not a boolean on purpose: the SDK's type says boolean, a token need not.
+      const projected = projectSessionUser({
+        sub: 'auth0|1',
+        email_verified: odd as unknown as boolean,
+      });
       expect('email_verified' in projected, String(odd)).toBe(false);
     }
   });
