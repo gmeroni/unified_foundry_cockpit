@@ -35,6 +35,7 @@ const user = (sub: string, role: AppUser['role']): AppUser => ({
   updatedBy: null,
   lastSeenAt: null,
   revokedAt: null,
+  emailVerified: false,
 });
 const signedIn = (u: AppUser): Access => ({ status: 'signed-in', user: u });
 const grants = (levels: Partial<PageGrants>): PageGrants => ({ ...NO_GRANTS, ...levels });

@@ -109,6 +109,13 @@ seed is served to anyone at all.
   and render verified addresses differently, or require email verification on
   the Auth0 connection.
 
+  _Done 2026-12-31 (migration 0020):_ `app_user.email_verified` stores the
+  session's `email_verified` claim beside the address it describes, and the
+  panel labels an address "verified by sign-in provider" or "self-asserted,
+  unverified". Still display evidence only; the `sub` stays the identity, and
+  the out-of-band residual above is unchanged. Requiring verification on the
+  Auth0 connection remains a tenant decision.
+
 ## Blocked on the Auth0 tenant, not on code (Phase 6, 2026-09-10)
 
 Three things Phase 6 built or needs that **cannot be finished from this

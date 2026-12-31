@@ -25,6 +25,7 @@ const user = (sub: string, role: AppUser['role']): AppUser => ({
   updatedBy: null,
   lastSeenAt: ago(10_000),
   revokedAt: null,
+  emailVerified: false,
 });
 
 export const EDITOR = user('auth0|tm-viewer-write', 'viewer');

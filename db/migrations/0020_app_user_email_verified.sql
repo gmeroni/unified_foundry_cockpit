@@ -1,0 +1,23 @@
+-- Whether the identity provider verified the address in `app_user.email`.
+--
+-- Registration is open, and `ensureAppUser` refreshes `email` from the session
+-- on every request, so the address is whatever the person typed at sign-up.
+-- The admin panel already labels it "self-asserted, unverified" for that
+-- reason (docs/backlog.md, "An admin can be socially engineered by an
+-- unverified email"). This column lets the panel tell the two apart: Auth0's
+-- ID token carries `email_verified`, the session keeps it
+-- (server/auth/auth0.ts `projectSessionUser`), and the upsert stores it beside
+-- the address it describes.
+--
+-- NOT NULL DEFAULT false: every existing row, and every row written by code
+-- that predates this column, reads as unverified until its owner's next
+-- request stores the real value. Unverified is the safe reading; the column is
+-- display evidence only and decides no access.
+--
+-- ADDITIVE AND FORWARD-ONLY, folded back into db/schema.sql as the last column
+-- of `app_user` (ADD COLUMN appends, and db/schemaParity.test.ts compares
+-- columns in ordinal order). A preview deployment shares production's database
+-- and applies this on first boot; production's older code lists its columns
+-- explicitly in every statement (db/roles.ts COLUMNS), so it neither reads nor
+-- writes this one, and its inserts take the default.
+ALTER TABLE app_user ADD COLUMN email_verified boolean NOT NULL DEFAULT false;
