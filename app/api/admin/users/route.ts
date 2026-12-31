@@ -54,6 +54,48 @@ async function admin(
   return { ok: true, sub: user.sub };
 }
 
+/**
+ * The largest admin body accepted. The biggest legal one is a `sub` of at most
+ * 512 characters plus a page and a level (db/adminWire.ts), well under 1 KB.
+ */
+const MAX_ADMIN_BODY_BYTES = 4096;
+
+const TOO_LARGE = (): Response =>
+  new Response(JSON.stringify({ error: 'The request is too large. Nothing was changed.' }), {
+    status: 413,
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
+
+/**
+ * The body as text, or `null` past the cap. Counted as the bytes arrive, so a
+ * chunked body with no `Content-Length` is bounded too.
+ */
+async function cappedText(request: NextRequest): Promise<string | null> {
+  const declared = Number(request.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_ADMIN_BODY_BYTES) return null;
+  if (request.body === null) return '';
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_ADMIN_BODY_BYTES) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 export async function GET(request: NextRequest): Promise<Response> {
   const actor = await admin(request, 'GET /api/admin/users');
   if (!actor.ok) return actor.response;
@@ -63,7 +105,7 @@ export async function GET(request: NextRequest): Promise<Response> {
 export async function PATCH(request: NextRequest): Promise<Response> {
   const actor = await admin(request, 'PATCH /api/admin/users');
   if (!actor.ok) return actor.response;
-  // `text()` and not `json()`, so a malformed body is db/adminWire.ts's 400
+  // Text and not `json()`, so a malformed body is db/adminWire.ts's 400
   // rather than an exception this handler would have to turn into one. Same
   // shape db/api.ts uses for the snapshot.
   //
@@ -73,11 +115,15 @@ export async function PATCH(request: NextRequest): Promise<Response> {
   // to a 400 -- while `handleAdminPatch`'s own docblock claimed the opposite.
   // The provider lets the handler decide, which is what db/api.ts does with
   // `stateStore` two files over.
-  return handleAdminPatch(adminStore, actor.sub, await request.text());
+  const body = await cappedText(request);
+  if (body === null) return TOO_LARGE();
+  return handleAdminPatch(adminStore, actor.sub, body);
 }
 
 export async function DELETE(request: NextRequest): Promise<Response> {
   const actor = await admin(request, 'DELETE /api/admin/users');
   if (!actor.ok) return actor.response;
-  return handleAdminDelete(adminStore, await request.text());
+  const body = await cappedText(request);
+  if (body === null) return TOO_LARGE();
+  return handleAdminDelete(adminStore, body, {}, actor.sub);
 }

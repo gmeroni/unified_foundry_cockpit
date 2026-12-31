@@ -1,11 +1,5 @@
 export { Button } from './Button';
-export type {
-  ButtonProps,
-  ButtonVariant,
-  ButtonRegister,
-  ButtonLegacyVariant,
-  ButtonSize,
-} from './Button';
+export type { ButtonProps, ButtonVariant, ButtonRegister, ButtonSize } from './Button';
 
 export { Field, SearchField } from './Field';
 export type { FieldProps } from './Field';

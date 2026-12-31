@@ -154,6 +154,12 @@ export interface UserPrefs {
   lastColumns: { hidden: ColumnKey[]; order: ColumnKey[]; version: number } | null;
   /** The time machine panel shows its detail pane beside the list (when the board keeps 960 px). */
   timeMachineExpanded: boolean;
+  /**
+   * The Portfolio's scale and zoom, as the board's (design §3.2). Null is Fit: the whole
+   * span divided over the width, which is what the Portfolio always did and still does
+   * until the person zooms. Fit writes null back.
+   */
+  portfolioScale: { scale: TimeScale; zoom: number } | null;
 }
 
 /** A version's row dates, as the Gantt's ghost bars read them. */

@@ -374,23 +374,14 @@ oracle:live` is byte-identical before and after a project is marked.
 
 Carried deliberately. Each is a real thing somebody should do, not a worry.
 
-- **No `--fill-*` tier in the app. HIGHEST-VALUE FOLLOW-UP.** `DESIGN.md` separates 4.5:1 text
-  inks from 3:1 non-text fills; the app draws bars, chart series and KPI rules in the ink
-  tokens. Adding three tokens without rewiring them seeds three dead tokens, and rewiring
-  crosses the heatmap, the roadmap bars and the KPI rules. The heatmap ramp cap is exactly the
-  failure that tier predicts.
-- **Roadmap has no hatch.** Its unpriced segments are drawn by `roadmapImage.ts`'s canvas
-  `hatch()` for the export and by nothing in the DOM. Contract's half landed as `--c-hatch` in
-  `styles/recipes.css` with four wearers; this is the remaining half.
+- ~~**No `--fill-*` tier in the app.**~~ DONE in PR #100: `--fill-deficit/surplus/warn` and `--fill-surplus-on-brand`, worn by meters, sparks, banner/toast rules and the roadmap cut rule, held to 3:1 by `fillContrast.node.test.ts`. The heat ramp stays on the inks on purpose (DESIGN.md).
+- ~~**Roadmap has no hatch.**~~ Stale: `.rm-seg--pipeline` and `.rm-cov__p` already wear `--c-hatch`; `unpriced` and `gap` are a dotted run in the DOM and in `roadmapImage.ts` alike, by design (DESIGN.md, "Colour is never the only channel").
 - **The 1.4.11 boundary fix is not universal.** The shared field, select and data input moved
   to `--c-border-strong`; ~7 per-view hand-rolled inputs still draw their boundary in the row
   rule at 1.23:1. Most are under `Demand/`.
-- **26 call sites still say `variant="subtle"` / `"danger"`.** A three-entry alias table maps
-  them; 20 are under `Demand/`. A staged rename, blocked on nothing.
-- **`/admin` is a fourth page width.** Inline `72rem`, outside the `(cockpit)` layout, so it
-  never had the shared container.
-- **`.heat-cell__sd-tag` is improved, not solved** — 3.85 on the demand ramp. Opacity cannot
-  close it; the answer is a lower cap, or a tag told apart by weight.
+- ~~**26 call sites still say `variant="subtle"` / `"danger"`.**~~ DONE: six remained, all renamed, alias table deleted (PR #101).
+- ~~**`/admin` is a fourth page width.**~~ Stale: `/admin` renders inside `ShellFrame` and takes `.shell__content` like every page; `app/states.css` records it. No `72rem` remains in the tree.
+- ~~**`.heat-cell__sd-tag` is improved, not solved.**~~ Stale: the selector went with the div-grid heatmap, which is now a table; no `sd-tag` exists in `src/`.
 - **`.ui-banner`, `Field`/`SearchField` and `.layout` have few consumers.** `.layout` got its
   first in the Cockpit and was broken on contact, which is what an unexercised branch does.
 
@@ -469,10 +460,6 @@ building it.
   what the logic implies. A plain critical-path-method pass (durations and links
   only, ignoring the placed dates) is the alternative, and the two answer different
   questions. Offer it as a switch if a lead asks.
-- **The server's cycle check is stricter than the client's `canDepend`.** The server
-  counts loops that run through groups; the client does not. A link the picker
-  offers can therefore be refused on send. _Fix:_ move the
-  group-aware rule into the shared engine so the picker stops offering it.
 - **XLSX export** is F2. **In-app import wizard** is F3. They are repeated here
   because the first thing a user asks is whether they exist.
 - **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
@@ -488,10 +475,6 @@ building it.
   - the DevOps column is empty until a cockpit reader opens the commercial panel;
   - a person picker that hides the owner when choosing the co-owner;
   - holding toasts while the item drawer is open (design §6.1).
-- **Portfolio zoom, scale, Today and Fit controls** (design §3.2, cut as §13 row
-  14). The portfolio fits the whole span to the width; once the span is long enough
-  to hit the floor scale it scrolls with no way back to today. Reuse the board's
-  zoom, scale select, Today and Fit controls.
 
 ## Access guide
 

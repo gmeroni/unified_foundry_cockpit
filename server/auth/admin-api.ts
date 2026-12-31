@@ -35,6 +35,7 @@
 import {
   countAdmins,
   deleteAppUser,
+  keySpaceOf,
   listAppUsers,
   readAppUser,
   setAppUserRevoked,
@@ -93,6 +94,18 @@ function json(status: number, body: unknown, extra: Record<string, string> = {})
 }
 
 /** One `AdminChange` to one HTTP answer, so the three write paths cannot answer differently. */
+/**
+ * One structured line per administrative change that took effect: who, on
+ * whom, what. The table keeps only the LATEST `updated_by`, and a delete
+ * leaves no row at all, so without this nothing answers "who made this person
+ * an admin" after the fact. Same shape as db/api.ts's `state-write` line.
+ * Identifiers only; never an email address.
+ */
+export function logAdminChange(actor: string, target: string, change: string): void {
+  const entry = { event: 'admin-change', actor, target, change };
+  console.info(`[admin] change ${JSON.stringify(entry)}`);
+}
+
 async function respondToChange(db: PgDatabase, change: AdminChange): Promise<Response> {
   if (change.ok) return json(200, { user: await listedUser(db, change.user) });
   switch (change.reason) {
@@ -198,7 +211,9 @@ export async function handleAdminPatch(
   const db = await openStore();
 
   if (edit.kind === 'revoked') {
-    return respondToChange(db, await setAppUserRevoked(db, sub, edit.revoked, actorSub));
+    const change = await setAppUserRevoked(db, sub, edit.revoked, actorSub);
+    if (change.ok) logAdminChange(actorSub, sub, `revoked=${edit.revoked}`);
+    return respondToChange(db, change);
   }
 
   const target = await readAppUser(db, sub);
@@ -212,6 +227,7 @@ export async function handleAdminPatch(
     if (target.role === 'admin') return json(409, { error: ADMIN_TARGET_PAGE_ERROR });
     const granted = await setPageLevel(db, sub, edit.page, edit.level, actorSub);
     if (!granted.ok) return json(404, { error: NO_SUCH_USER_ERROR });
+    logAdminChange(actorSub, sub, `page:${edit.page}=${edit.level}`);
     return json(200, { user: await listedUser(db, target) });
   }
 
@@ -224,10 +240,9 @@ export async function handleAdminPatch(
   // A demoted admin becomes `pending`: from here on their page grants decide,
   // and an admin has none stored (migration 0012 backfills no rows for one).
   // The last-admin guard is inside `setAppUserRole`'s transaction.
-  return respondToChange(
-    db,
-    await setAppUserRole(db, sub, edit.admin ? 'admin' : 'pending', actorSub),
-  );
+  const change = await setAppUserRole(db, sub, edit.admin ? 'admin' : 'pending', actorSub);
+  if (change.ok) logAdminChange(actorSub, sub, `admin=${edit.admin}`);
+  return respondToChange(db, change);
 }
 
 /**
@@ -268,6 +283,7 @@ export async function handleAdminDelete(
   openStore: AdminStoreProvider,
   body: string,
   options: DeleteOptions = {},
+  actorSub: string | null = null,
 ): Promise<Response> {
   const parsed = parseAdminTarget(body);
   if (!parsed.ok) return json(400, { error: parsed.error });
@@ -278,10 +294,17 @@ export async function handleAdminDelete(
   const db = await openStore();
   const target = await readAppUser(db, sub);
   if (target === null) return json(404, { error: NO_SUCH_USER_ERROR });
-  // The pre-flight. See the docblock: this is about not making an irreversible
+  // The pre-flight, counted in the target's own key space as the
+  // authoritative check is. See the docblock: this is about not making an irreversible
   // call that a later, correct refusal cannot undo. `deleteAppUser` checks
   // again, inside its transaction, and that is the check that decides.
-  if (wouldRemoveLastAdmin(target, { role: 'pending', revokedAt: null }, await countAdmins(db))) {
+  if (
+    wouldRemoveLastAdmin(
+      target,
+      { role: 'pending', revokedAt: null },
+      await countAdmins(db, keySpaceOf(sub)),
+    )
+  ) {
     return json(409, { error: LAST_ADMIN_ERROR });
   }
 
@@ -300,6 +323,9 @@ export async function handleAdminDelete(
   }
 
   const change = await deleteAppUser(db, sub);
-  if (change.ok) return json(200, { ok: true });
+  if (change.ok) {
+    logAdminChange(actorSub ?? 'unknown', sub, 'delete');
+    return json(200, { ok: true });
+  }
   return respondToChange(db, change);
 }

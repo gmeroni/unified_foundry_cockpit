@@ -125,13 +125,13 @@
    descendant selector accidentally outranked the base. Source order is not a
    guarantee; specificity is. */
 .meter.meter--deficit > .meter__seg {
-  background: var(--c-deficit);
+  background: var(--fill-deficit);
 }
 .meter.meter--surplus > .meter__seg {
-  background: var(--c-surplus);
+  background: var(--fill-surplus);
 }
 .meter.meter--warn > .meter__seg {
-  background: var(--c-warn);
+  background: var(--fill-warn);
 }
 .meter.meter--brand > .meter__seg {
   background: var(--c-accent);

@@ -67,6 +67,11 @@ export function Popup({
         // Already open, or not connected: the fixed box still works.
       }
     }
+    // FOCUS ENTERS AFTER SHOWING. React's autoFocus fires at commit, before
+    // showPopover(), so on a hidden element it is lost. Children mark their
+    // target with data-autofocus instead and the popup focuses it here.
+    if (!el.contains(document.activeElement))
+      el.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
     const pr = el.getBoundingClientRect();
     const vw = window.innerWidth;
     const vh = window.innerHeight;

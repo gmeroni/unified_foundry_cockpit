@@ -81,6 +81,8 @@ import { DemandRollup } from './DemandRollup';
 import { MergeBar } from './MergeBar';
 import { CombinedTeamModal } from './CombinedTeamModal';
 import { ProjectsSummaryDialog } from './ProjectsSummaryDialog';
+import { estimateGridCsvRows } from './estimateGridCsv';
+import { csvFilename, downloadCsv } from '@/lib/exportCsv';
 import type { AmountLens } from '@/derive/estimateSplit';
 import { isContractedIn, reducesNetPipeline, woFor, woLabel } from '@/derive/project';
 
@@ -362,6 +364,20 @@ export function Demand() {
   // 12" on a page that can only ever show 9 of them reads as a bug — and the
   // source for the summary export, which is a client-facing artefact and must
   // not carry a project nobody expects to happen.
+  const exportGridCsv = () => {
+    const inView = showSections ? sections.flatMap((x) => x.projects) : flatProjects;
+    const skillById = new Map(data.skillProfiles.map((k) => [k.id, k.name]));
+    downloadCsv(
+      csvFilename('Quotations', selectedQuarter),
+      estimateGridCsvRows({
+        projects: inView,
+        estimateRows: data.estimateRows,
+        estimates: data.estimates,
+        skillName: (id) => skillById.get(id) ?? '',
+      }),
+    );
+  };
+
   const liveProjects = useMemo(() => data.projects.filter((p) => !p.archived), [data.projects]);
 
   // The merge selection is scoped to what is on screen: a project the active
@@ -616,6 +632,7 @@ export function Demand() {
             expandDisabled={allExpanded}
             onExport={() => setSummaryOpen(true)}
             exportDisabled={false}
+            onExportCsv={exportGridCsv}
             onAdd={handleAddProject}
           />
 
