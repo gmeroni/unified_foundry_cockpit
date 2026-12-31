@@ -25,6 +25,8 @@ import type { BoardStoreApi, BoardStoreDeps } from './boardStore';
 import { createEventBus } from './events';
 import type { TimelinesEventBus } from './events';
 import type { OpsContext } from './ops';
+import { createQueuePersistence } from './persistQueue';
+import type { QueueBackend, QueueLocks, QueuePersistence, QueueRecord } from './persistQueue';
 import type { TimelinesEvent } from './types';
 
 export { dep, leaf, row, wd };
@@ -230,4 +232,54 @@ export async function loadedStore(
   });
   await store.getState().load();
   return { store, server, events, bus };
+}
+
+/**
+ * One browser's IndexedDB and Web Locks, in memory. `page(owner)` is a tab
+ * opening (its lock held from then on); `close(owner)` is that tab going away.
+ */
+export interface FakeDevice {
+  records: Map<string, QueueRecord>;
+  open: Set<string>;
+  page(owner: string): QueuePersistence;
+  close(owner: string): void;
+}
+
+export function fakeDevice(): FakeDevice {
+  const records = new Map<string, QueueRecord>();
+  const open = new Set<string>();
+  const key = (boardId: string, opId: string) => `${boardId}\u0000${opId}`;
+  const backend: QueueBackend = {
+    put: async (r) => {
+      records.set(key(r.boardId, r.opId), structuredClone(r));
+    },
+    remove: async (b, o) => {
+      records.delete(key(b, o));
+    },
+    list: async (b) =>
+      [...records.values()].filter((r) => r.boardId === b).map((r) => structuredClone(r)),
+    clear: async () => {
+      records.clear();
+    },
+  };
+  let claiming: Promise<unknown> = Promise.resolve();
+  const locks: QueueLocks = {
+    hold: async (owner) => {
+      open.add(owner);
+    },
+    alive: async () => new Set(open),
+    exclusive<T>(_board: string, fn: () => Promise<T>): Promise<T> {
+      const run = claiming.then(fn);
+      claiming = run.catch(() => undefined);
+      return run;
+    },
+  };
+  return {
+    records,
+    open,
+    page: (owner) => createQueuePersistence(backend, locks, owner),
+    close: (owner) => {
+      open.delete(owner);
+    },
+  };
 }
