@@ -156,6 +156,24 @@ export interface DbResourceQuarter {
   seq: number;
 }
 
+export interface DbScenario {
+  id: string;
+  name: string;
+  description: string;
+  created_by: string;
+  created_at: string;
+  updated_by: string;
+  updated_at: string;
+  archived: boolean;
+  base_fingerprint: string;
+  base: unknown;
+  plan: unknown;
+  rev: number;
+  applied_at: string | null;
+  applied_by: string | null;
+  applied_revision: number | null;
+}
+
 export interface DbSchemaMigrations {
   id: string;
   applied_at: string;
@@ -188,6 +206,16 @@ export interface DbSow {
   owner: string | null;
   start_date: string | null;
   end_date: string | null;
+}
+
+export interface DbStateWriteLog {
+  id: number;
+  written_at: string;
+  revision: number;
+  basis: number | null;
+  actor_sub: string | null;
+  units: unknown | null;
+  exact: boolean;
 }
 
 export interface DbTlArea {
@@ -406,10 +434,12 @@ export interface TableRows {
   rate_config: DbRateConfig;
   resource: DbResource;
   resource_quarter: DbResourceQuarter;
+  scenario: DbScenario;
   schema_migrations: DbSchemaMigrations;
   skill_profile: DbSkillProfile;
   source_import: DbSourceImport;
   sow: DbSow;
+  state_write_log: DbStateWriteLog;
   tl_area: DbTlArea;
   tl_baseline: DbTlBaseline;
   tl_baseline_row: DbTlBaselineRow;

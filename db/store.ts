@@ -62,7 +62,7 @@ import {
   recordedEffects,
   type MigrationEffect,
 } from './integrity.ts';
-import { openDb, SEED_FILE, type PgDatabase } from './pg.ts';
+import { openDb, SEED_FILE, type PgDatabase, type Queryable } from './pg.ts';
 import {
   assembleSnapshot,
   hasSnapshot,
@@ -225,6 +225,40 @@ export function isEmptyStoreError(e: unknown): e is EmptyStoreError {
   if (e instanceof EmptyStoreError) return true;
   return (
     typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'EmptyStoreError'
+  );
+}
+
+/**
+ * Who sent a snapshot write and what it changed, for its `state_write_log` row
+ * (db/migrations/0021_state_write_log.sql). Every field is optional: a caller
+ * that measured nothing (a script, a test) still leaves a row, with NULLs.
+ */
+export interface WriteAudit {
+  /** The revision the change was measured against, or null. */
+  readonly basis?: number | null;
+  /** The `app_user` key of the session that sent it, or null. */
+  readonly actor?: string | null;
+  /** Change categories (`ChangeUnit.what`), never values; null when unmeasured. */
+  readonly units?: readonly string[] | null;
+}
+
+/**
+ * The durable record of one committed write, inserted in the SAME transaction
+ * as the write, so the two commit or roll back together.
+ */
+async function recordWrite(tx: Queryable, revision: number, audit: WriteAudit): Promise<void> {
+  const basis = audit.basis ?? null;
+  await tx.query(
+    `INSERT INTO state_write_log (written_at, revision, basis, actor_sub, units, exact)
+     VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+    [
+      new Date().toISOString(),
+      revision,
+      basis,
+      audit.actor ?? null,
+      audit.units === undefined || audit.units === null ? null : JSON.stringify(audit.units),
+      basis !== null && revision === basis + 1,
+    ],
   );
 }
 
@@ -430,7 +464,7 @@ export class StateStore {
    * still names the key when the key is what was waited on, and an error it
    * already translated passes through this one untouched.
    */
-  async write(data: AppState, expectedRevision?: number): Promise<number> {
+  async write(data: AppState, expectedRevision?: number, audit: WriteAudit = {}): Promise<number> {
     const revision = await this.db.transact((tx) =>
       reportingLockTimeouts(WRITE_LOCK_TIMEOUT_MS, undefined, async () => {
         const { revision: current, schemaVersion } = await lockRevision(tx);
@@ -455,7 +489,9 @@ export class StateStore {
         if (data.schemaVersion < schemaVersion) {
           throw new StaleSchemaError(data.schemaVersion, schemaVersion);
         }
-        return writeSnapshot(tx, data, current + 1);
+        const written = await writeSnapshot(tx, data, current + 1);
+        await recordWrite(tx, written, audit);
+        return written;
       }),
     );
     await this.reportIntegrity();

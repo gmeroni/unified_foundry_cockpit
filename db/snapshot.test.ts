@@ -428,6 +428,8 @@ describe('CLEAR_ORDER', () => {
       'Timelines time machine, migration 0015: written under a board lock by the op applier, never by writeSnapshot',
     tl_presence:
       'board presence, migration 0018: one row per open tab, upserted by the change feed, never by writeSnapshot',
+    state_write_log:
+      'write audit, migration 0021: one row appended per committed write, never cleared by writeSnapshot',
     scenario:
       'what-if scenarios, migration 0022: one row per scenario, written by /api/scenarios, never by writeSnapshot',
     // A3: read INTO the snapshot, but written by Delivery Monitor's ops, so a
