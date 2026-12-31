@@ -19,9 +19,9 @@ import type { StepDescription } from './history';
 import type { CockpitStore } from './slices/types';
 
 type Actions = {
-  [K in keyof CockpitStore as CockpitStore[K] extends (...args: never[]) => unknown
-    ? K
-    : never]: CockpitStore[K];
+  [
+    K in keyof CockpitStore as CockpitStore[K] extends (...args: never[]) => unknown ? K : never
+  ]: CockpitStore[K];
 };
 type Describe<K extends keyof Actions> = (
   args: Parameters<Actions[K]>,
