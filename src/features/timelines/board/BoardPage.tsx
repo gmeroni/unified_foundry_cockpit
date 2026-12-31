@@ -103,6 +103,9 @@ import { boardClaim } from './claim';
 import { toggleAllGroups } from './levels';
 import { QuotationDialog } from './QuotationDialog';
 import { SelectionBar } from './SelectionBar';
+import { FindBar } from './FindBar';
+import { FindContext, NO_FIND } from './findContext';
+import { useFind } from './useFind';
 import { useRowModel } from './useRowModel';
 import { useRowWindow } from './useRowWindow';
 
@@ -278,6 +281,37 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   const dragging = useBoard((s) => s.dragging);
   const rowWindow = useRowWindow(scrollerEl, model, dragging);
   const apiRef = useRef<GanttApi | null>(null);
+
+  // In-app find: searches every row (not the DOM), so the row window and collapsed
+  // groups do not hide matches from it (findModel.ts).
+  const workingDays = board?.workingDays ?? 31;
+  const rowsInput = useMemo(
+    () => ({
+      tree,
+      derived,
+      people,
+      today,
+      workingDays,
+      filter: prefs.filter,
+      collapsed: new Set<string>(),
+      sort: prefs.sort,
+      canEdit,
+    }),
+    [tree, derived, people, today, workingDays, prefs.filter, prefs.sort, canEdit],
+  );
+  const find = useFind({
+    rowsInput,
+    people,
+    tree,
+    collapsed: prefs.collapsed,
+    setCollapsed: (collapsed) => setPrefs({ collapsed }),
+    model,
+    scroller: scrollerEl,
+  });
+  const findMarks = useMemo(
+    () => (find.open ? { needle: find.query.trim(), currentId: find.currentId } : NO_FIND),
+    [find.open, find.query, find.currentId],
+  );
   const toolbarRef = useRef<ToolbarHandle>(null);
 
   // The time machine panel sits beside the scroller. While it is open the split rules read
@@ -376,6 +410,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
       'collapse-all': () => setPrefs({ collapsed: toggleAllGroups(tree, prefs.collapsed) }),
       'gantt-only': () => onViewChange(view === 'gantt' ? 'split' : 'gantt'),
       search: () => toolbarRef.current?.focusSearch(),
+      find: find.show,
       help: () => setDialog('shortcuts'),
     },
     { hasSelection: selection.size > 0, canEdit },
@@ -527,63 +562,67 @@ export function BoardFrame({ boardId }: { boardId: string }) {
         }
       />
 
-      <div className="tl-board__body" ref={measureBody} data-panel={panelOpen ? '' : undefined}>
-        <div className="tl-board__scroller" ref={scrollerRef} data-layout={view}>
-          <div
-            className="tl-board__panes"
-            data-layout={view}
-            style={{ '--tl-split-w': `${tableWidth}px` } as CSSProperties}
-          >
-            <TablePane
-              model={model}
-              rowWindow={rowWindow}
-              prefs={prefs}
-              setPrefs={setPrefs}
-              layout={view}
-              width={tableWidth}
-              canEdit={canEdit}
-              boardName={board.name}
-              onOpenItem={setOpenRow}
-              onOpenColumns={columns.open}
-              columnsMenuOpen={columns.isOpen}
-            />
-            {view !== 'table' ? (
-              <>
-                <Splitter
-                  value={tableWidth}
-                  min={splitMin}
-                  max={ceiling}
-                  fallback={splitReset}
-                  onChange={(w) => setPrefs({ splitWidth: w })}
-                />
-                <GanttPane
-                  model={model}
-                  rowWindow={rowWindow}
-                  prefs={prefs}
-                  setPrefs={setPrefs}
-                  canEdit={canEdit}
-                  scroller={scroller}
-                  tableWidth={tableWidth}
-                  viewWidth={scrollerWidth}
-                  onOpenItem={setOpenRow}
-                  apiRef={apiRef}
-                />
-              </>
-            ) : null}
+      {find.open ? <FindBar find={find} /> : null}
+
+      <FindContext.Provider value={findMarks}>
+        <div className="tl-board__body" ref={measureBody} data-panel={panelOpen ? '' : undefined}>
+          <div className="tl-board__scroller" ref={scrollerRef} data-layout={view}>
+            <div
+              className="tl-board__panes"
+              data-layout={view}
+              style={{ '--tl-split-w': `${tableWidth}px` } as CSSProperties}
+            >
+              <TablePane
+                model={model}
+                rowWindow={rowWindow}
+                prefs={prefs}
+                setPrefs={setPrefs}
+                layout={view}
+                width={tableWidth}
+                canEdit={canEdit}
+                boardName={board.name}
+                onOpenItem={setOpenRow}
+                onOpenColumns={columns.open}
+                columnsMenuOpen={columns.isOpen}
+              />
+              {view !== 'table' ? (
+                <>
+                  <Splitter
+                    value={tableWidth}
+                    min={splitMin}
+                    max={ceiling}
+                    fallback={splitReset}
+                    onChange={(w) => setPrefs({ splitWidth: w })}
+                  />
+                  <GanttPane
+                    model={model}
+                    rowWindow={rowWindow}
+                    prefs={prefs}
+                    setPrefs={setPrefs}
+                    canEdit={canEdit}
+                    scroller={scroller}
+                    tableWidth={tableWidth}
+                    viewWidth={scrollerWidth}
+                    onOpenItem={setOpenRow}
+                    apiRef={apiRef}
+                  />
+                </>
+              ) : null}
+            </div>
           </div>
+          {panelOpen ? (
+            <TimeMachinePanel
+              boardId={boardId}
+              view={view}
+              expanded={panelExpanded}
+              canExpand={expandable}
+              onExpandedChange={(timeMachineExpanded) => updateUserPrefs({ timeMachineExpanded })}
+              onClose={toggleTimeMachine}
+              handleRef={panelRef}
+            />
+          ) : null}
         </div>
-        {panelOpen ? (
-          <TimeMachinePanel
-            boardId={boardId}
-            view={view}
-            expanded={panelExpanded}
-            canExpand={expandable}
-            onExpandedChange={(timeMachineExpanded) => updateUserPrefs({ timeMachineExpanded })}
-            onClose={toggleTimeMachine}
-            handleRef={panelRef}
-          />
-        ) : null}
-      </div>
+      </FindContext.Provider>
 
       {columns.menu}
 

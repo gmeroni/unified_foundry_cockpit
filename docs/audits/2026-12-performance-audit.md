@@ -237,10 +237,14 @@ Before and after, same harness, same machine, back to back, median of 3, 4× CPU
 `e2e/timelines-window.spec.ts` pins the geometry, Ctrl+End and print behaviour
 on a 130-row board.
 
-**Trade-off for the product owner:** the browser's find-in-page (Ctrl+F) cannot
-reach a row that is not rendered. On boards of 120 or more entries, Ctrl+F finds
-only rows near the viewport. The board's own filter is unaffected, because it
-filters the model rather than the DOM.
+**Trade-off, closed by in-app find.** The browser's find-in-page (Ctrl+F) cannot
+reach a row that is not rendered, so on boards of 120 or more entries it finds only
+rows near the viewport. The board now answers Ctrl/Cmd+F with its own find bar
+(`board/FindBar.tsx`). It searches every row in the board model, not the DOM, so it
+reaches rows outside the window and rows inside collapsed groups, goes to the match
+and marks it without changing the selection, the filter or the URL. A second Ctrl+F
+from inside the bar falls through to the browser's find. The toolbar's search
+is unaffected: it filters the model, and find hides nothing.
 
 ## Ranked leftovers
 
