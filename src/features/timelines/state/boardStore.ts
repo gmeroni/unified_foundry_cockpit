@@ -33,6 +33,15 @@
 // "TODAY" IS THE CLIENT'S LOCAL DATE (plan D20), read from the injected clock on
 // every publish, so an open board flips to the next day by itself.
 //
+// UNSENT EDITS SURVIVE A RELOAD (persistQueue.ts). Every queued batch is also
+// saved to IndexedDB with the rev it was built on, and forgotten once the server
+// answers it or drops it. load() first claims the batches a closed tab left on
+// this board, puts them at the head of the queue, lays them over the fresh
+// payload like any pending batch (their inverses recomputed against it), and
+// sends them once the board is ready, with the `baseRev` they were built on so
+// the delete-conflict check still sees what changed since. A 401 purges the
+// copy; a queue cleared on a permission change forgets its own.
+//
 // WHAT A VIEW SEES FROM A REFUSAL. Commands return CommandResult and never throw
 // and never toast; the view shows the sentence. addRow is the exception (it
 // returns an id): a refusal returns '' and emits `rejected` so the toast still
@@ -95,6 +104,8 @@ import {
   REFUSAL,
 } from './ops';
 import type { BuildResult, Built, OpsContext } from './ops';
+import { browserQueuePersistence } from './persistQueue';
+import type { QueuePersistence } from './persistQueue';
 import { createOpQueue } from './queue';
 import type { QueueItem } from './queue';
 import type { BoardCommands, BoardState, BoardStore, CommandResult } from './types';
@@ -117,6 +128,11 @@ export interface BoardStoreDeps {
   tabId?: string;
   /** How long after a selection change a held request is ended (tests). */
   reselectDelayMs?: number;
+  /**
+   * Where unsent batches are kept across reloads. Default: IndexedDB where the
+   * browser has it and Web Locks, else none. `null` turns it off (tests).
+   */
+  persistence?: QueuePersistence | null;
 }
 
 /** How long the selected task must stay put before a held request is re-issued for it. */
@@ -138,6 +154,8 @@ interface BoardBatch extends QueueItem {
   opId: string;
   ops: TlBoardOp[];
   inverses: TlBoardOp[][];
+  /** Set on a batch a closed tab left behind: the rev it was built on. */
+  baseRev?: number;
 }
 
 const DEFAULT_ACCESS: TlAccess = {
@@ -165,6 +183,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
   const bus = deps.bus ?? timelinesEvents;
   const clipboard = createClipboard(deps.clipboard);
   const history = createHistory();
+  const persistence = deps.persistence !== undefined ? deps.persistence : browserQueuePersistence();
 
   let entities: Entities = emptyEntities();
   let held: TlChange[] = [];
@@ -192,6 +211,9 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
   let cutIds: readonly string[] | null = null;
   let shownBaseline: string | null = null;
   let loadPromise: Promise<void> | null = null;
+  let claimed = false;
+  /** The copy on disk was purged at a 401; save the queue again once signed back in. */
+  let repersist = false;
   let reloadPromise: Promise<void> | null = null;
 
   // ----- derived state, memoised on what it reads ---------------------------
@@ -307,7 +329,12 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     const queue = createOpQueue<BoardBatch>({
       baseDelayMs: deps.baseDelayMs,
       maxDelayMs: deps.maxDelayMs,
-      send: (b) => api.postBoardOps(boardId, { opId: b.opId, baseRev: get().rev, ops: b.ops }),
+      send: (b) =>
+        api.postBoardOps(boardId, {
+          opId: b.opId,
+          baseRev: b.baseRev !== undefined ? Math.min(b.baseRev, get().rev) : get().rev,
+          ops: b.ops,
+        }),
       beforeSend: async () => {
         if (!needsSync) return;
         const running = inflight;
@@ -318,6 +345,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         if (needsSync) await get().sync();
       },
       onResult(batch, result) {
+        persistence?.forget(boardId, batch.opId);
         const r = resolveBatch(entities, batch, result, applyCtx());
         entities = r.entities;
         if (r.failed.size > 0) history.prune(batch.opId, r.failed);
@@ -367,6 +395,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         }
       },
       onDropped(batch, failure) {
+        persistence?.forget(boardId, batch.opId);
         entities = applyOps(entities, flattenInverses(batch.inverses), applyCtx()).entities;
         history.prune(batch.opId, new Set(batch.ops.map((_, i) => i)));
         publish();
@@ -388,6 +417,9 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         });
       },
       onSignedOut() {
+        // The session ended: no copy of an edit outlives it on this device.
+        persistence?.purge();
+        repersist = true;
         bus.emit({ kind: 'signed-out' });
       },
       onForbidden() {
@@ -400,6 +432,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
           } catch {
             level = 'none';
           }
+          for (const b of queue.snapshot()) persistence?.forget(boardId, b.opId);
           queue.clear();
           bus.emit({ kind: 'permission-changed', level });
           if (level === 'write') {
@@ -429,11 +462,13 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       publish();
       chunks.forEach((ops, j) => {
         ownOpIds.add(opIds[j]);
-        queue.enqueue({
+        const batch: BoardBatch = {
           opId: opIds[j],
           ops,
           inverses: built.inverses.slice(j * BATCH_LIMIT, j * BATCH_LIMIT + ops.length),
-        });
+        };
+        persistence?.save(boardId, { ...batch, baseRev: get().rev });
+        queue.enqueue(batch);
       });
       if (ownOpIds.size > OWN_OP_MEMORY) {
         for (const id of ownOpIds) {
@@ -489,13 +524,35 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
     async function fetchAll(): Promise<void> {
       const [access, payload] = await Promise.all([api.fetchAccess(), api.fetchBoard(boardId)]);
       let e = entitiesFromPayload(payload);
-      for (const b of queue.snapshot())
-        e = applyOps(e, b.ops, { now: now().toISOString(), rev: payload.rev }).entities;
+      for (const b of queue.snapshot()) {
+        const laid = applyOps(e, b.ops, { now: now().toISOString(), rev: payload.rev });
+        e = laid.entities;
+        // A left-behind batch was built on another tab's state: roll it back,
+        // if the server refuses it, to what this payload had.
+        if (b.baseRev !== undefined) b.inverses = laid.inverses;
+      }
       entities = e;
       held = [];
       needsSync = false;
       set({ access, rev: payload.rev, status: 'ready', failure: null });
       publish();
+    }
+
+    /** Puts the batches a closed tab left on this board at the head of the queue, unsent. */
+    async function claimLeftBehind(): Promise<void> {
+      if (!persistence || claimed) return;
+      claimed = true;
+      const records = await persistence.claim(boardId);
+      if (records.length === 0) return;
+      for (const r of records) ownOpIds.add(r.opId);
+      queue.restore(
+        records.map((r) => ({
+          opId: r.opId,
+          ops: r.ops,
+          inverses: r.inverses,
+          baseRev: r.baseRev,
+        })),
+      );
     }
 
     function onLoadFailure(e: unknown, first: boolean): void {
@@ -575,7 +632,9 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
         loadPromise = (async () => {
           set({ status: 'loading', failure: null });
           try {
+            await claimLeftBehind();
             await fetchAll();
+            if (queue.pending() > 0) queue.resume();
           } catch (e) {
             onLoadFailure(e, true);
           } finally {
@@ -590,6 +649,12 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
           try {
             await fetchAll();
             signedOutAnnounced = false;
+            if (repersist) {
+              repersist = false;
+              for (const b of queue.snapshot()) {
+                persistence?.save(boardId, { ...b, baseRev: b.baseRev ?? get().rev });
+              }
+            }
             queue.resume();
           } catch (e) {
             onLoadFailure(e, get().status !== 'ready');
