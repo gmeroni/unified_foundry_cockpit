@@ -407,6 +407,26 @@ describe('orphanReport', () => {
     expect(report!.cells.map((c) => c.quarterKey)).toEqual(['Q4.26', 'Q4.26', 'Q4.26']);
   });
 
+  it('summarises a person with more than three cells as a span, not a list of weeks', () => {
+    const many = fixture({
+      people: [{ name: 'Ada Whitfield', area: 'Platform', skill: 'Engineer', weeks: full() }],
+      skills: ['Engineer'],
+      orphanCells: [
+        ['Ada Whitfield', '2026-10-W3', 1],
+        ['Ada Whitfield', '2026-10-W1', 1],
+        ['Ada Whitfield', '2026-10-W2', 1],
+        ['Ada Whitfield', '2026-11-W1', 0.5],
+      ],
+    });
+    const r = orphanReport(orphanAllocations(many), many.resources, Q, [Q, 'Q4.26'])!;
+    expect(r.detail).toContain(
+      'Ada Whitfield holds 3.5 FTE-weeks across four week cells, Oct 26 W1 to Nov 26 W1',
+    );
+    expect(r.detail).not.toContain('1 in Oct 26 W2');
+    // The grid under the prose still lists every cell.
+    expect(r.cells).toHaveLength(4);
+  });
+
   // THE RECONCILIATION CLAUSE IS A READING, NOT A TEMPLATE. This is the
   // sentence the mockup's own note hangs on: a warning a reader can check
   // against the grid underneath is one they act on rather than distrust.
