@@ -587,7 +587,10 @@ export function BoardFrame({ boardId }: { boardId: string }) {
 
       {columns.menu}
 
-      {selection.size > 0 ? <SelectionBar ids={selectedIds} canEdit={canEdit} /> : null}
+      {/* The bar belongs to the board, which is inert under the modal drawer. */}
+      {selection.size > 0 && !drawerOpen ? (
+        <SelectionBar ids={selectedIds} canEdit={canEdit} />
+      ) : null}
 
       <ItemDrawer rowId={openRow} onClose={() => setOpenRow(null)} canEdit={canEdit} />
 

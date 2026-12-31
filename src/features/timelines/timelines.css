@@ -1072,7 +1072,15 @@
 
 .tl-root .tl-toolbar__levels {
   display: inline-flex;
+  align-items: center;
   gap: var(--sp-1);
+}
+
+/* The visible "Levels" word before 1 2 3: without it the digits read as page numbers. */
+.tl-root .tl-toolbar__levels-label {
+  margin-inline-end: var(--sp-1);
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
 }
 
 .tl-root .tl-levelbtn,
