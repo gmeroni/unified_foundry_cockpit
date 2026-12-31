@@ -65,6 +65,28 @@ export function toastFor(event: TimelinesEvent, ctx: ToastContext): ToastSpec | 
         message: `Deleted ${plural(event.count, 'row')}.`,
         action: { label: 'Undo', run: event.undo },
       };
+    // One key for the three history toasts, so a run of Ctrl+Z replaces the
+    // toast instead of stacking one per step.
+    case 'undone':
+      return {
+        key: 'history',
+        tone: 'info',
+        message: event.label !== null ? `Undone: ${event.label}` : 'Undone.',
+        action: { label: 'Redo', run: event.redo },
+      };
+    case 'redone':
+      return {
+        key: 'history',
+        tone: 'info',
+        message: event.label !== null ? `Redone: ${event.label}` : 'Redone.',
+        action: { label: 'Undo', run: event.undo },
+      };
+    case 'not-undone':
+      return {
+        key: 'history',
+        tone: 'info',
+        message: `${event.redo ? 'Not redone' : 'Not undone'}: ${event.itemName} was changed by ${event.person ?? 'someone else'} since.`,
+      };
     case 'deps-removed':
       return {
         key: 'deps-removed',

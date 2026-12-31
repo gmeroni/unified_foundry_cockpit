@@ -467,6 +467,15 @@ building it.
   field per op, and the UI must merge runs of the same actor and row for display.
   Anything reading `tl_change` directly sees the raw volume. _Fix:_ coalesce in the
   `activity` endpoint if a second consumer appears.
+- **Undoing a create can erase an edit that lands in the last seconds.** The undo
+  of "Add row" is checked against the row's after image before it is sent
+  (`undoCheck.ts`), but a colleague's edit that reaches the server after this
+  tab's last poll is not caught there, and the server checks a `row.delete`
+  against `baseRev`, which for an undo is current. Field edits and moves have no
+  such gap (the server's `{from, to}` merge conflicts them). _Fix:_ an optional
+  expected `updatedRev` per row on `row.delete`, refused when the row moved past
+  it. That is a wire and applier change in `db/timelinesOps.ts`.
+  (docs/design/2026-12-undo-redo-timelines.md)
 - **The critical path is date-anchored.** A gap between linked rows counts as slack
   and unlinked rows are never critical, so it shows what the dates imply rather than
   what the logic implies. A plain critical-path-method pass (durations and links
