@@ -181,6 +181,25 @@
   /* Pinned by roadmapImage.ts, so a literal: 12% of --c-neutral over #ffffff. */
   --c-neutral-weak: light-dark(#eaebee, #282b4d);
 
+  /* ---- Capacity semantics: the FILL tier, 3:1 non-text ----
+     The other half of the pair above. A bar, a spark line, a status rule is a
+     non-text graphic owing 3:1 against the surface it sits on (WCAG 1.4.11),
+     and a text ink — tuned to 4.5 on its own -weak wash — is darker than that
+     job needs in light and brighter than it needs in dark. Measured against
+     --c-surface / --c-bg / --c-border, light 5.08 / 4.81 / 4.12 deficit,
+     4.14 / 3.91 / 3.36 surplus, 3.82 / 3.61 / 3.10 warn; dark 6.77 / 7.12 /
+     4.23, 6.79 / 7.15 / 4.24, 6.86 / 7.22 / 4.29. The floor includes
+     --c-border because the meter TRACK is one: a tuned-for-white #1f9d55
+     surplus measured 2.83 there and was darkened.
+     fillContrast.node.test.ts holds every pair. Never use one for a label:
+     --fill-warn is 3.82 on white, which is a fail for text by a wide margin.
+     --fill-surplus-on-brand is the surplus twin of --c-deficit-on-brand: on
+     the inverse surface the light-theme surplus ink measured 2.00:1. */
+  --fill-deficit: light-dark(#d0285a, #ff6b92);
+  --fill-surplus: light-dark(#1a8f4c, #2fb36f);
+  --fill-warn: light-dark(#a67c00, #d4912a);
+  --fill-surplus-on-brand: #3ec582;
+
   /* ---- The divergent ramp, as FIVE TOKENS AND NOT AS AN EXPRESSION ----
    *
    * The heat cells used to carry the ramp as `color-mix(--c-deficit,

@@ -223,7 +223,7 @@ describe('the roadmap name gutter', () => {
   it('still tells the cut from the field, which is the one tonal event', () => {
     for (const theme of ['light', 'dark'] as const) {
       const field = token(theme, '--c-bg');
-      expect(contrast(token(theme, '--c-deficit'), field)).toBeGreaterThanOrEqual(NON_TEXT);
+      expect(contrast(token(theme, '--fill-deficit'), field)).toBeGreaterThanOrEqual(NON_TEXT);
     }
   });
 
