@@ -74,6 +74,7 @@ import type { TimelinesEventBus } from './events';
 import {
   buildAddDependency,
   buildAddRow,
+  buildAddTags,
   buildBulkSet,
   buildDeleteRows,
   buildDuplicateRows,
@@ -665,6 +666,7 @@ export function createBoardStore(boardId: string, deps: BoardStoreDeps = {}): Bo
       setDates: (rowId, start, end) => run((c) => buildSetDates(c, rowId, start, end)),
       shiftDates: (ids, n) => run((c) => buildShiftDates(c, ids, n)),
       bulkSet: (ids, fields: Partial<TlRowEditable>) => run((c) => buildBulkSet(c, ids, fields)),
+      addTags: (ids, tags) => run((c) => buildAddTags(c, ids, tags)),
       addRow(input) {
         const g = guard();
         const built = g ? null : buildAddRow(opsCtx(), input);

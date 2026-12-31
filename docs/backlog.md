@@ -478,17 +478,15 @@ building it.
   because the first thing a user asks is whether they exist.
 - **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
   judged and left:
-  - a "Retry now" on the save pill (the queue retries on its own backoff);
-  - a bulk "add tag" in the selection bar (bulk set replaces tags today);
   - screens for deleted items (trash) and for workspace settings beyond time zone,
     DevOps base URL and budget groups;
   - pruning people a board no longer references from the client's known-person set;
-  - moving focus sensibly when a permission downgrade removes the focused control;
-  - hovering a row highlights it in both panes (only the pane under the pointer today);
-  - "Change colour" on a group's row menu (the colour is set in the drawer);
-  - the DevOps column is empty until a cockpit reader opens the commercial panel;
-  - a person picker that hides the owner when choosing the co-owner;
-  - holding toasts while the item drawer is open (design §6.1).
+  - the DevOps column is empty until a cockpit reader opens the commercial panel.
+
+  Shipped 2026-12-31: bulk Add tag (adds, keeps each row's tags), row hover in both
+  panes, Change colour on a group's row menu, the co-owner picker hides the owner,
+  focus after a permission downgrade, toasts held while the item drawer is open.
+  "Retry now" on the save pill was already there (error state).
 
 ## Access guide
 

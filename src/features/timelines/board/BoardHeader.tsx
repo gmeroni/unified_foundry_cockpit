@@ -246,7 +246,8 @@ export function BoardHeader(p: BoardHeaderProps) {
             onBlur={commit}
           />
         ) : (
-          <h1 className="tl-boardhead__h1">
+          // tabIndex -1: focus lands here when a downgrade removes the focused control.
+          <h1 className="tl-boardhead__h1" tabIndex={-1}>
             {p.canEdit ? (
               <button
                 type="button"
