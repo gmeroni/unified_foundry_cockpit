@@ -386,3 +386,103 @@ Carried deliberately. Each is a real thing somebody should do, not a worry.
   `--c-border-strong` (accessibility audit A-05). What is left are quiet-until-hover editors (roster
   names, People cells, Demand estimate input); drawing a resting edge changes the grids' look, so it
   is a design decision. See `docs/audits/2026-12-accessibility-audit.md` A-07.
+- ~~**26 call sites still say `variant="subtle"` / `"danger"`.**~~ DONE: six remained, all renamed, alias table deleted (PR #101).
+- ~~**`/admin` is a fourth page width.**~~ Stale: `/admin` renders inside `ShellFrame` and takes `.shell__content` like every page; `app/states.css` records it. No `72rem` remains in the tree.
+- ~~**`.heat-cell__sd-tag` is improved, not solved.**~~ Stale: the selector went with the div-grid heatmap, which is now a table; no `sd-tag` exists in `src/`.
+- **`.ui-banner`, `Field`/`SearchField` and `.layout` have few consumers.** `.layout` got its
+  first in the Cockpit and was broken on contact, which is what an unexercised branch does.
+
+And two things deliberately NOT done, recorded so they are not rediscovered as bugs:
+
+- **The deck's form components are written twice** — `06-data-stripi`'s style block duplicates
+  `08-system-stripi`'s. Not reconciled: the app is the destination and `src/components/ui/`
+  supersedes both.
+- **`03-estimates-cohere` is excluded from the contrast sweep.** It is the losing bake-off
+  candidate, kept as dated evidence, and its six failures come from Cohere's own published
+  tokens. Check it by name if you need it.
+
+### Seven real client project names stay in the Roadmap comments — DECIDED, keep them
+
+`roadmapModel.ts`, `RoadmapRow.tsx` and `index.tsx` explain the name-stem heuristic by naming
+the live initiatives it exists for, which is what makes the heuristic reviewable. The minifier
+strips comments, so `check:seed` is right that they are not a chunk leak. The eighth
+occurrence was different in kind — a rendered `title` tooltip, which DID ship in a public
+chunk — and it is fixed in `72967b4`. The user decided on 2026-10-02 to keep the comments. Do
+not re-raise this as a finding and do not "tidy" them.
+
+## Timelines follow-ups (2026-12-18)
+
+Timelines v1 shipped without these on purpose. Each is a decision to defer, not a
+gap nobody noticed. F1 to F12 come from the build plan; the rest were found while
+building it.
+
+### Planned
+
+- **F1 — The Delivery page reads Timelines boards as its plans.** After plans-v2 is
+  settled, board links replace `plan_link`, and plan-export storage retires. The plan-export
+  parser and the Delivery page's Timeline and Links views are already gone (W2b).
+  `src/features/timelines/engine/commercial.ts` adopts `toManDays` and the burn archive. All
+  burn coupling is in that one adapter, so this is the only file whose maths moves.
+- **F2 — XLSX export with a weekly Gantt grid.** CSV and JSON export exist. A
+  steering pack wants the bars.
+- **F3 — In-app Excel and CSV import wizard.** The production import is a one-off CLI
+  (`docs/timelines/import-runbook.md`). A second team arriving with a spreadsheet
+  needs a screen.
+- **F4 — Typed custom columns.**
+- **F5 — Comments and mentions.**
+- ~~**F6 — Presence.**~~ Done by RQ-0022 (2026-12-24): initials of everyone else on a
+  plan in the toolbar, an initials badge on the task they have selected, and live sync
+  (about 1 s) while two or more tabs share a plan; alone, the 15 s poll is unchanged.
+  `TL_LIVE_SYNC=off` is the brake if Hobby function memory runs high. Field-level
+  presence and WebSockets (Postgres LISTEN/NOTIFY, which Neon's pooled endpoint
+  refuses) are not built.
+- **F7 — Azure DevOps sync.** Needs a decision first: it would bring emails in, and
+  the privacy exception in PRODUCT.md says there are none.
+- **F8 — Holiday calendar.** Working days are a weekday mask per board today.
+- **F9 — Cross-board dependencies.**
+- **F10 — Map a group to a quotation and a quarter (Work Order).** A link is
+  board-level in v1, so a board that spans two Work Orders reports one burn.
+- **F11 — € burn using rate tiers.** Burn is in man-days. Euros need the tiered rate
+  card the cockpit already owns.
+- **F12 — Saved shared views and group-by.** View state is per user, in the browser.
+
+### Found while building
+
+- **The op queue is not persisted across reloads.** Edits made offline are held in
+  memory with retry and backoff, and are lost if the tab closes before they send.
+  _Fix:_ write the queue to
+  IndexedDB keyed by board and `opId`, replay on load. The ops are already
+  idempotent, so replay is safe.
+- **`(board_id, ado_id)` is unique only in the applier.** The database does not
+  enforce it.
+  _Fix:_ migration `0012` adding a partial unique index
+  `WHERE ado_id IS NOT NULL AND deleted_at IS NULL`, once production data is
+  clean. Migrations are forward-only, so check the live import report first.
+- **Activity coalescing is client-side only.** The server does not coalesce: it keeps one change per
+  field per op, and the UI must merge runs of the same actor and row for display.
+  Anything reading `tl_change` directly sees the raw volume. _Fix:_ coalesce in the
+  `activity` endpoint if a second consumer appears.
+- **The critical path is date-anchored.** A gap between linked rows counts as slack
+  and unlinked rows are never critical, so it shows what the dates imply rather than
+  what the logic implies. A plain critical-path-method pass (durations and links
+  only, ignoring the placed dates) is the alternative, and the two answer different
+  questions. Offer it as a switch if a lead asks.
+- **XLSX export** is F2. **In-app import wizard** is F3. They are repeated here
+  because the first thing a user asks is whether they exist.
+- **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was
+  judged and left:
+  - a "Retry now" on the save pill (the queue retries on its own backoff);
+  - a bulk "add tag" in the selection bar (bulk set replaces tags today);
+  - screens for deleted items (trash) and for workspace settings beyond time zone,
+    DevOps base URL and budget groups;
+  - pruning people a board no longer references from the client's known-person set;
+  - moving focus sensibly when a permission downgrade removes the focused control;
+  - hovering a row highlights it in both panes (only the pane under the pointer today);
+  - "Change colour" on a group's row menu (the colour is set in the drawer);
+  - the DevOps column is empty until a cockpit reader opens the commercial panel;
+  - a person picker that hides the owner when choosing the co-owner;
+  - holding toasts while the item drawer is open (design §6.1).
+
+## Access guide
+
+- **Reshoot the access guide.** The screenshots behind `docs/access-guide/` show the role model from before page access (migration 0012), so the guide is out of date, and neither the screenshots nor the docx are committed. _Accept:_ `node docs/access-guide/capture-auth0.mjs <email>` then `npm run guide:build` produces a guide whose sign-up, passkey and awaiting-approval screens match the tenant today, and whose approval step names page access (None, View, Edit). _Files:_ `docs/access-guide/`.
