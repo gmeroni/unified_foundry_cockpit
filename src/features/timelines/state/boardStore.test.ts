@@ -334,18 +334,94 @@ describe('undo and redo', () => {
     await settle(h);
   });
 
-  it('undo of a field someone else changed conflicts, adopts theirs, keeps the stacks consistent', async () => {
+  it('two people: an undo of a field someone else changed is not sent, names them, drops what depends on it', async () => {
+    const h = await loadedStore(fixture());
+    state(h).updateField('a', 'name', 'Quay A'); // step 1: a.name
+    state(h).updateField('b', 'status', 'done'); // step 2: unrelated
+    state(h).updateField('a', 'name', 'Quay AA'); // step 3: a.name again
+    await settle(h);
+    expect(state(h).undoLabel).toBe('Rename \u201cQuay A\u201d');
+
+    // Bea renames the same row in her own tab; this tab polls it in.
+    h.server.onChanges = () => ({
+      rev: 5,
+      reset: false,
+      changes: [
+        {
+          ...remoteName('a', 'Quay remote', 5),
+          fields: { name: { from: 'Quay AA', to: 'Quay remote' } },
+        },
+      ],
+    });
+    await state(h).sync();
+    h.server.api.fetchRowActivity = async (_b, rowId) => {
+      expect(rowId).toBe('a');
+      return [
+        {
+          ...change({ entity: 'row', entityId: 'a', after: null }),
+          opId: h.server.posted[2].opId,
+          actorName: 'Me Myself',
+          fields: { name: { from: 'Quay A', to: 'Quay AA' } },
+        },
+        {
+          ...change({ entity: 'row', entityId: 'a', after: null }),
+          opId: 'remote-5',
+          actorName: 'Bea Remote',
+          fields: { name: { from: 'Quay AA', to: 'Quay remote' } },
+        },
+      ]; // newest first; this tab's own entry is skipped by opId
+    };
+    const posted = h.server.posted.length;
+
+    state(h).undo();
+    expect(h.server.posted).toHaveLength(posted); // nothing sent
+    expect(rowOf(h, 'a').name).toBe('Quay remote'); // theirs stands
+    await vi.waitFor(() =>
+      expect(h.events).toContainEqual({
+        kind: 'not-undone',
+        itemName: '\u201cQuay remote\u201d',
+        person: 'Bea Remote',
+        redo: false,
+      }),
+    );
+    // Step 1 (the same field) went with it; step 2 is still there.
+    expect(state(h).undoLabel).toBe('Change status of \u201cPier survey\u201d');
+    state(h).undo();
+    expect(rowOf(h, 'b').status).toBe('not-started');
+    expect(state(h).canUndo).toBe(false);
+    await settle(h);
+  });
+
+  it('another field of the same row does not block an undo', async () => {
     const h = await loadedStore(fixture());
     state(h).updateField('a', 'name', 'Quay A');
     await settle(h);
+    const cur = rowOf(h, 'a');
     h.server.onChanges = () => ({
       rev: 3,
       reset: false,
-      changes: [remoteName('a', 'Quay remote', 3)],
+      changes: [
+        change({
+          entity: 'row',
+          entityId: 'a',
+          rev: 3,
+          opId: 'remote-3',
+          after: { ...cur, pct: 80 },
+          fields: { pct: { from: 50, to: 80 } },
+        }),
+      ],
     });
     await state(h).sync();
-    expect(rowOf(h, 'a').name).toBe('Quay remote');
+    state(h).undo();
+    expect(rowOf(h, 'a').name).toBe('Quay wall');
+    expect(rowOf(h, 'a').pct).toBe(80);
+    await settle(h);
+  });
 
+  it('a change the server finds after our last poll says Not undone, never Use mine', async () => {
+    const h = await loadedStore(fixture());
+    state(h).updateField('a', 'name', 'Quay A');
+    await settle(h);
     h.server.onOps = () =>
       result({
         rev: 3,
@@ -355,11 +431,56 @@ describe('undo and redo', () => {
     expect(rowOf(h, 'a').name).toBe('Quay wall'); // optimistic
     await settle(h);
     expect(rowOf(h, 'a').name).toBe('Quay remote');
-    expect(h.events).toContainEqual(
-      expect.objectContaining({ kind: 'conflict', field: 'name', rowName: 'Quay wall' }),
+    expect(h.events.some((e) => e.kind === 'conflict')).toBe(false);
+    await vi.waitFor(() =>
+      expect(h.events).toContainEqual(
+        expect.objectContaining({ kind: 'not-undone', person: null, redo: false }),
+      ),
     );
     expect(state(h).canUndo).toBe(false);
     expect(state(h).canRedo).toBe(false);
+  });
+
+  it('labels the step, announces Undone with Redo and Redone with Undo', async () => {
+    const h = await loadedStore(fixture());
+    state(h).shiftDates(['a', 'b'], 1);
+    expect(state(h).undoLabel).toBe('Shift dates of 2 rows');
+    state(h).undo();
+    expect(state(h).redoLabel).toBe('Shift dates of 2 rows');
+    const undone = h.events.find((e) => e.kind === 'undone');
+    expect(undone).toMatchObject({ kind: 'undone', label: 'Shift dates of 2 rows' });
+    if (undone?.kind === 'undone') undone.redo();
+    expect(h.events).toContainEqual(
+      expect.objectContaining({ kind: 'redone', label: 'Shift dates of 2 rows' }),
+    );
+    expect(state(h).undoLabel).toBe('Shift dates of 2 rows');
+    await settle(h);
+  });
+
+  it('labels a bulk add tag', async () => {
+    const h = await loadedStore(fixture());
+    state(h).addTags(['a', 'b'], ['urgent']);
+    expect(state(h).undoLabel).toBe('Add tag to 2 rows');
+    state(h).undo();
+    expect(rowOf(h, 'a').tags).toEqual([]);
+    await settle(h);
+  });
+
+  it('a drop to view-only clears the history', async () => {
+    const h = await loadedStore(fixture());
+    state(h).updateField('a', 'name', 'Quay A');
+    state(h).undo();
+    state(h).updateField('b', 'name', 'Pier B');
+    await settle(h);
+    expect(state(h).canUndo).toBe(true);
+    h.server.access = { ...h.server.access, level: 'read' };
+    await state(h).refreshAccess();
+    expect(state(h).canUndo).toBe(false);
+    expect(state(h).canRedo).toBe(false);
+    expect(state(h).undoLabel).toBeNull();
+    h.server.access = { ...h.server.access, level: 'write' };
+    await state(h).refreshAccess();
+    expect(state(h).canUndo).toBe(false);
   });
 });
 
