@@ -331,6 +331,47 @@ describe('autosave', () => {
     expect(puts).toHaveBeenCalledTimes(1);
   });
 
+  it('saveNow with an autosave queued sends ONE write, not two', async () => {
+    const { p, store } = await load();
+    const puts = vi.fn(() => Promise.resolve(json(200, { revision: 1 })));
+    vi.stubGlobal('fetch', puts);
+    const kinds: string[] = [];
+    const off = p.onPersistenceEvent((e) => kinds.push(e.kind));
+    const stop = p.initAutosave(100);
+    store.useStore.getState().replaceAll({ ...store.useStore.getState().data });
+    p.saveNow();
+    await settle();
+    stop();
+    off();
+    expect(puts).toHaveBeenCalledTimes(1);
+    expect(kinds.filter((k) => k === 'save-started')).toHaveLength(1);
+    expect(kinds.filter((k) => k === 'save-settled')).toHaveLength(1);
+  });
+
+  it('an edit made while a saveNow is in flight is still saved afterwards', async () => {
+    const { p, store } = await load();
+    let release: () => void = () => {};
+    let calls = 0;
+    const puts = vi.fn(() => {
+      calls += 1;
+      if (calls > 1) return Promise.resolve(json(200, { revision: 2 }));
+      return new Promise<Response>((res) => {
+        release = () => res(json(200, { revision: 1 }));
+      });
+    });
+    vi.stubGlobal('fetch', puts);
+    const stop = p.initAutosave(100);
+    store.useStore.getState().replaceAll({ ...store.useStore.getState().data });
+    p.saveNow();
+    await vi.advanceTimersByTimeAsync(10);
+    store.useStore.getState().replaceAll({ ...store.useStore.getState().data });
+    await vi.advanceTimersByTimeAsync(200);
+    release();
+    await settle();
+    stop();
+    expect(puts).toHaveBeenCalledTimes(2);
+  });
+
   it('purges the old dataset mirror when autosave starts', async () => {
     const { p } = await load();
     localStorage.setItem(p.LS_KEY, 'old');

@@ -797,10 +797,23 @@ function failWithoutSending(message: string): void {
  * Goes through `queueSave` rather than calling `saveToServer` directly so a
  * retry cannot overtake a debounced write that is already in flight, and so it
  * produces the same event pair as any other save.
+ *
+ * A QUEUED AUTOSAVE IS CANCELLED, not left to fire behind this write. The
+ * debounce timer's snapshot is the store's current one, the very data written
+ * here, so letting it run sent the same plan twice under two revisions. The
+ * burst already emitted `save-started`, so it is not emitted again: this save
+ * carries the burst's one terminal `save-settled`. An edit made after this
+ * point notifies the subscriber, which arms a fresh debounce, so nothing newer
+ * than the snapshot taken here is dropped.
  */
 export function saveNow(): void {
   if (inScenarioDocument()) return;
-  emit({ kind: 'save-started' });
+  if (debounceTimer) {
+    clearTimeout(debounceTimer);
+    debounceTimer = null;
+  } else {
+    emit({ kind: 'save-started' });
+  }
   queueSave(useStore.getState().data);
 }
 
