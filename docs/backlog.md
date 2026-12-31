@@ -380,7 +380,7 @@ oracle:live` is byte-identical before and after a project is marked.
 
 Carried deliberately. Each is a real thing somebody should do, not a worry.
 
-- **No `--fill-*` tier in the app. HIGHEST-VALUE FOLLOW-UP.** `DESIGN.md` separates 4.5:1 text
+- ~~**No `--fill-*` tier in the app. HIGHEST-VALUE FOLLOW-UP.**~~ DONE (PR TBD): tier added and worn; heat ramp stays on the inks on purpose (see DESIGN.md). Original note: `DESIGN.md` separates 4.5:1 text
   inks from 3:1 non-text fills; the app draws bars, chart series and KPI rules in the ink
   tokens. Adding three tokens without rewiring them seeds three dead tokens, and rewiring
   crosses the heatmap, the roadmap bars and the KPI rules. The heatmap ramp cap is exactly the
@@ -475,10 +475,6 @@ building it.
   what the logic implies. A plain critical-path-method pass (durations and links
   only, ignoring the placed dates) is the alternative, and the two answer different
   questions. Offer it as a switch if a lead asks.
-- **The server's cycle check is stricter than the client's `canDepend`.** The server
-  counts loops that run through groups; the client does not. A link the picker
-  offers can therefore be refused on send. _Fix:_ move the
-  group-aware rule into the shared engine so the picker stops offering it.
 - **XLSX export** is F2. **In-app import wizard** is F3. They are repeated here
   because the first thing a user asks is whether they exist.
 - **Smaller gaps left in the v1 surfaces.** None blocks a planner's day; each was

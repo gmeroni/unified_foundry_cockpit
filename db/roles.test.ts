@@ -26,6 +26,7 @@ import {
   ensureAppUser,
   isRevoked,
   isRole,
+  keySpaceOf,
   listAppUsers,
   rankOf,
   readAppUser,
@@ -253,8 +254,9 @@ describe('the bootstrap admin', () => {
     // comment. If the bootstrap were applied on every sign-in, the demotion
     // below would be undone by the next request the boss made -- silently, and
     // only on the deployment where the variable happens to be set.
+    const boss = await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
+    expect(boss.role).toBe('admin');
     await admin('auth0|other');
-    await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
     const demoted = await setAppUserRole(db, 'auth0|boss', 'viewer', 'auth0|other');
     expect(demoted.ok).toBe(true);
 
@@ -263,12 +265,41 @@ describe('the bootstrap admin', () => {
   });
 
   it('CANNOT un-revoke the bootstrap identity', async () => {
-    await admin('auth0|other');
     await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
+    await admin('auth0|other');
     await setAppUserRevoked(db, 'auth0|boss', true, 'auth0|other');
 
     const again = await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
     expect(again.revokedAt).not.toBeNull();
+  });
+
+  it('does NOT re-create a deleted bootstrap admin as an admin', async () => {
+    // Deleting the Auth0 user does not end the app's own session cookie, so
+    // the deleted person's next request runs the INSERT branch again. Once the
+    // key space has an admin, the bootstrap has done its job.
+    await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
+    await admin('auth0|other');
+    expect((await deleteAppUser(db, 'auth0|boss')).ok).toBe(true);
+
+    const again = await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
+    expect(again.role).toBe('pending');
+  });
+
+  it('does not bootstrap while only a REVOKED admin exists', async () => {
+    await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
+    await admin('auth0|other');
+    await setAppUserRevoked(db, 'auth0|other', true, 'auth0|boss');
+    await db.query(`DELETE FROM app_user WHERE sub = 'auth0|boss'`);
+
+    const again = await ensureAppUser(db, 'auth0|boss', null, { bootstrapSub: 'auth0|boss' });
+    expect(again.role).toBe('pending');
+  });
+
+  it("bootstraps a preview tenant's first admin whatever production holds", async () => {
+    await admin('auth0|prod-admin');
+    const key = 'dev-x.eu.auth0.com|auth0|first';
+    const first = await ensureAppUser(db, key, null, { bootstrapSub: key });
+    expect(first.role).toBe('admin');
   });
 
   it('reads the environment, and treats blank and whitespace as unset', () => {
@@ -571,5 +602,60 @@ describe('listAppUsers', () => {
         `ALTER TABLE app_user ADD CONSTRAINT app_user_role_check CHECK (role IN ('admin', 'editor', 'viewer', 'pending'))`,
       );
     }
+  });
+});
+
+describe('key spaces: production and preview tenants share the table', () => {
+  const PREVIEW = 'dev-x.eu.auth0.com|auth0|pre';
+  const CASES: ReadonlyArray<readonly [string, string]> = [
+    ['auth0|abc', ''],
+    ['google-oauth2|123', ''],
+    ['samlp|corp|someone', ''],
+    ['dev-x.eu.auth0.com|auth0|abc', 'dev-x.eu.auth0.com'],
+    ['dev-x.eu.auth0.com|samlp|corp|x', 'dev-x.eu.auth0.com'],
+    ['nobar', ''],
+    ['a.b', 'a.b'],
+  ];
+
+  it('keySpaceOf agrees with the SQL rule on every case', async () => {
+    for (const [key, space] of CASES) {
+      expect(keySpaceOf(key), key).toBe(space);
+      await db.query('DELETE FROM app_user');
+      await ensureAppUser(db, key, null, { bootstrapSub: key });
+      expect(await countAdmins(db, space), key).toBe(1);
+      expect(await countAdmins(db, space === '' ? 'other.host' : ''), key).toBe(0);
+    }
+  });
+
+  it("a preview tenant's admin does not keep production's last admin removable", async () => {
+    await admin('auth0|prod');
+    await admin(PREVIEW);
+    expect(await countAdmins(db)).toBe(2);
+
+    expect(await setAppUserRole(db, 'auth0|prod', 'pending', PREVIEW)).toEqual({
+      ok: false,
+      reason: 'last-admin',
+    });
+    expect(await setAppUserRevoked(db, 'auth0|prod', true, PREVIEW)).toEqual({
+      ok: false,
+      reason: 'last-admin',
+    });
+    expect(await deleteAppUser(db, 'auth0|prod')).toEqual({ ok: false, reason: 'last-admin' });
+  });
+
+  it("and production's admin does not keep a preview tenant's last admin removable", async () => {
+    await admin('auth0|prod');
+    await admin(PREVIEW);
+    expect(await setAppUserRole(db, PREVIEW, 'pending', 'auth0|prod')).toEqual({
+      ok: false,
+      reason: 'last-admin',
+    });
+  });
+
+  it('a second admin in the SAME key space still permits the change', async () => {
+    await admin('auth0|prod');
+    await admin('auth0|prod2');
+    await admin(PREVIEW);
+    expect((await setAppUserRole(db, 'auth0|prod', 'pending', 'auth0|prod2')).ok).toBe(true);
   });
 });

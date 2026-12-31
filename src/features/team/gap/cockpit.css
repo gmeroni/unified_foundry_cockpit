@@ -190,7 +190,7 @@
   background: var(--c-deficit-on-brand);
 }
 .rail .meter.meter--surplus > .meter__seg {
-  background: var(--c-surplus);
+  background: var(--fill-surplus-on-brand);
 }
 
 .rank {
