@@ -12,6 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { AppShell } from './AppShell';
+import { ToastProvider } from './ui';
 import { SelectedQuarterProvider } from '@/state/quarter';
 
 // The path is mutable so a test can prove the bar does not depend on it.
@@ -60,12 +61,16 @@ function renderShell({
   if (planningLevel !== 'none')
     pages['project_planning'] = planningLevel === 'write' ? 'edit' : 'view';
   if (planningLevel === 'write') pages['planning_settings'] = 'edit';
+  // ToastProvider: the shell's Undo/Redo announces through toasts, and the app
+  // always mounts the shell inside one (app/app-tree.tsx).
   return render(
-    <SelectedQuarterProvider>
-      <AppShell pages={pages as PageGrants} isAdmin={isAdmin}>
-        <p>content</p>
-      </AppShell>
-    </SelectedQuarterProvider>,
+    <ToastProvider>
+      <SelectedQuarterProvider>
+        <AppShell pages={pages as PageGrants} isAdmin={isAdmin}>
+          <p>content</p>
+        </AppShell>
+      </SelectedQuarterProvider>
+    </ToastProvider>,
   );
 }
 

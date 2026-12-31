@@ -264,7 +264,7 @@ describe('the headline', () => {
     });
     expect(model.repeatSkillCount).toBe(2);
     expect(model.lede).toContain('two roles are short in consecutive months');
-    expect(model.lede).toContain('one hire each, not four gaps');
+    expect(model.lede).toContain('two standing gaps, not four separate ones');
   });
 
   it('counts repeats across the WHOLE quarter, not into the focus month', () => {

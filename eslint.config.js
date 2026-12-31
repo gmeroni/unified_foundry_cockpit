@@ -211,6 +211,7 @@ export default tseslint.config(
       'src/importers/privacy.ts',
       'src/state/pageOwnership.ts',
       'src/state/slices/shared.ts',
+      'src/features/scenarios/engine/plan.ts',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

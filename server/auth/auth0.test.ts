@@ -383,14 +383,15 @@ describe('the client this app builds', () => {
   it('cannot check two options, and here is what covers them instead', () => {
     // `beforeSessionSaved` AND `enableAccessTokenEndpoint` ARE NOT
     // INTROSPECTABLE. Measured, not assumed: the constructed client's own
-    // property names are exactly `routes`, `transactionStore`, `sessionStore`
-    // and `provider`. Neither option appears on any of them -- the SDK closes
+    // property names are exactly `middleware`, `routes`, `transactionStore`,
+    // `sessionStore` and `provider` (`middleware` arrived with @auth0/nextjs-auth0 4.35). Neither option appears on any of them -- the SDK closes
     // over both -- so there is no cast that reaches them and no assertion this
     // file can make. Saying so is the point; a test that asserted
     // `undefined === undefined` would look like coverage and be worse than
     // nothing.
     const client = auth0ClientFor(config) as unknown as Record<string, unknown>;
     expect(Object.getOwnPropertyNames(client).sort()).toEqual([
+      'middleware',
       'provider',
       'routes',
       'sessionStore',

@@ -509,12 +509,7 @@ export interface EstimateQuotation {
  * descoped    out of the quote: takes no burn
  */
 export type EstimateStatus =
-  | 'used up'
-  | 'in use'
-  | 'not started'
-  | 'over'
-  | 'no Estimate'
-  | 'descoped';
+  'used up' | 'in use' | 'not started' | 'over' | 'no Estimate' | 'descoped';
 
 /** The burn drawn from one quotation. */
 export interface EstimateBurn {

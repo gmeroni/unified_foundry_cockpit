@@ -419,6 +419,8 @@ function planBoard(
   });
 
   const seenLegacy = new Set<string>();
+  /** ADO id -> the row tag that kept it: one live row per work item (migration 0019). */
+  const seenAdo = new Map<number, string>();
   tasks.forEach((t, ti) => {
     const rowTag = `${where} row ${ti + 1}`;
     const rawLevel =
@@ -565,8 +567,18 @@ function planBoard(
     if (rowAdo !== null) {
       if (rowAdo.id !== undefined && rowAdo.id !== null && rowAdo.id !== '') {
         const id = Number(rowAdo.id);
-        if (Number.isInteger(id) && id > 0) row.adoId = id;
-        else warn(ctx, 'ado-id-invalid', `${rowTag}: ADO id is not a positive integer; dropped.`);
+        if (!Number.isInteger(id) || id <= 0) {
+          warn(ctx, 'ado-id-invalid', `${rowTag}: ADO id is not a positive integer; dropped.`);
+        } else if (seenAdo.has(id)) {
+          warn(
+            ctx,
+            'ado-id-duplicate',
+            `${rowTag}: ADO ${id} is already on ${seenAdo.get(id)}; the link was dropped here.`,
+          );
+        } else {
+          seenAdo.set(id, rowTag);
+          row.adoId = id;
+        }
       }
       if (typeof rowAdo.snap === 'string') row.adoSnapshot = rowAdo.snap;
     }

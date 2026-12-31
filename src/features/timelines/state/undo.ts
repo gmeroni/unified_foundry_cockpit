@@ -4,14 +4,22 @@
 //
 // INVERSES, NOT SNAPSHOTS. A snapshot stack would restore the board as it was and
 // so erase everything a colleague did since; an inverse op touches only what the
-// original touched. That is why a remote change never clears either stack, and
-// why an undo of a field someone else has since changed is a plain server
-// conflict (current is neither `from` nor `to`): the person gets the conflict
-// toast, adopts the server's value, and the stacks stay consistent because the
-// failed op is pruned from its step by prune().
+// original touched. That is why a remote change never clears either stack. An
+// undo of something someone else has since changed is not sent at all
+// (undoCheck.ts, before sending); if their change lands after this tab's last
+// poll, the server conflicts it (current is neither `from` nor `to`), the
+// store says "Not undone", and the stacks stay consistent because the failed
+// op is pruned from its step by prune().
 //
 // A NEW EDIT CLEARS REDO, an undo or redo does not: redo is the undo of an undo.
-// The cap is 200 steps, past the plan's 100.
+// The cap is 100 steps (docs/design/2026-12-undo-redo-timelines.md).
+//
+// A STEP KNOWS WHAT IT IS AND WHAT IT LEFT. `label` names it for the toolbar and
+// the toast; `after` is the after image undoCheck.ts compares before an inverse
+// that deletes is sent. When a step cannot be undone without clobbering someone,
+// dropBlocked() forgets it and every step behind it whose keys overlap it,
+// transitively: undoing those would land on a board the skipped step no longer
+// explains.
 //
 // STEPS CAN SPAN BATCHES. The server takes 500 ops a batch; a step bigger than
 // that is sent as several, `opIds` in order, and stays ONE step for the user. An
@@ -19,10 +27,13 @@
 // index in the chunk, which is what prune() unpicks.
 
 import type { TlBoardOp } from '@/domain/timelines';
-import { flattenInverses } from './apply';
+import { flattenInverses, pendingKeys } from './apply';
+import type { AfterImage } from './undoCheck';
 
 export const BATCH_LIMIT = 500;
-export const HISTORY_LIMIT = 200;
+export const HISTORY_LIMIT = 100;
+
+const NO_IMAGE: AfterImage = { rows: new Map(), deps: new Map() };
 
 export interface HistoryStep {
   /** The opId of each chunk the step was sent as. */
@@ -32,6 +43,36 @@ export interface HistoryStep {
   inverses: TlBoardOp[][];
   /** Indexes into `ops` the server refused; they are skipped, never renumbered away. */
   dropped?: ReadonlySet<number>;
+  /** What the step did, for "Undo …" and "Undone: …"; the undo of a step keeps its label. */
+  label?: string;
+  /** The state the step left, for the inverse's deletes (undoCheck.ts). */
+  after?: AfterImage;
+}
+
+export const afterOf = (step: HistoryStep): AfterImage => step.after ?? NO_IMAGE;
+
+/** The keys a step's ops write (apply.ts pendingKeys). */
+export const keysOf = (step: HistoryStep): Set<string> => pendingKeys(step.ops);
+
+const splitKey = (k: string): [string, string] => {
+  const i = k.lastIndexOf(':');
+  return [k.slice(0, i), k.slice(i + 1)];
+};
+
+/** `row:X:name` overlaps `row:X:name` and `row:X:$`; `$` is the whole entity. */
+export function keysOverlap(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  const ents = new Set<string>();
+  const whole = new Set<string>();
+  for (const k of a) {
+    const [ent, f] = splitKey(k);
+    ents.add(ent);
+    if (f === '$') whole.add(ent);
+  }
+  for (const k of b) {
+    const [ent, f] = splitKey(k);
+    if (a.has(k) || whole.has(ent) || (f === '$' && ents.has(ent))) return true;
+  }
+  return false;
 }
 
 /** The ops that undo a step, ready to be built and sent. */
@@ -60,8 +101,17 @@ export interface History {
   takeRedo(): HistoryStep | null;
   /** Forgets the ops of a step that the server conflicted or rejected. */
   prune(opId: string, failedIndexes: ReadonlySet<number>): void;
+  /**
+   * After a blocked step was taken from `stack`: forgets every step left on it
+   * whose keys overlap `keys`, nearest first, adding each dropped step's keys as
+   * it goes. Returns how many it dropped.
+   */
+  dropBlocked(stack: 'undo' | 'redo', keys: ReadonlySet<string>): number;
   canUndo(): boolean;
   canRedo(): boolean;
+  /** The label of the step an undo / a redo would take now. */
+  undoLabel(): string | null;
+  redoLabel(): string | null;
   clear(): void;
 }
 
@@ -111,8 +161,27 @@ export function createHistory(limit = HISTORY_LIMIT): History {
       undo = pruneStack(undo, opId, failed);
       redo = pruneStack(redo, opId, failed);
     },
+    dropBlocked(which, keys) {
+      const stack = which === 'undo' ? undo : redo;
+      const seen = new Set(keys);
+      const keep: HistoryStep[] = [];
+      let dropped = 0;
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        const k = keysOf(stack[i]);
+        if (keysOverlap(seen, k)) {
+          for (const x of k) seen.add(x);
+          dropped += 1;
+        } else keep.push(stack[i]);
+      }
+      keep.reverse();
+      if (which === 'undo') undo = keep;
+      else redo = keep;
+      return dropped;
+    },
     canUndo: () => undo.length > 0,
     canRedo: () => redo.length > 0,
+    undoLabel: () => undo.at(-1)?.label ?? null,
+    redoLabel: () => redo.at(-1)?.label ?? null,
     clear() {
       undo = [];
       redo = [];

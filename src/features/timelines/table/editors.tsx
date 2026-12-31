@@ -521,6 +521,7 @@ export function CellEditor(props: EditorProps) {
           value={row[f]}
           label={col === 'owner' ? 'Owner' : 'Co-owner'}
           defaultOpen
+          exclude={col === 'coOwner' ? row.ownerId : null}
           onClosed={() => onDone('cancel')}
           onChange={(id) => {
             if (id !== row[f]) ctx.commit(row.id, col, f, id);

@@ -68,6 +68,11 @@ export interface QueueConfig<B extends QueueItem> {
 
 export interface OpQueue<B extends QueueItem> {
   enqueue(batch: B): void;
+  /**
+   * Puts batches at the head of the queue WITHOUT sending: a board restores
+   * what a closed tab left behind before it has loaded, and sends on resume().
+   */
+  restore(batches: readonly B[]): void;
   /** Unresolved batches, oldest first (the first may be in flight). */
   snapshot(): B[];
   pending(): number;
@@ -182,6 +187,12 @@ export function createOpQueue<B extends QueueItem>(cfg: QueueConfig<B>): OpQueue
       items.push(batch);
       emit();
       void pump();
+    },
+    restore(batches) {
+      if (batches.length === 0) return;
+      const head = inFlight ? items.slice(0, 1) : [];
+      items = [...head, ...batches, ...items.slice(head.length)];
+      emit();
     },
     snapshot: () => [...items],
     pending: () => items.length,

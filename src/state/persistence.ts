@@ -30,6 +30,7 @@
 import type { AppState } from '@/domain/types';
 import { migrate } from './migrations';
 import { useStore } from './store';
+import { clearHistory, withoutHistory } from './history';
 import { onWriteRefused, withoutScope } from './writeScope';
 
 export const LS_KEY = 'ufrm:autosave';
@@ -280,6 +281,11 @@ export type PersistenceEvent =
        * data."
        */
       discarded: boolean;
+      /**
+       * How many undo steps the adoption dropped (src/state/history.ts), when
+       * there were any. Absent when the history was already empty.
+       */
+      historyCleared?: number;
     };
 
 type Listener = (event: PersistenceEvent) => void;
@@ -396,11 +402,22 @@ async function adoptServerState(
   applyingRemote = true;
   try {
     // The server's own snapshot: not an edit, so not measured against the scope.
-    withoutScope(() => useStore.getState().replaceAll(result.data));
+    withoutHistory(() => withoutScope(() => useStore.getState().replaceAll(result.data)));
   } finally {
     applyingRemote = false;
   }
-  if (announce) emit({ kind: 'adopted-remote', reason, discarded });
+  // EVERY UNDO STEP IS NOW A STATE THE SERVER DOES NOT HOLD. Undoing to one
+  // would write this tab's old snapshot over the change just adopted, which is
+  // someone else's work (src/state/history.ts).
+  const historyCleared = clearHistory('remote');
+  if (announce) {
+    emit({
+      kind: 'adopted-remote',
+      reason,
+      discarded,
+      ...(historyCleared > 0 ? { historyCleared } : {}),
+    });
+  }
   return true;
 }
 
@@ -550,7 +567,8 @@ export async function saveToServer(data: AppState, serialized?: string): Promise
 export function adoptBootSnapshot(boot: LoadedSnapshot): void {
   revision = boot.revision;
   if (boot.status === 'data') {
-    withoutScope(() => useStore.getState().replaceAll(boot.data));
+    withoutHistory(() => withoutScope(() => useStore.getState().replaceAll(boot.data)));
+    clearHistory('boot');
   } else {
     // Reachable and empty — db/seed.sql was missing when the store bootstrapped.
     // The browser's own seed becomes the first snapshot, as it always has; the
@@ -567,8 +585,7 @@ export function adoptBootSnapshot(boot: LoadedSnapshot): void {
  * heard of them.
  */
 export type LoadedSnapshot =
-  | { status: 'data'; data: AppState; revision: number }
-  | { status: 'empty'; revision: number };
+  { status: 'data'; data: AppState; revision: number } | { status: 'empty'; revision: number };
 
 let needsInitialSnapshot = false;
 

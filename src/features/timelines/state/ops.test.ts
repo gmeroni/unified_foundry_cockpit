@@ -6,6 +6,7 @@ import type { TlBoardOp, TlRow } from '@/domain/timelines';
 import { buildTree } from '@/features/timelines/engine';
 import {
   buildAddDependency,
+  buildAddTags,
   buildAddRow,
   buildBulkSet,
   buildDeleteRows,
@@ -532,5 +533,25 @@ describe('dependencies', () => {
 describe('tree sanity for the fixtures', () => {
   it('builds', () => {
     expect(buildTree(board()).order.map((r) => r.id)).toEqual(['g', 'a', 'b']);
+  });
+});
+
+describe('addTags (selection bar, Add tag)', () => {
+  it('appends to each row, keeping its own tags and skipping ones it has', () => {
+    const rows = [
+      row({ id: 'g', level: 1, num: 1, position: 1000 }),
+      leaf('a', 'g', 0, 2, { num: 2, position: 1000, tags: ['design'] }),
+      leaf('b', 'g', 3, 4, { num: 3, position: 2000, tags: ['Review', 'ops'] }),
+    ];
+    const b = ok(buildAddTags(ctxFor(rows), ['a', 'b'], [' review ', 'ops', '']));
+    expect(rowOf(b, 'a').tags).toEqual(['design', 'review', 'ops']);
+    expect(rowOf(b, 'b').tags).toEqual(['Review', 'ops']);
+    expect(updates(b).map((u) => u.id)).toEqual(['a']);
+  });
+
+  it('refuses nothing to add or no rows', () => {
+    const c = ctxFor(board());
+    expect(reason(buildAddTags(c, ['a'], [' ', '']))).toBe('Type a tag to add.');
+    expect(reason(buildAddTags(c, [], ['x']))).toBe('Select at least one row.');
   });
 });

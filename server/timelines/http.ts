@@ -67,8 +67,7 @@ export const NOT_FOUND_BOARD = (): Response =>
   });
 
 export type Gate =
-  | { ok: true; level: ModuleLevel; grants: PageGrants }
-  | { ok: false; response: Response };
+  { ok: true; level: ModuleLevel; grants: PageGrants } | { ok: false; response: Response };
 
 /**
  * The Timelines level a set of page grants amounts to: Project Planning view is
@@ -93,12 +92,7 @@ export function planningLevelOf(grants: PageGrants): ModuleLevel {
  *                        a board from a quotation reads the estimates.
  */
 export type TimelinesNeed =
-  | 'read'
-  | 'write'
-  | 'settings'
-  | 'workspace-read'
-  | 'commercial'
-  | 'quotations';
+  'read' | 'write' | 'settings' | 'workspace-read' | 'commercial' | 'quotations';
 
 function meets(grants: PageGrants, need: TimelinesNeed): boolean {
   const view = pageAtLeast(grants.project_planning, 'view');

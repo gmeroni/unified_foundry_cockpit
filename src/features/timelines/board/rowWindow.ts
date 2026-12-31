@@ -89,8 +89,7 @@ export function union(a: RowWindow, b: RowWindow): RowWindow {
 }
 
 export type PlanItem =
-  | { kind: 'entry'; index: number }
-  | { kind: 'gap'; key: string; height: number };
+  { kind: 'entry'; index: number } | { kind: 'gap'; key: string; height: number };
 
 /**
  * What a pane renders, in order: entries, with a gap wherever a run is skipped.
