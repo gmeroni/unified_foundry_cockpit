@@ -104,7 +104,10 @@
 
 .cap-skills-card {
   padding: 0;
-  overflow: hidden;
+  /* Scrolls, not clips: at 320px the table is wider than the card (1.4.10). */
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
 }
 
 .cap-skills {
@@ -339,7 +342,8 @@
 .capacity__add-input {
   flex: 1 1 220px;
   min-width: min(180px, 100%);
-  border: 1px solid var(--c-border);
+  /* 1.4.11: the boundary is --c-border-strong (3:1), not the row rule. */
+  border: 1px solid var(--c-border-strong);
   border-radius: var(--r-input);
   background: var(--c-surface);
   color: var(--c-text);
@@ -352,7 +356,7 @@
 }
 
 .capacity__add-input:hover {
-  border-color: var(--c-border-strong);
+  border-color: var(--c-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -559,6 +563,8 @@
 }
 
 .capacity-grid__remove {
+  min-width: 24px; /* 2.5.8 */
+  min-height: 24px;
   flex: none;
   padding: var(--sp-1);
   /* Hidden until the row is hovered or something in it is focused, so a dense

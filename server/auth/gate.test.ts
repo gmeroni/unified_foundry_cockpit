@@ -808,7 +808,7 @@ describe('the security headers', () => {
     expect(response.headers.get('content-security-policy')).not.toContain('trusted-types');
   });
 
-  it('refuse a cross-site write to the API and let everything else through to the auth check', async () => {
+  it('refuse a cross-site or same-site write to the API and let everything else through to the auth check', async () => {
     const send = (method: string, site?: string, path = '/api/state') =>
       gate(request(path, { method, headers: site ? { 'sec-fetch-site': site } : {} }), {
         env: FIXTURE_AUTH0_ENV,
@@ -816,11 +816,17 @@ describe('the security headers', () => {
       });
     expect((await send('PUT', 'cross-site')).status).toBe(403);
     expect((await send('POST', 'cross-site', '/api/csp-report')).status).toBe(403);
-    // Not a cross-site write: reaches the session check, which answers 401 unsigned.
-    for (const site of ['same-origin', 'same-site', 'none', undefined]) {
+    // A sibling subdomain is same-site on a custom domain; the app never is.
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect((await send(method, 'same-site')).status, method).toBe(403);
+    }
+    expect((await send('PATCH', 'SAME-SITE', '/api/admin/users')).status).toBe(403);
+    // Not a write from another origin: reaches the session check, which answers 401 unsigned.
+    for (const site of ['same-origin', 'none', undefined]) {
       expect((await send('PUT', site)).status).toBe(401);
     }
     expect((await send('GET', 'cross-site')).status).toBe(401);
+    expect((await send('GET', 'same-site')).status).toBe(401);
   });
 
   it('keep the URL out of the referer sent to the Auth0 tenant', async () => {
@@ -868,6 +874,8 @@ describe('the content security policy', () => {
     expect(csp).toContain("base-uri 'none'");
     expect(csp).toContain("'strict-dynamic' 'report-sample'");
     expect(csp).toContain('report-to csp-endpoint');
+    // For browsers without `report-to`; the route accepts their content type.
+    expect(csp).toContain('report-uri /api/csp-report');
     expect(csp).toContain('upgrade-insecure-requests');
     expect(csp).not.toContain("'unsafe-eval'");
     expect(csp).not.toContain("style-src 'self' 'unsafe-inline'");
@@ -1001,6 +1009,33 @@ describe('safeReturnTo', () => {
 
   it('falls back to / for empty, null and undefined', () => {
     for (const raw of ['', null, undefined]) expect(safeReturnTo(raw)).toBe('/');
+  });
+});
+
+describe('gate, /auth/login with a returnTo', () => {
+  const env = { env: FIXTURE_AUTH0_ENV, isDev: false } as const;
+
+  it('sends a returnTo that is not a safe app path to /sign-in, without starting a login', async () => {
+    for (const returnTo of [
+      '/auth/login',
+      '/auth/logout',
+      '/sign-in',
+      'https://evil.example/',
+      '//evil.example',
+      '/\\evil',
+    ]) {
+      const response = await gate(
+        request(`/auth/login?returnTo=${encodeURIComponent(returnTo)}`, {
+          headers: { 'sec-fetch-site': 'same-origin' },
+        }),
+        env,
+      );
+      expect(response.status, returnTo).toBe(303);
+      const location = new URL(response.headers.get('location') ?? '');
+      expect(location.origin, returnTo).toBe(ORIGIN);
+      expect(location.pathname, returnTo).toBe('/sign-in');
+      expect(response.headers.get('set-cookie'), returnTo).toBeNull();
+    }
   });
 });
 
