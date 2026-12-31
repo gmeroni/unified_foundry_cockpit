@@ -207,7 +207,7 @@ export default tseslint.config(
   // alias at runtime. Type-only imports are erased, so they may use it.
   {
     files: [
-      'src/domain/{generated,monitor,pages,personEmail,sowFields,timelines,projectNames}.ts',
+      'src/domain/{generated,monitor,pages,personEmail,sowFields,timelines,timelinesLinks,timelinesLinks.cases,projectNames}.ts',
       'src/importers/privacy.ts',
       'src/state/pageOwnership.ts',
       'src/state/slices/shared.ts',

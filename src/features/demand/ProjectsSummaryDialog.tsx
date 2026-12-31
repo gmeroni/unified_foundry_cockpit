@@ -18,6 +18,8 @@ import { lensBreakdown, type AmountLens } from '@/derive/estimateSplit';
 // export CLICK (see onClick below), not with the Demand view.
 import type { SummaryProjectRow, SummarySourceRow } from './projectsSummaryImage';
 import { FUND_MOD } from '@/domain/funding';
+import { summaryCsvRows, summaryTotals } from './summaryCsv';
+import { csvFilename, downloadCsv } from '@/lib/exportCsv';
 import { fundingShares, projectEstimateSplit, reducesNetPipeline, woLabel } from '@/derive/project';
 
 const lensToValue = (lens: AmountLens): string =>
@@ -117,9 +119,7 @@ export function ProjectsSummaryDialog({
     return [...byLabel.values()].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
   }, [rows]);
 
-  const net = useMemo(() => rows.reduce((s, r) => s + r.uncontracted, 0), [rows]);
-  const earlier = useMemo(() => rows.reduce((s, r) => s + r.earlier, 0), [rows]);
-  const current = net - earlier;
+  const { net, earlier, current } = useMemo(() => summaryTotals(rows), [rows]);
   const hasCredit = rows.some((r) => r.type === 'credit');
 
   const lensLabel =
@@ -169,6 +169,19 @@ export function ProjectsSummaryDialog({
         <>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Close
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={rows.length === 0}
+            onClick={() =>
+              downloadCsv(
+                csvFilename('Quotations summary', selectedQuarter),
+                summaryCsvRows(rows, lensLabel, selectedQuarter),
+              )
+            }
+          >
+            <DownloadIcon /> Download CSV
           </Button>
           <Button
             size="sm"

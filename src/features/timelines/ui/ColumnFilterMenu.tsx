@@ -75,8 +75,7 @@ export function ColumnFilterMenu({
             placeholder="Search values…"
             autoComplete="off"
             spellCheck={false}
-            // eslint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus
+            data-autofocus=""
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
@@ -88,8 +87,7 @@ export function ColumnFilterMenu({
           role="checkbox"
           aria-checked={allState}
           className="tl-picker__opt tl-picker__opt--check focus-ring-inset"
-          // eslint-disable-next-line jsx-a11y/no-autofocus
-          autoFocus={values.length <= 8}
+          data-autofocus={values.length <= 8 ? '' : undefined}
           onClick={() => onChange([])}
         >
           <Box state={allState} />
