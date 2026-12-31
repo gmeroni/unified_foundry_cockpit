@@ -86,7 +86,7 @@ export function CopyRosterControl({
         ariaLabel="Copy roster from quarter"
       />
       <Button
-        variant={placement === 'empty' ? 'primary' : 'subtle'}
+        variant={placement === 'empty' ? 'primary' : 'secondary'}
         onClick={handleCopy}
         disabled={!source}
       >

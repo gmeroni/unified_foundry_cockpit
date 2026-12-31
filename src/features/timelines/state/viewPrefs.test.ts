@@ -67,6 +67,7 @@ describe('defaults', () => {
       portfolioColumnOrder: [],
       lastColumns: null,
       timeMachineExpanded: false,
+      portfolioScale: null,
     });
   });
 
@@ -210,6 +211,7 @@ describe('storage', () => {
       portfolioColumnOrder: [],
       lastColumns: null,
       timeMachineExpanded: false,
+      portfolioScale: null,
     });
     saveUserPrefs(s, 'u1', {
       dateFormat: 'iso',
@@ -219,8 +221,21 @@ describe('storage', () => {
       portfolioColumnOrder: [],
       lastColumns: null,
       timeMachineExpanded: false,
+      portfolioScale: null,
     });
     expect(loadUserPrefs(s, 'u1').dateFormat).toBe('iso');
+  });
+
+  it('keeps a known Portfolio scale and clamps its zoom; anything else is Fit (null)', () => {
+    const read = (v: unknown) =>
+      loadUserPrefs(storage({ [userPrefsKey('u1')]: JSON.stringify({ portfolioScale: v }) }), 'u1')
+        .portfolioScale;
+    expect(defaultUserPrefs().portfolioScale).toBeNull();
+    expect(read({ scale: 'month', zoom: 1.4 })).toEqual({ scale: 'month', zoom: 1.4 });
+    expect(read({ scale: 'week', zoom: 40 })).toEqual({ scale: 'week', zoom: 8 });
+    expect(read({ scale: 'fortnight', zoom: 1 })).toBeNull();
+    expect(read({ scale: 'week' })).toBeNull();
+    expect(read('week')).toBeNull();
   });
 
   describe('portfolioMode (RQ-0019)', () => {

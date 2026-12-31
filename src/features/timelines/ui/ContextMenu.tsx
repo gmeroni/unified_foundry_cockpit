@@ -106,8 +106,7 @@ export function ContextMenu({ anchor, items, label, onClose }: ContextMenuProps)
               role="menuitem"
               aria-disabled={it.disabled ? true : undefined}
               tabIndex={i === active ? 0 : -1}
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus={i === 0}
+              data-autofocus={i === 0 ? '' : undefined}
               className={'tl-menu__item focus-ring-inset' + (it.danger ? ' is-danger' : '')}
               onClick={() => {
                 if (it.disabled) return;
