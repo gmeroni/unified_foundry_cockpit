@@ -217,8 +217,7 @@ function MenuRows({ choices, onChoose }: { choices: Choice[]; onChoose(c: Choice
             aria-checked={c.checked}
             tabIndex={i === active ? 0 : -1}
             className="tl-menu__item focus-ring-inset"
-            // eslint-disable-next-line jsx-a11y/no-autofocus
-            autoFocus={i === initial}
+            data-autofocus={i === initial ? '' : undefined}
             onClick={() => onChoose(c)}
           >
             <span className={`tl-bar tl-bar--${c.status} tl-menu__swatch`} aria-hidden="true" />
