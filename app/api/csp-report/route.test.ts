@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NextRequest } from 'next/server';
-import { MAX_REPORT_BYTES, POST } from './route.ts';
+import { POST } from './route.ts';
+import { MAX_REPORT_BYTES } from './summarise.ts';
 
 function post(body: string, type: string): NextRequest {
   return new Request('http://localhost/api/csp-report', {
@@ -77,6 +78,13 @@ describe('POST /api/csp-report', () => {
   it('exports no handler for GET', async () => {
     const mod = (await import('./route.ts')) as Record<string, unknown>;
     expect(mod['GET']).toBeUndefined();
+  });
+
+  it('exports only what a route file may, so next build type-checks it', async () => {
+    // Next's route-type check refuses any other export of route.ts; helpers
+    // live in ./summarise.ts.
+    const mod = (await import('./route.ts')) as Record<string, unknown>;
+    expect(Object.keys(mod).sort()).toEqual(['POST']);
   });
 
   it('drops malformed JSON without erroring', async () => {

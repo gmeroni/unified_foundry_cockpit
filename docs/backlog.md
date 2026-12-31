@@ -344,6 +344,13 @@ oracle:live` is byte-identical before and after a project is marked.
   assertion, or a periodic integrity check, that fails when a table a migration
   populated has been emptied. _Files:_ `db/store.ts`, `db/pg.ts` (which is where the migration runner lives).
 
+  _Done 2026-12-31:_ `db/integrity.ts` states one invariant per populating
+  migration (0003 roster, 0009 `delivery_config`, 0011 `tl_workspace`), checked
+  when the store opens and after every committed snapshot write; a broken one
+  logs an `[integrity]` error line. It reports and does not repair or refuse.
+  _Residual:_ nothing alerts on that line; a log drain or alert rule is the
+  platform half.
+
 ## Surfaced by the Roadmap view (2026-09-24)
 
 - **The four-state legend now has a visible consumer, and still no field.** The
