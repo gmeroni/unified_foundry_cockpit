@@ -150,15 +150,15 @@ export function Team() {
           value={view}
           onChange={(v) => setView(parseTeamView(v))}
         />
-      </div>
-
-      {view === 'gap' ? (
-        <>
+        {view === 'gap' && (
           <ViewActions printScale={60}>
             <PrintButton view="Capacity gap" quarter={cockpit.quarterKey} />
           </ViewActions>
-          <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
-        </>
+        )}
+      </div>
+
+      {view === 'gap' ? (
+        <CockpitGapBody model={cockpit} lastStaffedQuarter={lastStaffedQuarter} />
       ) : (
         <CapacityRosterBody model={capacity} />
       )}

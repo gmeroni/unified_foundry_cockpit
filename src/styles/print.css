@@ -128,3 +128,9 @@
     transition: none !important;
   }
 }
+
+/* The Capacity gap view's Print button lives in the page head, which is already inset. */
+.team-head .view-actions {
+  padding-inline: 0;
+  padding-block: 0;
+}
