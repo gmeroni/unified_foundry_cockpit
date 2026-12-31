@@ -724,6 +724,34 @@ CREATE TABLE tl_presence (
 
 CREATE INDEX tl_presence_board_seen_idx ON tl_presence (board_id, seen_at);
 
+-- What-if scenarios (migration 0022): a named copy of the live AppState that
+-- people edit, compare and may apply back. Outside the snapshot: written only by
+-- db/scenarios.ts through /api/scenarios, never by writeSnapshot.
+CREATE TABLE scenario (
+  id               text    PRIMARY KEY,
+  name             text    NOT NULL,
+  description      text    NOT NULL DEFAULT '',
+  created_by       text    NOT NULL,
+  created_at       text    NOT NULL,
+  updated_by       text    NOT NULL,
+  updated_at       text    NOT NULL,
+  archived         boolean NOT NULL DEFAULT false,
+  base_fingerprint text    NOT NULL,
+  base             jsonb   NOT NULL,
+  plan             jsonb   NOT NULL,
+  rev              integer NOT NULL DEFAULT 1,
+  applied_at       text,
+  applied_by       text,
+  applied_revision integer,
+  CONSTRAINT scenario_id_trimmed CHECK (id <> '' AND id = btrim(id)),
+  CONSTRAINT scenario_name_trimmed CHECK (name <> '' AND name = btrim(name) AND char_length(name) <= 80),
+  CONSTRAINT scenario_description_length CHECK (char_length(description) <= 600),
+  CONSTRAINT scenario_rev_positive CHECK (rev >= 1),
+  CONSTRAINT scenario_applied_together CHECK ((applied_at IS NULL) = (applied_by IS NULL))
+);
+
+CREATE INDEX scenario_updated_idx ON scenario (archived, updated_at DESC);
+
 -- ---------------------------------------------------------------------------
 -- Migration bookkeeping. Created by the runner before the first migration, so
 -- it is declared IF NOT EXISTS here too -- this file documents the whole store.
