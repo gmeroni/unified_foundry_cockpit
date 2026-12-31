@@ -1,0 +1,19 @@
+/*
+ * File actions and the print sheet.
+ *
+ * `.view-actions` is the row of Export / Print buttons under a page hero
+ * (components/ViewActions.tsx). It never prints.
+ */
+.view-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+  padding-block: var(--sp-2);
+}
+
+@media print {
+  .view-actions {
+    display: none;
+  }
+}

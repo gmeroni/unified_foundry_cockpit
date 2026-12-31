@@ -46,6 +46,8 @@ export interface EstimatesToolbarProps {
   collapseDisabled: boolean;
   expandDisabled: boolean;
   onExport: () => void;
+  /** Downloads the grids of the projects in view as a CSV. */
+  onExportCsv: () => void;
   exportDisabled: boolean;
   onAdd: () => void;
 }
@@ -118,6 +120,15 @@ export function EstimatesToolbar(p: EstimatesToolbarProps) {
         title="Export a summary of pipeline or Work-Order amounts"
       >
         <DownloadIcon /> Export
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={p.onExportCsv}
+        disabled={p.inView === 0}
+        title="Download the estimate grids of the projects in view (FTE by month) as a CSV"
+      >
+        <DownloadIcon /> CSV
       </Button>
       <Button size="sm" onClick={p.onAdd}>
         Add project
