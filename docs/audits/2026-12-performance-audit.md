@@ -246,20 +246,20 @@ filters the model rather than the DOM.
 
 1. **Timelines live hold: fold rev and presence into one statement, or check
    presence less often.** This is about 2 queries per second per tab whenever two
-   people share a board (owner: tl-robustness, `server/timelines/live.ts`).
+   people share a board (`server/timelines/live.ts`).
 2. **Throttle the `last_seen_at` write.** Update only when the stored value is
    older than a few minutes, with a plain SELECT on the other requests. This
-   touches the auth path (owner: sec-pass2, `db/roles.ts`).
+   touches the auth path (`db/roles.ts`).
 3. **Drop the full snapshot re-read on `PUT /api/state`.** The write already
    holds the advisory lock, and the re-read is 20 SELECTs on every autosave. It
    feeds the write-scope check, so it needs a narrower read rather than none
-   (owner: sec-pass2, `db/api.ts`).
+   (`db/api.ts`).
 4. **Load the board's on-demand panels with `import()`.** That is up to 82 KB
    gzip on `/timelines/[id]`, and needs measuring per component first.
 5. **Narrow `useData()` on the Quotations cards.** `ProjectCard`,
    `ProjectEstimateGrid` and `ProjectAttributeBar` select the whole snapshot, so
    one commit re-renders every card. This is worth doing only if real boards grow
-   past about 60 projects (owner: ux-financials' files).
+   past about 60 projects (`src/features/demand/`).
 6. **The React Compiler** would memoise the above mechanically. It needs
    `babel-plugin-react-compiler`, a new dependency, so it is a decision for
-   deps-triage and the user, not part of this audit.
+   the dependency owner and the product owner, not part of this audit.
