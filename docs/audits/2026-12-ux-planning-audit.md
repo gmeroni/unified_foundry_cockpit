@@ -38,9 +38,9 @@ flexibility 3 · minimalist design 2 · error recovery 3 · help 1. **24 / 40.**
 ## Ranked fix list
 
 P1 is a visible defect on the primary surface; P2 costs the planner time or trust;
-P3 is polish. "Shipped" names the PR in this round ("this PR" is the one that adds this
-audit); "Decision" means it changes what
-users see beyond a fix and is the product owner's call.
+P3 is polish. "Shipped" names the PR in this round ("this PR" is the one that adds
+this audit); "Decision" means it changes what users see beyond a fix and is the
+product owner's call.
 
 | #   | Sev | Surface         | Finding                                                                                                                                                                                                                                                                                 | Fix                                                                                                                                      | Status                                                                        |
 | --- | --- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
