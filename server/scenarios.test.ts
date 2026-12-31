@@ -62,6 +62,7 @@ function user(sub: string): AppUser {
     updatedBy: null,
     lastSeenAt: null,
     revokedAt: null,
+    emailVerified: false,
   };
 }
 
