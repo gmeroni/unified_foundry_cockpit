@@ -262,9 +262,20 @@ export function Menu({
       close(false);
     };
     const onViewportChange = () => close(false);
+    // WHERE THE PAGE STOOD WHEN THE MENU OPENED. A scroll event is dispatched
+    // on the next frame, so a scroll that finished BEFORE the click (the
+    // browser bringing the trigger into view, a wheel flick just ending) can
+    // arrive after the menu has opened. The popover was positioned from the
+    // trigger's rect after that scroll, so the page has not moved away from
+    // it; closing would throw away the click. Seen as a menu at the foot of a
+    // long board list that opened and vanished in the same frame.
+    const openedAtX = window.scrollX;
+    const openedAtY = window.scrollY;
     // A scroll inside the menu's own list is not the page moving away from it.
     const onScroll = (event: Event) => {
       if (event.target instanceof Node && popoverRef.current?.contains(event.target)) return;
+      const isPage = event.target === document || event.target === document.documentElement;
+      if (isPage && window.scrollX === openedAtX && window.scrollY === openedAtY) return;
       close(false);
     };
     document.addEventListener('mousedown', onPointerDown);

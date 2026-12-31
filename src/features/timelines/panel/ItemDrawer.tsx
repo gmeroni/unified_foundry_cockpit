@@ -37,6 +37,7 @@ import { useActivityFeed } from '../activity/useActivityFeed';
 import { Avatar } from '../ui/Avatar';
 import { DateInput } from '../ui/DateInput';
 import { Drawer } from '../ui/Drawer';
+import { GROUP_COLOURS } from '../ui/groupColours';
 import { PersonPicker } from '../ui/PersonPicker';
 import { StatusBadge } from '../ui/StatusBadge';
 import { StatusMenu } from '../ui/StatusMenu';
@@ -48,17 +49,6 @@ export interface ItemDrawerProps {
   onClose(): void;
   canEdit: boolean;
 }
-
-const COLOURS = [
-  ['tl-group-1', 'Blue'],
-  ['tl-group-2', 'Brown'],
-  ['tl-group-3', 'Teal'],
-  ['tl-group-4', 'Plum'],
-  ['tl-group-5', 'Green'],
-  ['tl-group-6', 'Cyan'],
-  ['tl-group-7', 'Olive'],
-  ['tl-group-8', 'Slate'],
-] as const;
 
 const EFFORT_OPTIONS = [
   { value: '', label: 'No estimate' },
@@ -267,6 +257,7 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
                     onChange={(id) => set('coOwnerId', id)}
                     label="Co-owner"
                     allowEmpty
+                    exclude={row.ownerId}
                   />
                 ) : coOwner ? (
                   <span className="tl-prop__person">
@@ -423,11 +414,11 @@ export function ItemDrawer({ rowId, onClose, canEdit }: ItemDrawerProps) {
                       size="sm"
                       ariaLabel="Colour"
                       value={row.color ?? 'tl-group-8'}
-                      options={COLOURS.map(([v, l]) => ({ value: v, label: l }))}
+                      options={GROUP_COLOURS.map(([v, l]) => ({ value: v, label: l }))}
                       onChange={(v) => set('color', v)}
                     />
                   ) : (
-                    <span>{COLOURS.find(([v]) => v === row.color)?.[1] ?? 'Slate'}</span>
+                    <span>{GROUP_COLOURS.find(([v]) => v === row.color)?.[1] ?? 'Slate'}</span>
                   )}
                 </Prop>
               )}

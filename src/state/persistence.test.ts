@@ -171,6 +171,30 @@ describe('saveToServer', () => {
     );
   });
 
+  it('clears the undo history when it adopts the winner, and says how much went', async () => {
+    // Every undo step is now a snapshot the server does not hold: undoing to one
+    // would write this tab's old data over the other person's change.
+    const { getHistorySnapshot, resetHistoryForTests } = await import('./history');
+    resetHistoryForTests();
+    const p = useStore.getState().data.projects[0]!;
+    useStore.getState().updateProject(p.id, { name: `${p.name} (edited)` });
+    expect(getHistorySnapshot().size).toBe(1);
+
+    const events: PersistenceEvent[] = [];
+    const stop = onPersistenceEvent((event) => events.push(event));
+    vi.stubGlobal('fetch', serverAnswering(409));
+    try {
+      expect(await saveToServer(useStore.getState().data)).toBe('conflict');
+    } finally {
+      stop();
+    }
+
+    expect(events).toEqual([
+      { kind: 'adopted-remote', reason: 'conflict', discarded: false, historyCleared: 1 },
+    ]);
+    expect(getHistorySnapshot()).toMatchObject({ canUndo: false, canRedo: false });
+  });
+
   it('writes nothing when the store has been EMPTIED underneath this tab', async () => {
     // THE SECOND SEEDING PATH, and the reason server/state.ts re-checks the seed
     // policy at BOOT and nowhere else. A configured database emptied mid-session

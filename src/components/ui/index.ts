@@ -55,6 +55,8 @@ export {
   SignOutIcon,
   SunIcon,
   TrashIcon,
+  UndoIcon,
+  RedoIcon,
 } from './icons';
 export type { ChevronDir } from './icons';
 
