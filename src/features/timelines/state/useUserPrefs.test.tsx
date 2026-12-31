@@ -40,4 +40,18 @@ describe('useUserPrefs', () => {
     const b = renderHook(() => useUserPrefs('sub-m', storage));
     expect(b.result.current.prefs.portfolioMode).toBe('tabular');
   });
+
+  it('keeps a choice made before the sub is known and saves it once it arrives', () => {
+    const storage = memoryStorage();
+    const h = renderHook(({ sub }) => useUserPrefs(sub, storage), {
+      initialProps: { sub: '' },
+    });
+    act(() => h.result.current.update({ portfolioMode: 'tabular' }));
+    expect(h.result.current.prefs.portfolioMode).toBe('tabular');
+    h.rerender({ sub: 'sub-late' });
+    expect(h.result.current.prefs.portfolioMode).toBe('tabular');
+    h.unmount();
+    const again = renderHook(() => useUserPrefs('sub-late', storage));
+    expect(again.result.current.prefs.portfolioMode).toBe('tabular');
+  });
 });
