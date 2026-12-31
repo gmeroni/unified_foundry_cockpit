@@ -148,3 +148,25 @@ Wall clock is the slowest e2e shard, about five minutes, and the shards are unba
 
 Not changed in this PR: CI configuration, because the sharding change needs a CI run to prove and test-health
 should not edit `.github/workflows/ci.yml` without a green run to show for it.
+
+## 7. Nothing enforces green
+
+`main` went red when #103 merged a TS2783 in `src/features/demand/estimateGridCsv.test.ts`, and stayed red:
+every later PR inherits a failing `static` and `build` job. The repo has no branch protection and
+`allow_auto_merge` is off, so a merge on red is one command and nothing stops it.
+
+Cheapest guard, in order:
+
+1. **Branch protection on `main` with required checks** (`static`, `build + production gate`, the four `unit`
+   shards, `unit (real Postgres race proofs)`, the four `e2e` shards, `e2e coverage floor`). Settings change, a
+   decision for the user (this audit changes no GitHub settings). Without "require branches to be up to date" a PR
+   can still pass against an older main, which is how #103 can have been green when it merged.
+2. **A `merge_group`/`push` red alert**: the existing `push` run on `main` already fails; a workflow step that
+   opens an issue or notifies on a red `main` makes the breakage visible within minutes rather than at the next PR.
+3. **Session rule** (in force now): merge only when every job on the PR's latest head is green.
+
+## 8. A concurrency test that failed on this PR's first CI run
+
+`db/concurrency.test.ts` "two administrators demoting each other … 20 rounds" failed once with
+`round 1 setup: expected 1 to be 2`, a file this PR does not touch. Recorded as a possible flake; see the
+re-run result in the PR.
