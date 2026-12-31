@@ -27,6 +27,7 @@ export type ShortcutAction =
   | 'collapse-all'
   | 'gantt-only'
   | 'search'
+  | 'find'
   | 'help';
 
 export interface KeyInput {
@@ -61,6 +62,7 @@ export function resolveShortcut(k: KeyInput, ctx: ShortcutContext): ShortcutActi
     if (key === 'z') return k.shiftKey ? 'redo' : 'undo';
     if (key === 'y' && !k.shiftKey) return 'redo';
     if (key === 'g' && !k.shiftKey) return 'collapse-all';
+    if (key === 'f' && !k.shiftKey) return 'find';
     if (key === 'c' && !k.shiftKey) return ctx.hasSelection && !k.textSelected ? 'copy' : null;
     if (key === 'x' && !k.shiftKey) {
       return ctx.hasSelection && ctx.canEdit && !k.textSelected ? 'cut' : null;

@@ -22,6 +22,7 @@ import { announce } from '@/lib/announce';
 import { TL_STATUS_LABEL, TL_STATUSES } from '@/domain/timelines';
 import type { ColumnKey } from '@/features/timelines/state';
 import type { AddEntry, AddGroupEntry, FooterEntry, RowEntry } from '../board/rowModel';
+import { useFindMarks } from '../board/findContext';
 import { onTaskLabel } from '../board/presence';
 import type { PresenceChip } from '../board/presence';
 import { CellView } from './cells';
@@ -64,6 +65,7 @@ function RowViewImpl(p: RowViewProps) {
   const { row } = entry;
   const group = entry.level === 1;
   const canEdit = ctx.canEdit;
+  const isFound = useFindMarks().currentId === row.id;
 
   const cell = (col: ColumnKey) => {
     const editable = isEditable(col, entry, canEdit);
@@ -164,6 +166,7 @@ function RowViewImpl(p: RowViewProps) {
       aria-selected={selected}
       data-row-id={row.id}
       data-level={entry.level}
+      data-find={isFound ? 'current' : undefined}
       className={
         'tl-trow' +
         (group ? ' tl-trow--group' : '') +

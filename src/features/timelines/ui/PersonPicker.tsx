@@ -306,9 +306,22 @@ export interface PeopleFilterProps {
   value: string[];
   onChange(ids: string[]): void;
   label: string;
+  /**
+   * What the trigger says. 'label' (Portfolio, where the trigger is the only
+   * label): "Owner · 2". 'selection' (the board's Filters popover, which already
+   * shows the label beside it): "Anyone", the one name, or "3 people"; the
+   * label stays in the accessible name.
+   */
+  trigger?: 'label' | 'selection';
 }
 
-export function PeopleFilter({ value, onChange, label }: PeopleFilterProps) {
+function selectionText(value: readonly string[], people: ReadonlyMap<string, TlPerson>): string {
+  if (value.length === 0) return 'Anyone';
+  if (value.length === 1) return people.get(value[0])?.name ?? '1 person';
+  return `${value.length} people`;
+}
+
+export function PeopleFilter({ value, onChange, label, trigger = 'label' }: PeopleFilterProps) {
   const people = useWorkspace((s) => s.people);
   const areas = useWorkspace((s) => s.areas);
   const wsStatus = useWorkspace((s) => s.status);
@@ -346,10 +359,19 @@ export function PeopleFilter({ value, onChange, label }: PeopleFilterProps) {
         size="sm"
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-label={
+          trigger === 'selection' ? `${label}: ${selectionText(value, people)}` : undefined
+        }
         onClick={() => setOpen((o) => !o)}
       >
-        {label}
-        {value.length > 0 ? ` · ${value.length}` : ''}
+        {trigger === 'selection' ? (
+          selectionText(value, people)
+        ) : (
+          <>
+            {label}
+            {value.length > 0 ? ` · ${value.length}` : ''}
+          </>
+        )}
       </Button>
       {open && anchor ? (
         <Popup

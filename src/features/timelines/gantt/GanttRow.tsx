@@ -27,6 +27,7 @@ import type { CSSProperties } from 'react';
 import type { IsoDate, TlLevel, TlStatus } from '@/domain/timelines';
 import { toDay, workdays } from '@/features/timelines/engine';
 import type { HueKey } from '@/features/timelines/engine';
+import { useFindMarks } from '../board/findContext';
 import { describeBar, formatDay } from './describe';
 import { hitZones } from './drag';
 import { baselineGeometry, markGeometry } from './geometry';
@@ -110,6 +111,7 @@ const groupOf = (hue: HueKey): string | undefined =>
   hue.startsWith('group-') ? hue.slice(6) : undefined;
 
 export const GanttRow = memo(function GanttRow(p: GanttRowProps) {
+  const isFound = useFindMarks().currentId === p.rowId;
   const axis = { start: p.axisStart, ppd: p.ppd };
   const isMilestone = p.leaf && p.milestone;
   const mark = markGeometry(
@@ -232,6 +234,7 @@ export const GanttRow = memo(function GanttRow(p: GanttRowProps) {
       data-hue={p.hue.startsWith('status-') ? p.hue : undefined}
       data-level={p.level}
       data-selected={p.selected ? '' : undefined}
+      data-find={isFound ? 'current' : undefined}
       style={{ height: p.height }}
     >
       {ghost && (
