@@ -71,7 +71,13 @@ export function SkillRail({ model }: SkillRailProps) {
         <p className="rail__p">{model.railNote}</p>
       </section>
 
-      <div className="card cap-skills-card" tabIndex={0} role="region" aria-label="Skill cover">
+      <div
+        className="card cap-skills-card"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+        tabIndex={0}
+        role="region"
+        aria-label="Skill cover"
+      >
         {/* `--none` TAKES THE RAMP OFF when NOTHING is staffed. The tint on an
             unstaffed row means "this one profile has nobody while the others
             do"; on an empty quarter every row is unstaffed, all nine painted,

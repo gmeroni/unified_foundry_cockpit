@@ -84,7 +84,13 @@ export function YearRead({ model }: YearReadProps) {
       claim={model.yearClaim}
       note={model.yearNote}
       figures={
-        <div className="card ct-card" tabIndex={0} role="region" aria-label="Contract year ledger">
+        <div
+          className="card ct-card"
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scroll region must be focusable so a keyboard user can scroll it
+          tabIndex={0}
+          role="region"
+          aria-label="Contract year ledger"
+        >
           <table className="num ct-led ct-yr">
             <caption className="ct-led__cap">
               <span className="ct-led__capin">
