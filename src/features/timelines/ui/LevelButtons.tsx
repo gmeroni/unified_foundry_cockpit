@@ -5,7 +5,8 @@
 // styling cannot drift: `tl-levelbtn` buttons inside `tl-toolbar__levels`, styled
 // in timelines.css. Presentational only: the caller works out which level is shown
 // (`shownLevel` in Board/levels.ts, null when the rows are mixed and no button is
-// pressed) and what a press writes.
+// pressed) and what a press writes. A visible "Levels" label names the group
+// (design.md §3.3 draws "Levels 1 2 3"); the group keeps "Show levels" as its name.
 
 import type { ShownLevel } from '../board/levels';
 
@@ -20,6 +21,9 @@ export function LevelButtons({
 }) {
   return (
     <div className="tl-toolbar__levels" role="group" aria-label="Show levels">
+      <span className="tl-toolbar__levels-label" aria-hidden="true">
+        Levels
+      </span>
       {([1, 2, 3] as const).map((n) => (
         <button
           key={n}

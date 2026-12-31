@@ -172,6 +172,7 @@ function FiltersPanel({
         <span className="tl-filters__label">Owner</span>
         <PeopleFilter
           label="Owner"
+          trigger="selection"
           value={f.owners ?? []}
           onChange={(owners) => setFilter({ owners })}
         />
@@ -180,6 +181,7 @@ function FiltersPanel({
         <span className="tl-filters__label">Co-owner</span>
         <PeopleFilter
           label="Co-owner"
+          trigger="selection"
           value={f.coOwners ?? []}
           onChange={(coOwners) => setFilter({ coOwners })}
         />
