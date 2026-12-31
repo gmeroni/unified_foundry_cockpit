@@ -1,0 +1,586 @@
+/* What-if scenarios: the list, the comparison, the apply dialog and the editor
+   frame. Product language throughout (DESIGN.md: "product language everywhere a
+   figure lives"): keylines, the 8px rhythm, body ink in every tinted cell, and
+   indigo only on what can be pressed. Nothing here is a new token. */
+
+/* ---------------------------------------------------------------------- */
+/* Page head: a claim, the provenance line, the actions                    */
+/* ---------------------------------------------------------------------- */
+
+.sc-head {
+  display: grid;
+  gap: var(--sp-2);
+  padding-block: var(--sp-5) var(--sp-4);
+}
+
+.sc-head__claim {
+  margin: 0;
+  font-size: var(--fs-2xl);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  max-width: 48ch;
+}
+
+.sc-head__meta {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  max-width: 90ch;
+}
+
+.sc-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-top: var(--sp-2);
+}
+
+.sc-back {
+  font-size: var(--fs-md);
+  color: var(--c-text-muted);
+  text-decoration: none;
+  justify-self: start;
+}
+
+.sc-back:hover {
+  color: var(--c-accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Sections                                                                */
+/* ---------------------------------------------------------------------- */
+
+.sc-stack {
+  display: grid;
+  gap: var(--sp-6);
+  padding-bottom: var(--sp-7);
+}
+
+.sc-section {
+  display: grid;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+
+.sc-note {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  max-width: 80ch;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Tables: the scroller is a labelled, focusable region; the first column  */
+/* sticks so a wide horizon passes under the names.                        */
+/* ---------------------------------------------------------------------- */
+
+.sc-card {
+  padding: 0;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.sc-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.sc-scroll:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: -2px;
+}
+
+.sc-table {
+  width: 100%;
+  max-width: var(--page-col, 1800px);
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-table caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sc-table th,
+.sc-table td {
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--keyline);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sc-table thead th {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+  background: var(--c-surface);
+  vertical-align: bottom;
+}
+
+.sc-table th[scope='row'],
+.sc-table .sc-left {
+  text-align: left;
+}
+
+.sc-table th[scope='row'] {
+  font-weight: 500;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--c-surface);
+  box-shadow: inset -1px 0 0 var(--c-border);
+  white-space: normal;
+  min-width: 12rem;
+}
+
+.sc-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.sc-table tfoot > tr > * {
+  border-top: 1px solid var(--c-border-strong);
+  border-bottom: 0;
+  font-weight: 600;
+}
+
+.sc-table .sc-sep {
+  border-left: var(--keyline);
+}
+
+/* A delta reads by its sign; the ink stays the body ink (DESIGN.md, the
+   divergent ramp). Zero is quiet, because "no change" is most of the table. */
+.sc-zero {
+  color: var(--c-text-faint);
+}
+
+.sc-delta {
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------- */
+/* The skill × month heatmap: the change in the gap, on the house ramp     */
+/* ---------------------------------------------------------------------- */
+
+.sc-hm th,
+.sc-hm td {
+  padding: var(--sp-1) var(--sp-2);
+  min-width: 3.5rem;
+  text-align: center;
+}
+
+.sc-hm thead th {
+  text-align: center;
+}
+
+.sc-hm .sc-d1 {
+  background: var(--c-tint-deficit-1);
+}
+.sc-hm .sc-d2 {
+  background: var(--c-tint-deficit-2);
+}
+.sc-hm .sc-d3 {
+  background: var(--c-tint-deficit-3);
+}
+.sc-hm .sc-s1 {
+  background: var(--c-tint-surplus-1);
+}
+.sc-hm .sc-s2 {
+  background: var(--c-tint-surplus-2);
+}
+
+/* Three shortfall steps and two surplus steps, as the Team heatmap has, for the
+   reason src/styles/tokens.css gives. In forced colours the fill is gone, so
+   the step becomes a ring as wide as the step, and the sign still reads. */
+@media (forced-colors: active) {
+  .sc-hm .sc-d3 {
+    outline: 3px solid CanvasText;
+    outline-offset: -3px;
+  }
+  .sc-hm .sc-d2 {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  .sc-hm .sc-d1 {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  .sc-hm .sc-s1,
+  .sc-hm .sc-s2 {
+    outline: 1px dashed CanvasText;
+    outline-offset: -2px;
+  }
+}
+
+.sc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.sc-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.sc-swatch {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  border-radius: 3px;
+  border: var(--keyline);
+}
+
+.sc-swatch--d3 {
+  background: var(--c-tint-deficit-3);
+}
+.sc-swatch--d1 {
+  background: var(--c-tint-deficit-1);
+}
+.sc-swatch--s1 {
+  background: var(--c-tint-surplus-1);
+}
+
+@media (forced-colors: active) {
+  .sc-swatch {
+    forced-color-adjust: none;
+    background: Canvas;
+    border-color: CanvasText;
+  }
+  .sc-swatch--d3 {
+    border-width: 3px;
+  }
+  .sc-swatch--s1 {
+    border-style: dashed;
+  }
+}
+
+.sc-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-5);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The list                                                                */
+/* ---------------------------------------------------------------------- */
+
+.sc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sc-list__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border-bottom: var(--keyline);
+}
+
+.sc-list__item:last-child {
+  border-bottom: 0;
+}
+
+.sc-list__name {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--c-accent);
+  text-decoration: none;
+  justify-self: start;
+}
+
+.sc-list__name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.sc-list__desc,
+.sc-list__meta {
+  grid-column: 1;
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: var(--fs-md);
+  max-width: 80ch;
+}
+
+.sc-list__meta {
+  font-size: var(--fs-sm);
+  color: var(--c-text-faint);
+}
+
+.sc-list__state {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.sc-create {
+  display: grid;
+  gap: var(--sp-3);
+  max-width: 40rem;
+}
+
+.sc-create__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  align-items: center;
+}
+
+.sc-textarea {
+  font: inherit;
+  font-size: var(--fs-md);
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-input);
+  padding: var(--sp-2) var(--sp-3);
+  min-block-size: 4.5rem;
+  resize: vertical;
+  inline-size: 100%;
+}
+
+.sc-textarea:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 1px;
+}
+
+.sc-label {
+  display: grid;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--c-text-muted);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The apply dialog                                                        */
+/* ---------------------------------------------------------------------- */
+
+.sc-apply {
+  display: grid;
+  gap: var(--sp-4);
+  font-size: var(--fs-md);
+}
+
+.sc-apply__effect {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--sp-hair);
+  margin: 0;
+  background: var(--c-border);
+  border: var(--keyline);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.sc-apply__effect > div {
+  background: var(--c-surface);
+  padding: var(--sp-2) var(--sp-3);
+}
+
+.sc-apply__effect dt {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+}
+
+.sc-apply__effect dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sc-apply__effect .sc-from {
+  font-weight: 400;
+  color: var(--c-text-muted);
+}
+
+.sc-apply__group {
+  border: var(--keyline);
+  border-radius: var(--r-sm);
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.sc-apply__group > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  border-bottom: var(--keyline);
+  background: var(--c-bg);
+}
+
+.sc-apply__group > h3 .sc-groupfig {
+  font-weight: 500;
+  color: var(--c-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sc-change {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-3);
+  border-bottom: var(--keyline);
+}
+
+.sc-change:last-child {
+  border-bottom: 0;
+}
+
+.sc-change__what {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.sc-change__values {
+  grid-column: 1;
+  color: var(--c-text-muted);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.sc-change__state {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: var(--fs-sm);
+}
+
+/* A conflict is a decision, so it is the one row with a control; the word
+   "Conflict" carries the meaning, the warn ink only repeats it. */
+.sc-change--conflict .sc-change__kind {
+  color: var(--c-warn);
+  font-weight: 600;
+}
+
+.sc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.sc-check input {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--c-accent);
+}
+
+.sc-pages {
+  margin: 0;
+  color: var(--c-text-muted);
+}
+
+.sc-problems {
+  margin: 0;
+  padding-left: var(--sp-5);
+}
+
+/* ---------------------------------------------------------------------- */
+/* The editor frame                                                        */
+/* ---------------------------------------------------------------------- */
+
+/* The banner stays on screen while the page scrolls: the one thing a person in
+   a scenario must never lose sight of is that it is a scenario. */
+.sc-frame__bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--c-warn-weak);
+  border-bottom: 1px solid color-mix(in srgb, var(--c-warn) 45%, var(--c-surface));
+  color: var(--c-text);
+}
+
+.sc-frame__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.sc-frame__nav {
+  display: flex;
+  gap: var(--sp-1);
+}
+
+.sc-frame__nav a {
+  padding: var(--sp-1) var(--sp-3);
+  border-radius: var(--r-pill);
+  font-size: var(--fs-md);
+  color: var(--c-text);
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+
+.sc-frame__nav a:hover {
+  border-color: var(--c-border-strong);
+}
+
+.sc-frame__nav a[aria-current='page'] {
+  background: var(--c-surface);
+  border-color: var(--c-border-strong);
+  font-weight: 600;
+}
+
+.sc-frame__save {
+  font-size: var(--fs-sm);
+  color: var(--c-text-muted);
+  min-inline-size: 9rem;
+}
+
+.sc-frame__save[data-tone='bad'] {
+  color: var(--c-deficit);
+  font-weight: 600;
+}
+
+.sc-frame__main {
+  padding-inline: var(--sp-4);
+  max-inline-size: var(--page-max, 1440px);
+  margin-inline: auto;
+}
+
+.sc-frame__state {
+  padding: var(--sp-7) var(--sp-4);
+  max-inline-size: 60ch;
+  margin-inline: auto;
+}

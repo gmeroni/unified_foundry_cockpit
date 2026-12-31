@@ -19,6 +19,7 @@ import { Team } from '@/features/team';
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('view=roster'),
   useRouter: () => ({ replace: () => {}, push: () => {}, refresh: () => {} }),
+  usePathname: () => '/',
 }));
 
 const s = () => useStore.getState();

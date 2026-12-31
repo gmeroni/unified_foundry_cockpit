@@ -156,6 +156,24 @@ export interface DbResourceQuarter {
   seq: number;
 }
 
+export interface DbScenario {
+  id: string;
+  name: string;
+  description: string;
+  created_by: string;
+  created_at: string;
+  updated_by: string;
+  updated_at: string;
+  archived: boolean;
+  base_fingerprint: string;
+  base: unknown;
+  plan: unknown;
+  rev: number;
+  applied_at: string | null;
+  applied_by: string | null;
+  applied_revision: number | null;
+}
+
 export interface DbSchemaMigrations {
   id: string;
   applied_at: string;
@@ -416,6 +434,7 @@ export interface TableRows {
   rate_config: DbRateConfig;
   resource: DbResource;
   resource_quarter: DbResourceQuarter;
+  scenario: DbScenario;
   schema_migrations: DbSchemaMigrations;
   skill_profile: DbSkillProfile;
   source_import: DbSourceImport;

@@ -512,6 +512,8 @@ grants), and on **every** surface that carries client data:
 | `POST /api/plans`            | Delivery Monitor Edit                                                           |
 | `GET /api/monitor`           | Delivery Monitor View                                                           |
 | `POST /api/monitor`          | Delivery Monitor Edit                                                           |
+| `GET /api/scenarios/**`      | Quotations View                                                                 |
+| other `/api/scenarios/**`    | Quotations Edit (applying is a `PUT /api/state`, so the row above decides it)   |
 | the Team roster CSV export   | Team View; the Email column in it also needs Planning settings Edit             |
 | the cockpit layout           | View on any Financials page                                                     |
 | the `(monitor)` layout       | Delivery Monitor View                                                           |
@@ -798,6 +800,11 @@ under `data/`, which is gitignored — they are build output, not source.
   group on the same rule: it has its own layout and shell and never loads the
   cockpit store. Its API is `app/api/timelines/`. `(monitor)` is the third:
   Delivery Monitor's two pages, which read `/api/monitor` instead of the snapshot.
+  `(scenario)` is the fourth: the scenario editor (`/scenarios/<id>/edit`), a
+  document that loads a what-if scenario into the store instead of the live
+  plan and can never save live (`src/state/scenarioMode.ts`; design in
+  `docs/design/2026-12-scenarios.md`). Scenarios are rows of their own
+  (`scenario`, migration 0022), outside the snapshot, served by `/api/scenarios`.
 - **`server/`** — the process-wide `StateStore`, the boot snapshot read, and
   `auth/`: the Auth0 client and its fail-closed configuration check, the
   passkey `amr` rule, the gate's decision, the role decision every data-bearing
@@ -843,6 +850,7 @@ derive → state → components`.
 | `features/team/gap`                                                 | `/?view=gap`                | –                   | Gap by skill           |
 | `features/team/roster`                                              | `/?view=roster`             | –                   | Weekly roster          |
 | `features/demand`                                                   | `/demand`                   | estimates           | Quotations             |
+| `features/scenarios` (+ `engine/`, `state/`)                        | `/scenarios/**`             | estimates           | Scenarios              |
 | `features/roadmap`                                                  | `/roadmap`                  | roadmap             | Roadmap                |
 | `features/contract`                                                 | `/contract`                 | contracting         | Contracting            |
 | `features/data`                                                     | `/data`                     | financials_settings | Financials settings    |

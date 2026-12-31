@@ -19,6 +19,7 @@ let search = '';
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(search),
   useRouter: () => ({ replace, push: () => {}, refresh: () => {} }),
+  usePathname: () => '/',
 }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
