@@ -55,6 +55,8 @@ export interface RowViewProps extends RowShared {
   dragging: boolean;
   /** Other people who have this row selected (RQ-0022); undefined for none. */
   others?: readonly PresenceChip[];
+  /** 1-based position in the treegrid, header included; large boards render a window (board/rowWindow.ts). */
+  rowIndex?: number;
 }
 
 function RowViewImpl(p: RowViewProps) {
@@ -154,6 +156,7 @@ function RowViewImpl(p: RowViewProps) {
     // eslint-disable-next-line jsx-a11y/interactive-supports-focus
     <div
       role="row"
+      aria-rowindex={p.rowIndex}
       aria-level={entry.level}
       aria-posinset={entry.posinset}
       aria-setsize={entry.setsize}
@@ -249,17 +252,25 @@ export function AddRowView({
   activeCol,
   shared,
   showNum,
+  rowIndex,
 }: {
   entry: AddEntry;
   groupName: string;
   activeCol: NavCol | null;
   shared: RowShared;
+  /** As RowViewProps.rowIndex. */
+  rowIndex?: number;
   /** False in the Gantt layout, whose grid has no ID track: an empty ID cell there pushed the name cell into the menu track. */
   showNum: boolean;
 }) {
   const [text, setText] = useState('');
   return (
-    <div role="row" className="tl-trow tl-trow--add" style={{ height: entry.height }}>
+    <div
+      role="row"
+      aria-rowindex={rowIndex}
+      className="tl-trow tl-trow--add"
+      style={{ height: entry.height }}
+    >
       <div role="gridcell" className="tl-tcell tl-tcell--gutter" />
       {showNum ? <div role="gridcell" className="tl-tcell tl-tcell--num" /> : null}
       <div role="gridcell" className="tl-tcell tl-tcell--name tl-tcell--add">
@@ -311,15 +322,23 @@ export function AddGroupRowView({
   activeCol,
   shared,
   showNum,
+  rowIndex,
 }: {
   entry: AddGroupEntry;
   activeCol: NavCol | null;
   shared: RowShared;
+  /** As RowViewProps.rowIndex. */
+  rowIndex?: number;
   /** As AddRowView. */
   showNum: boolean;
 }) {
   return (
-    <div role="row" className="tl-trow tl-trow--addgroup" style={{ height: entry.height }}>
+    <div
+      role="row"
+      aria-rowindex={rowIndex}
+      className="tl-trow tl-trow--addgroup"
+      style={{ height: entry.height }}
+    >
       <div role="gridcell" className="tl-tcell tl-tcell--gutter" />
       {showNum ? <div role="gridcell" className="tl-tcell tl-tcell--num" /> : null}
       <div role="gridcell" className="tl-tcell tl-tcell--name">
@@ -372,7 +391,16 @@ function Distribution({ entry }: { entry: FooterEntry }) {
   );
 }
 
-export function FooterRowView({ entry, cols }: { entry: FooterEntry; cols: ColumnKey[] }) {
+export function FooterRowView({
+  entry,
+  cols,
+  rowIndex,
+}: {
+  entry: FooterEntry;
+  cols: ColumnKey[];
+  /** As RowViewProps.rowIndex. */
+  rowIndex?: number;
+}) {
   const r = entry.rollup;
   const span = formatSpan(r.start, r.end);
   const pct = r.pct === null ? '' : formatPct(r.pct);
@@ -382,7 +410,12 @@ export function FooterRowView({ entry, cols }: { entry: FooterEntry; cols: Colum
   const summary = [span, pct, effort].filter((s) => s !== '').join(' \u00b7 ');
   const startAndEnd = cols.includes('start') && cols.includes('end');
   return (
-    <div role="row" className="tl-trow tl-trow--footer" style={{ height: entry.height }}>
+    <div
+      role="row"
+      aria-rowindex={rowIndex}
+      className="tl-trow tl-trow--footer"
+      style={{ height: entry.height }}
+    >
       <div role="gridcell" className="tl-tcell tl-tcell--gutter" />
       {cols.map((col) => {
         if (col === 'end' && startAndEnd) return null;

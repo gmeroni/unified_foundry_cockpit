@@ -102,6 +102,7 @@ import { toggleAllGroups } from './levels';
 import { QuotationDialog } from './QuotationDialog';
 import { SelectionBar } from './SelectionBar';
 import { useRowModel } from './useRowModel';
+import { useRowWindow } from './useRowWindow';
 
 type Dialog = 'settings' | 'duplicate' | 'delete' | 'quotation' | 'shortcuts' | null;
 
@@ -249,14 +250,19 @@ export function BoardFrame({ boardId }: { boardId: string }) {
   // -- layout -----------------------------------------------------------------
   const viewportWidth = useViewportWidth();
   const scroller = useRef<HTMLDivElement>(null);
+  const [scrollerEl, setScrollerEl] = useState<HTMLDivElement | null>(null);
   const [measureScroller, scrollerWidth] = useElementWidth<HTMLDivElement>(1200);
   const scrollerRef = useCallback(
     (el: HTMLDivElement | null) => {
       scroller.current = el;
+      setScrollerEl(el);
       measureScroller(el);
     },
     [measureScroller],
   );
+  // Large boards render only the entries near the viewport (rowWindow.ts says why).
+  const dragging = useBoard((s) => s.dragging);
+  const rowWindow = useRowWindow(scrollerEl, model, dragging);
   const apiRef = useRef<GanttApi | null>(null);
   const toolbarRef = useRef<ToolbarHandle>(null);
 
@@ -510,6 +516,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
           >
             <TablePane
               model={model}
+              rowWindow={rowWindow}
               prefs={prefs}
               setPrefs={setPrefs}
               layout={view}
@@ -531,6 +538,7 @@ export function BoardFrame({ boardId }: { boardId: string }) {
                 />
                 <GanttPane
                   model={model}
+                  rowWindow={rowWindow}
                   prefs={prefs}
                   setPrefs={setPrefs}
                   canEdit={canEdit}
